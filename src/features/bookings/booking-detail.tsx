@@ -30,8 +30,15 @@ import {
   refundQuote,
   resolveInvoiceStatus,
 } from "@/lib/domain";
-import { formatDate, formatDateTime, formatLongDate, formatMoney, formatPercent, nightsLabel } from "@/lib/format";
-import { daysBetween } from "@/lib/format";
+import {
+  daysBetween,
+  formatDate,
+  formatDateTime,
+  formatLongDate,
+  formatMoney,
+  formatPercent,
+  nightsLabel,
+} from "@/lib/format";
 import { cancelBooking, generateInvoice, setBookingStatus, useDatabase, useStoreReady } from "@/lib/store";
 import { cancellationRisk } from "@/lib/ai";
 import type { Booking } from "@/lib/types";

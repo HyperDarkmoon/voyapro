@@ -234,9 +234,9 @@ Toute autre transition est refusée avec un message explicite. Une réservation 
 
 | Délai avant arrivée | Remboursement du montant payé |
 | --- | --- |
-| ≥ 7 jours | **100 %** |
-| 2 à 6 jours | **50 %** |
-| < 2 jours | **0 %** |
+| ≥ 48 h | **100 %** |
+| 24 h à 48 h | **50 %** |
+| < 24 h ou séjour commencé | **0 %** |
 
 - Le remboursement est plafonné à `booking.paid`.
 - Il génère un paiement `status: refunded` et décrémente `booking.paid`.
@@ -548,7 +548,7 @@ npm run build       # build production + types de routes
 5. **Payer le solde** → la réservation passe automatiquement `confirmed`.
 6. **Facturer** depuis le détail → facture `VPY-…` ; ouvrir, imprimer.
 7. **Marquer la facture payée** → paiement par virement, statut `paid`.
-8. **Annuler** un séjour à J+3 → remboursement 50 %, facture annulée, chambre libérée.
+8. **Annuler** un séjour prévu dans 36 h → remboursement 50 %, facture annulée, chambre libérée.
 9. **Agence** : créer une agence sans contrat → activation refusée ; renseigner le contrat → activation OK ; suspendre → absente du formulaire de réservation.
 10. **Hôtel** : appliquer le tarif conseillé depuis le copilote → tarif mis à jour, réservations existantes inchangées.
 11. **Copilote** : demander « chiffre d’affaires du mois », « factures impayées », « risque d’annulation ».

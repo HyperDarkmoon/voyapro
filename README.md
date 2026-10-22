@@ -94,7 +94,7 @@ Réinitialisation : **Réglages → Réinitialiser la démo** (confirmation dema
 - TVA **10 %**, tarif figé à la réservation, montants en TND.
 - Disponibilité calculée nuit par nuit ; les options bloquent les chambres.
 - Cycle : option → confirmée → en cours → terminée, avec annulation/no-show contrôlés.
-- Remboursement d’annulation : **100 %** à J-7, **50 %** à J-2…J-6, **0 %** ensuite.
+- Remboursement d’annulation : **100 %** à plus de 48 h, **50 %** entre 24 h et 48 h, **0 %** ensuite.
 - Paiement plafonné au solde ; un paiement intégral confirme une option.
 - Une facture active maximum par réservation ; numérotation `VPY-YYYY-NNNN`, échéance J+15.
 - Agence activable uniquement avec un contrat ; suspension = plus de nouvelles réservations.

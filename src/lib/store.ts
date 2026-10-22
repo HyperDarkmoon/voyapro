@@ -262,7 +262,9 @@ export function updateBooking(id: string, draft: BookingDraft): Result<Booking> 
   const invoice = db.invoices.find((item) => item.bookingId === id && item.status !== "cancelled");
   if (invoice) {
     const lines = invoice.lines.map((line, index) =>
-      index === 0 ? { ...line, quantity: quote.nights * draft.rooms } : line,
+      index === 0
+        ? { ...line, quantity: quote.nights * draft.rooms, unitPrice: quote.nightlyRate }
+        : line,
     );
     const totals = invoiceTotals(lines);
     db.invoices = db.invoices.map((item) =>
