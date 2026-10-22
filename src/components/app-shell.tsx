@@ -1,0 +1,293 @@
+"use client";
+
+import Link from "next/link";
+import type { Route } from "next";
+import { usePathname } from "next/navigation";
+import { useState } from "react";
+import { Icon, type IconName } from "./icons";
+import { Avatar, Badge, Sheet, asRoute, cn } from "./ui";
+import { Bootstrap, OfflineBanner, SyncChip } from "./pwa";
+import { APP_TAGLINE } from "@/lib/config";
+import { DEMO_USER } from "@/lib/config";
+
+interface NavItem {
+  href: Route;
+  label: string;
+  icon: IconName;
+  description?: string;
+}
+
+const MAIN_NAV: NavItem[] = [
+  { href: "/", label: "Accueil", icon: "home", description: "Vue d’ensemble" },
+  { href: "/reservations", label: "Réservations", icon: "calendar", description: "Séjours & options" },
+  { href: "/hotels", label: "Hôtels", icon: "building", description: "Tarifs & disponibilités" },
+  { href: "/clients", label: "Clients", icon: "users", description: "Fiches & historique" },
+  { href: "/agencies", label: "Agences", icon: "compass", description: "Partenaires B2B" },
+  { href: "/finance", label: "Finances", icon: "wallet", description: "Paiements & factures" },
+  { href: "/assistant", label: "Copilote IA", icon: "sparkles", description: "Analyses & prévisions" },
+  { href: "/settings", label: "Réglages", icon: "settings", description: "PWA & données" },
+];
+
+const MOBILE_NAV = MAIN_NAV.slice(0, 4);
+const MORE_NAV = MAIN_NAV.slice(4);
+
+function isActive(pathname: string, href: string): boolean {
+  if (href === "/") return pathname === "/";
+  return pathname === href || pathname.startsWith(`${href}/`);
+}
+
+export function Logo({ compact = false }: { compact?: boolean }) {
+  return (
+    <span className="flex items-center gap-2.5">
+      <span className="cover-sea relative grid size-9 shrink-0 place-items-center rounded-[13px] shadow-sm">
+        <span className="relative -mt-0.5 text-[19px] leading-none font-bold tracking-[-0.08em] text-white">V</span>
+        <span className="absolute right-1.5 bottom-1.5 size-1.5 rounded-full bg-sun ring-2 ring-brand-900/20" />
+      </span>
+      {!compact && (
+        <span className="leading-none">
+          <span className="block text-[17px] font-semibold tracking-[-0.04em] text-ink">
+            Voya<span className="text-brand-600">Pro</span>
+          </span>
+          <span className="mt-0.5 block text-[9px] font-medium tracking-[0.14em] text-muted uppercase">
+            {APP_TAGLINE}
+          </span>
+        </span>
+      )}
+    </span>
+  );
+}
+
+function NavLink({
+  item,
+  pathname,
+  onNavigate,
+  variant = "sidebar",
+}: {
+  item: NavItem;
+  pathname: string;
+  onNavigate?: () => void;
+  variant?: "sidebar" | "mobile";
+}) {
+  const active = isActive(pathname, item.href);
+  return (
+    <Link
+      href={item.href}
+      onClick={onNavigate}
+      aria-current={active ? "page" : undefined}
+      className={cn(
+        "group flex items-center gap-3 rounded-xl transition",
+        variant === "sidebar" ? "px-3 py-2.5 text-[13.5px] font-medium" : "px-3 py-2.5 text-[13px]",
+        active
+          ? "bg-brand-50 text-brand-800"
+          : "text-ink-soft hover:bg-ink/[0.035] hover:text-ink",
+      )}
+    >
+      <span
+        className={cn(
+          "grid size-8 shrink-0 place-items-center rounded-lg transition",
+          active ? "bg-white text-brand-700 shadow-sm" : "text-muted group-hover:text-ink-soft",
+        )}
+      >
+        <Icon name={item.icon} size={17} />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block truncate">{item.label}</span>
+        {item.description && variant === "sidebar" && (
+          <span className={cn("mt-0.5 block truncate text-[10.5px] font-normal", active ? "text-brand-600" : "text-muted/80")}>
+            {item.description}
+          </span>
+        )}
+      </span>
+      {active && <span className="size-1.5 shrink-0 rounded-full bg-brand-500" />}
+    </Link>
+  );
+}
+
+function Sidebar({ pathname }: { pathname: string }) {
+  return (
+    <aside className="no-print fixed inset-y-0 left-0 z-30 hidden w-[264px] flex-col border-r border-line bg-white/70 px-3.5 py-5 backdrop-blur-xl lg:flex">
+      <div className="px-2">
+        <Link href="/" aria-label="VoyaPro — Accueil">
+          <Logo />
+        </Link>
+      </div>
+
+      <div className="mt-7 px-3 text-[10px] font-semibold tracking-[0.16em] text-muted uppercase">Pilotage</div>
+      <nav className="mt-2 space-y-0.5">
+        {MAIN_NAV.filter((item) => ["/", "/reservations", "/hotels", "/clients"].includes(item.href)).map((item) => (
+          <NavLink key={item.href} item={item} pathname={pathname} />
+        ))}
+      </nav>
+
+      <div className="mt-5 px-3 text-[10px] font-semibold tracking-[0.16em] text-muted uppercase">Business</div>
+      <nav className="mt-2 space-y-0.5">
+        {MAIN_NAV.filter((item) => ["/agencies", "/finance"].includes(item.href)).map((item) => (
+          <NavLink key={item.href} item={item} pathname={pathname} />
+        ))}
+      </nav>
+
+      <div className="mt-5 rounded-2xl bg-gradient-to-br from-brand-800 to-brand-950 p-3.5 text-white">
+        <div className="flex items-center gap-2">
+          <Icon name="sparkles" size={15} className="text-sun" />
+          <p className="text-[12px] font-semibold">Copilote local</p>
+        </div>
+        <p className="mt-1 text-[10.5px] leading-relaxed text-white/65">
+          Prévisions et recommandations calculées sur votre appareil, même hors ligne.
+        </p>
+        <Link
+          href="/assistant"
+          className="mt-2.5 inline-flex h-7 items-center gap-1 rounded-lg bg-white/12 px-2.5 text-[10.5px] font-semibold text-white ring-1 ring-white/15 transition hover:bg-white/20"
+        >
+          Ouvrir l’assistant
+          <Icon name="arrow-right" size={11} />
+        </Link>
+      </div>
+
+      <div className="mt-auto space-y-2 pt-4">
+        <Link
+          href="/settings"
+          className="flex items-center gap-2.5 rounded-xl px-2 py-2 transition hover:bg-ink/[0.03]"
+        >
+          <Avatar name={DEMO_USER.name} tone={0} size="sm" />
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-[12px] font-semibold text-ink">{DEMO_USER.name}</span>
+            <span className="block truncate text-[10px] text-muted">{DEMO_USER.role}</span>
+          </span>
+          <Icon name="settings" size={15} className="text-muted" />
+        </Link>
+        <div className="flex items-center justify-between px-2">
+          <SyncChip />
+          <span className="text-[9.5px] text-muted">v0.1 · démo</span>
+        </div>
+      </div>
+    </aside>
+  );
+}
+
+function MobileHeader({ onOpenMore }: { onOpenMore: () => void }) {
+  return (
+    <header className="app-header glass no-print safe-top sticky top-0 z-30 border-b border-line/70">
+      <div className="flex h-14 items-center justify-between gap-3 px-4">
+        <Link href="/" aria-label="VoyaPro — Accueil">
+          <Logo />
+        </Link>
+        <div className="flex items-center gap-2">
+          <SyncChip />
+          <button
+            type="button"
+            onClick={onOpenMore}
+            aria-label="Ouvrir le menu"
+            className="grid size-9 place-items-center rounded-full bg-white text-ink-soft ring-1 ring-line transition active:scale-95"
+          >
+            <Avatar name={DEMO_USER.name} tone={0} size="sm" className="size-9" />
+          </button>
+        </div>
+      </div>
+    </header>
+  );
+}
+
+function BottomNav({ pathname, onOpenMore }: { pathname: string; onOpenMore: () => void }) {
+  const moreActive = MORE_NAV.some((item) => isActive(pathname, item.href));
+  return (
+    <nav
+      aria-label="Navigation principale"
+      className="no-print safe-bottom glass fixed inset-x-0 bottom-0 z-30 border-t border-line/80 lg:hidden"
+    >
+      <div className="grid grid-cols-5 gap-0.5 px-2 pt-1.5">
+        {MOBILE_NAV.map((item) => {
+          const active = isActive(pathname, item.href);
+          return (
+            <Link
+              key={item.href}
+              href={item.href}
+              aria-current={active ? "page" : undefined}
+              className={cn(
+                "flex flex-col items-center gap-0.5 rounded-xl py-1.5 transition",
+                active ? "text-brand-700" : "text-muted",
+              )}
+            >
+              <span
+                className={cn(
+                  "grid h-8 w-12 place-items-center rounded-xl transition",
+                  active && "bg-brand-50",
+                )}
+              >
+                <Icon name={item.icon} size={20} />
+              </span>
+              <span className={cn("text-[9.5px] leading-none", active ? "font-semibold" : "font-medium")}>
+                {item.label}
+              </span>
+            </Link>
+          );
+        })}
+        <button
+          type="button"
+          onClick={onOpenMore}
+          className={cn(
+            "flex flex-col items-center gap-0.5 rounded-xl py-1.5 transition",
+            moreActive ? "text-brand-700" : "text-muted",
+          )}
+        >
+          <span className={cn("grid h-8 w-12 place-items-center rounded-xl transition", moreActive && "bg-brand-50")}>
+            <Icon name="more" size={20} />
+          </span>
+          <span className={cn("text-[9.5px] leading-none", moreActive ? "font-semibold" : "font-medium")}>Plus</span>
+        </button>
+      </div>
+    </nav>
+  );
+}
+
+export function AppShell({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
+  const [moreOpen, setMoreOpen] = useState(false);
+
+  return (
+    <div className="min-h-dvh">
+      <Bootstrap />
+      <Sidebar pathname={pathname} />
+      <div className="lg:pl-[264px]">
+        <MobileHeader onOpenMore={() => setMoreOpen(true)} />
+        <main className="mx-auto w-full max-w-[1180px] px-4 pt-4 pb-28 sm:px-6 lg:px-8 lg:pt-8 lg:pb-12">
+          <OfflineBanner />
+          {children}
+        </main>
+      </div>
+      <BottomNav pathname={pathname} onOpenMore={() => setMoreOpen(true)} />
+
+      <Sheet
+        open={moreOpen}
+        onClose={() => setMoreOpen(false)}
+        title="Plus"
+        description={`${DEMO_USER.name} · ${DEMO_USER.role}`}
+      >
+        <div className="space-y-1 pb-2">
+          {MORE_NAV.map((item) => (
+            <NavLink key={item.href} item={item} pathname={pathname} variant="mobile" onNavigate={() => setMoreOpen(false)} />
+          ))}
+        </div>
+        <div className="mt-2 flex items-center justify-between rounded-2xl bg-canvas px-3.5 py-3">
+          <div>
+            <p className="text-[12px] font-semibold text-ink">VoyaPro · version démo</p>
+            <p className="text-[10.5px] text-muted">Données stockées sur cet appareil</p>
+          </div>
+          <Badge tone="brand">PWA</Badge>
+        </div>
+      </Sheet>
+    </div>
+  );
+}
+
+export function Fab({ href, label, icon = "plus" }: { href: string; label: string; icon?: IconName }) {
+  return (
+    <Link
+      href={asRoute(href)}
+      aria-label={label}
+      className="no-print fixed right-4 bottom-[calc(5.2rem+env(safe-area-inset-bottom))] z-20 inline-flex h-12 items-center gap-2 rounded-2xl bg-brand-700 px-4 text-[13px] font-semibold text-white shadow-[0_14px_30px_-12px_rgba(10,102,89,0.7)] transition active:scale-95 lg:hidden"
+    >
+      <Icon name={icon} size={18} />
+      {label}
+    </Link>
+  );
+}

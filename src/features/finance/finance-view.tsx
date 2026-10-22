@@ -1,0 +1,341 @@
+"use client";
+
+import Link from "next/link";
+import { useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { Icon, type IconName } from "@/components/icons";
+import {
+  Badge,
+  Card,
+  EmptyState,
+  LinkButton,
+  Money,
+  PageHeader,
+  PageSkeleton,
+  SearchInput,
+  Sheet,
+  Tabs,
+  asRoute,
+  cn,
+} from "@/components/ui";
+import { PaymentSheet } from "@/features/finance/payment-sheet";
+import { INVOICE_STATUS, PAYMENT_METHODS, dashboardMetrics, resolveInvoiceStatus } from "@/lib/domain";
+import { formatDate, formatDateTime, formatMoney } from "@/lib/format";
+import { useDatabase, useStoreReady } from "@/lib/store";
+import type { PaymentMethod } from "@/lib/types";
+
+const METHOD_ICONS: Record<PaymentMethod, IconName> = {
+  card: "credit-card",
+  cash: "coins",
+  transfer: "send",
+  agency_credit: "compass",
+};
+
+type Tab = "payments" | "invoices";
+
+export function FinanceView() {
+  const db = useDatabase();
+  const ready = useStoreReady();
+  const params = useSearchParams();
+  const [tab, setTab] = useState<Tab>(params.get("tab") === "invoices" ? "invoices" : "payments");
+  const [query, setQuery] = useState("");
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [paymentFor, setPaymentFor] = useState<string | null>(null);
+
+  const metrics = dashboardMetrics(db);
+  const invoices = useMemo(
+    () =>
+      db.invoices
+        .map((invoice) => ({ invoice, status: resolveInvoiceStatus(invoice) }))
+        .sort((a, b) => b.invoice.issuedAt.localeCompare(a.invoice.issuedAt)),
+    [db.invoices],
+  );
+
+  const unfilteredPayments = useMemo(
+    () => [...db.payments].sort((a, b) => b.paidAt.localeCompare(a.paidAt)),
+    [db.payments],
+  );
+
+  const needle = query.trim().toLowerCase();
+  const payments = unfilteredPayments.filter((payment) => {
+    if (!needle) return true;
+    const booking = db.bookings.find((item) => item.id === payment.bookingId);
+    const client = db.clients.find((item) => item.id === booking?.clientId);
+    return [payment.reference, payment.note, booking?.reference, client?.firstName, client?.lastName]
+      .filter(Boolean)
+      .some((value) => value!.toLowerCase().includes(needle));
+  });
+
+  const visibleInvoices = invoices.filter(({ invoice }) => {
+    if (!needle) return true;
+    const client = db.clients.find((item) => item.id === invoice.clientId);
+    return [invoice.number, client?.firstName, client?.lastName, client?.email]
+      .filter(Boolean)
+      .some((value) => value!.toLowerCase().includes(needle));
+  });
+
+  const outstanding = invoices
+    .filter(({ status }) => ["sent", "overdue"].includes(status))
+    .reduce((sum, { invoice }) => sum + (invoice.total - invoice.paid), 0);
+  const overdueAmount = invoices
+    .filter(({ status }) => status === "overdue")
+    .reduce((sum, { invoice }) => sum + (invoice.total - invoice.paid), 0);
+
+  const openBookings = db.bookings
+    .filter((booking) => booking.status !== "cancelled" && booking.paid < booking.total)
+    .sort((a, b) => b.checkIn.localeCompare(a.checkIn));
+
+  if (!ready) return <PageSkeleton />;
+
+  return (
+    <div className="animate-rise space-y-4">
+      <PageHeader
+        eyebrow="Finances"
+        title="Paiements & factures"
+        subtitle="Encaissements, soldes et recouvrement en un seul endroit."
+        action={
+          <button
+            type="button"
+            onClick={() => setPickerOpen(true)}
+            className="hidden h-11 items-center gap-2 rounded-xl bg-brand-700 px-4 text-sm font-semibold text-white lg:inline-flex"
+          >
+            <Icon name="plus" size={17} />
+            Encaisser
+          </button>
+        }
+      />
+
+      <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
+        <Card className="p-3.5">
+          <p className="text-[10px] text-muted">Encaissé ce mois</p>
+          <p className="mt-1 text-[17px] font-semibold text-ink">{formatMoney(metrics.revenueMonth)}</p>
+          <p className="text-[9.5px] text-muted">vs {formatMoney(metrics.revenueMonthBefore)} le mois dernier</p>
+        </Card>
+        <Card className="p-3.5">
+          <p className="text-[10px] text-muted">À encaisser</p>
+          <p className="mt-1 text-[17px] font-semibold text-ink">{formatMoney(outstanding)}</p>
+          <p className="text-[9.5px] text-muted">{metrics.unpaidInvoices} facture(s) ouverte(s)</p>
+        </Card>
+        <Card className="p-3.5">
+          <p className="text-[10px] text-muted">En retard</p>
+          <p className={cn("mt-1 text-[17px] font-semibold", metrics.overdueInvoices ? "text-red-600" : "text-ink")}>
+            {formatMoney(overdueAmount)}
+          </p>
+          <p className="text-[9.5px] text-muted">{metrics.overdueInvoices} facture(s)</p>
+        </Card>
+        <Card className="p-3.5">
+          <p className="text-[10px] text-muted">Transactions</p>
+          <p className="mt-1 text-[17px] font-semibold text-ink">{db.payments.length}</p>
+          <p className="text-[9.5px] text-muted">{db.payments.filter((p) => p.status === "refunded").length} remboursement(s)</p>
+        </Card>
+      </div>
+
+      <Tabs
+        tabs={[
+          { value: "payments", label: "Paiements", count: db.payments.length },
+          { value: "invoices", label: "Factures", count: db.invoices.length },
+        ]}
+        value={tab}
+        onChange={setTab}
+      />
+
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+        <SearchInput
+          value={query}
+          onChange={setQuery}
+          placeholder={tab === "payments" ? "Référence, client, réservation…" : "Numéro de facture, client…"}
+          className="flex-1"
+        />
+        <button
+          type="button"
+          onClick={() => setPickerOpen(true)}
+          className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-brand-700 px-4 text-sm font-semibold text-white lg:hidden"
+        >
+          <Icon name="plus" size={17} />
+          Encaisser un paiement
+        </button>
+      </div>
+
+      {tab === "payments" ? (
+        payments.length ? (
+          <div className="space-y-2">
+            {payments.map((payment) => {
+              const booking = db.bookings.find((item) => item.id === payment.bookingId);
+              const client = db.clients.find((item) => item.id === booking?.clientId);
+              const method = PAYMENT_METHODS[payment.method];
+              return (
+                <div key={payment.id} className="flex items-center gap-3 rounded-2xl bg-white p-3.5 ring-1 ring-line">
+                  <span
+                    className={cn(
+                      "grid size-9 shrink-0 place-items-center rounded-xl",
+                      payment.status === "refunded" ? "bg-red-50 text-red-500" : "bg-brand-50 text-brand-700",
+                    )}
+                  >
+                    <Icon name={payment.status === "refunded" ? "refresh" : METHOD_ICONS[payment.method]} size={16} />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-2">
+                      <p className="truncate text-[12.5px] font-semibold text-ink">
+                        {client ? `${client.firstName} ${client.lastName}` : "Client"}
+                      </p>
+                      {payment.status === "refunded" && <Badge tone="danger">Remboursé</Badge>}
+                    </div>
+                    <p className="mt-0.5 truncate text-[10.5px] text-muted">
+                      {method.label} · {booking?.reference ?? "—"} · {formatDateTime(payment.paidAt)}
+                    </p>
+                  </div>
+                  <div className="shrink-0 text-right">
+                    <Money
+                      value={payment.status === "refunded" ? -payment.amount : payment.amount}
+                      className={cn(
+                        "text-[13px] font-semibold",
+                        payment.status === "refunded" ? "text-red-500" : "text-emerald-700",
+                      )}
+                    />
+                    <p className="text-[9px] text-muted">{payment.reference}</p>
+                  </div>
+                  {booking && (
+                    <Link
+                      href={asRoute(`/reservations/${booking.id}`)}
+                      className="grid size-8 shrink-0 place-items-center rounded-lg text-muted hover:bg-canvas"
+                      aria-label="Ouvrir la réservation"
+                    >
+                      <Icon name="chevron-right" size={14} />
+                    </Link>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        ) : (
+          <EmptyState
+            icon="wallet"
+            title="Aucun paiement"
+            description="Encaissez un séjour pour voir apparaître la transaction."
+            action={<LinkButton href="/reservations">Voir les réservations</LinkButton>}
+          />
+        )
+      ) : visibleInvoices.length ? (
+        <div className="space-y-2">
+          {visibleInvoices.map(({ invoice, status }) => {
+            const client = db.clients.find((item) => item.id === invoice.clientId);
+            const remaining = invoice.total - invoice.paid;
+            return (
+              <Link
+                key={invoice.id}
+                href={asRoute(`/finance/invoices/${invoice.id}`)}
+                className="group flex items-center gap-3 rounded-2xl bg-white p-3.5 ring-1 ring-line transition hover:ring-brand-200"
+              >
+                <span
+                  className={cn(
+                    "grid size-9 shrink-0 place-items-center rounded-xl",
+                    status === "paid"
+                      ? "bg-emerald-50 text-emerald-600"
+                      : status === "overdue"
+                        ? "bg-red-50 text-red-500"
+                        : "bg-canvas text-ink-soft",
+                  )}
+                >
+                  <Icon name="receipt" size={16} />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <p className="font-mono text-[11.5px] font-semibold text-ink">{invoice.number}</p>
+                    <Badge tone={INVOICE_STATUS[status].tone} dot>
+                      {INVOICE_STATUS[status].label}
+                    </Badge>
+                  </div>
+                  <p className="mt-0.5 truncate text-[11px] text-muted">
+                    {client ? `${client.firstName} ${client.lastName}` : "Client"} · émise {formatDate(invoice.issuedAt)}
+                  </p>
+                  <p className="text-[9.5px] text-muted">
+                    Échéance {formatDate(invoice.dueAt)} · {remaining > 0 ? `${formatMoney(remaining)} restant` : "soldée"}
+                  </p>
+                </div>
+                <div className="shrink-0 text-right">
+                  <Money value={invoice.total} className="text-[13px] font-semibold text-ink" />
+                  <p className="text-[9px] text-muted">{invoice.paid > 0 ? `${formatMoney(invoice.paid)} payé` : "non payée"}</p>
+                </div>
+                <Icon name="chevron-right" size={14} className="shrink-0 text-muted/60 group-hover:text-brand-600" />
+              </Link>
+            );
+          })}
+        </div>
+      ) : (
+        <EmptyState
+          icon="receipt"
+          title="Aucune facture"
+          description="Les factures sont générées depuis une réservation."
+          action={<LinkButton href="/reservations">Ouvrir les réservations</LinkButton>}
+        />
+      )}
+
+      {db.agencies.some((agency) => agency.status === "suspended") && (
+        <Card className="flex items-start gap-2.5 border-amber-100 bg-amber-50/70 p-3.5">
+          <Icon name="alert" size={15} className="mt-0.5 shrink-0 text-amber-600" />
+          <p className="text-[11px] leading-relaxed text-amber-900">
+            {db.agencies.filter((agency) => agency.status === "suspended").length} agence(s) suspendue(s) pour impayés.
+            Vérifiez le recouvrement avant de réactiver leur compte.
+          </p>
+        </Card>
+      )}
+
+      <p className="pt-1 text-center text-[10px] text-muted">
+        TVA 10 % appliquée sur les prestations d’hébergement.
+      </p>
+
+      <Sheet
+        open={pickerOpen}
+        onClose={() => setPickerOpen(false)}
+        title="Choisir une réservation"
+        description="Seules les réservations avec un solde restant sont proposées."
+      >
+        <div className="space-y-2 pb-2">
+          {openBookings.length ? (
+            openBookings.map((booking) => {
+              const client = db.clients.find((item) => item.id === booking.clientId);
+              const remaining = booking.total - booking.paid;
+              return (
+                <button
+                  key={booking.id}
+                  type="button"
+                  onClick={() => {
+                    setPickerOpen(false);
+                    setPaymentFor(booking.id);
+                  }}
+                  className="flex w-full items-center gap-3 rounded-xl bg-canvas px-3 py-2.5 text-left transition hover:bg-brand-50"
+                >
+                  <span className="grid size-8 place-items-center rounded-lg bg-white text-brand-700 ring-1 ring-line">
+                    <Icon name="calendar" size={14} />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-[12px] font-semibold text-ink">
+                      {client ? `${client.firstName} ${client.lastName}` : "Client"}
+                    </span>
+                    <span className="block truncate text-[10px] text-muted">
+                      {booking.reference} · {formatDate(booking.checkIn)}
+                    </span>
+                  </span>
+                  <span className="shrink-0 text-right">
+                    <span className="block text-[12px] font-semibold text-ink">{formatMoney(remaining)}</span>
+                    <span className="block text-[9px] text-muted">restant</span>
+                  </span>
+                </button>
+              );
+            })
+          ) : (
+            <p className="rounded-xl bg-canvas px-3 py-4 text-center text-[11.5px] text-muted">
+              Toutes les réservations sont soldées.
+            </p>
+          )}
+        </div>
+      </Sheet>
+
+      <PaymentSheet
+        open={Boolean(paymentFor)}
+        onClose={() => setPaymentFor(null)}
+        bookingId={paymentFor ?? ""}
+      />
+    </div>
+  );
+}

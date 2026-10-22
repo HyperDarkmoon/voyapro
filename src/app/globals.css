@@ -1,26 +1,232 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+@theme {
+  --color-brand-50: #eefbf6;
+  --color-brand-100: #d5f5ea;
+  --color-brand-200: #a9ead9;
+  --color-brand-300: #6fd8c1;
+  --color-brand-400: #34bfa4;
+  --color-brand-500: #14a085;
+  --color-brand-600: #0a806c;
+  --color-brand-700: #0a6659;
+  --color-brand-800: #0b5148;
+  --color-brand-900: #0a433c;
+  --color-brand-950: #042a26;
+
+  --color-ink: #0b1f2a;
+  --color-ink-soft: #354b57;
+  --color-muted: #6a7d86;
+  --color-canvas: #f4f6f2;
+  --color-card: #ffffff;
+  --color-line: #e3e8e3;
+  --color-sand: #f3eee4;
+  --color-sun: #f2a93b;
+  --color-coral: #ef7059;
+
+  --font-sans: var(--font-geist-sans), "Segoe UI", system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), "SFMono-Regular", monospace;
+
+  --radius-card: 1.25rem;
+  --radius-field: 0.9rem;
+
+  --shadow-soft: 0 1px 2px rgb(11 31 42 / 0.04), 0 8px 24px -16px rgb(11 31 42 / 0.18);
+  --shadow-lift: 0 18px 40px -24px rgb(11 31 42 / 0.35);
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
+@layer base {
+  html {
+    -webkit-tap-highlight-color: transparent;
+    scroll-behavior: smooth;
+  }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+  body {
+    background: var(--color-canvas);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  /* 16px prevents iOS from zooming when a field gets focus. */
+  input,
+  select,
+  textarea,
+  button {
+    font-size: 16px;
+  }
+
+  button,
+  a {
+    touch-action: manipulation;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-brand-500);
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background: var(--color-brand-200);
+    color: var(--color-brand-950);
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+@layer utilities {
+  .safe-bottom {
+    padding-bottom: calc(0.5rem + env(safe-area-inset-bottom));
+  }
+
+  .safe-top {
+    padding-top: env(safe-area-inset-top);
+  }
+
+  .no-scrollbar {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+
+  .tabular {
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: "tnum";
+  }
+
+  .card {
+    background: var(--color-card);
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-card);
+    box-shadow: var(--shadow-soft);
+  }
+
+  .glass {
+    background: rgb(255 255 255 / 0.82);
+    backdrop-filter: blur(18px) saturate(1.4);
+  }
+
+  .cover-sea {
+    background:
+      radial-gradient(120% 90% at 85% 10%, #6fd8c1 0%, transparent 55%),
+      linear-gradient(140deg, #0a433c 0%, #0a806c 55%, #34bfa4 100%);
+  }
+
+  .cover-sand {
+    background:
+      radial-gradient(110% 80% at 80% 15%, #f6d9a8 0%, transparent 60%),
+      linear-gradient(140deg, #7a5a3a 0%, #c99a63 55%, #f2c98f 100%);
+  }
+
+  .cover-sunset {
+    background:
+      radial-gradient(100% 80% at 80% 10%, #ffd08a 0%, transparent 55%),
+      linear-gradient(140deg, #8c3f2f 0%, #d9704e 50%, #f2a93b 100%);
+  }
+
+  .cover-olive {
+    background:
+      radial-gradient(110% 90% at 20% 10%, #cfdba0 0%, transparent 60%),
+      linear-gradient(140deg, #3f4d2b 0%, #6f8348 55%, #a7b877 100%);
+  }
+
+  .cover-night {
+    background:
+      radial-gradient(90% 80% at 80% 0%, #5b6d8c 0%, transparent 55%),
+      linear-gradient(140deg, #101b33 0%, #213654 55%, #46628a 100%);
+  }
+
+  .cover-rose {
+    background:
+      radial-gradient(100% 90% at 85% 10%, #f7c8c2 0%, transparent 60%),
+      linear-gradient(140deg, #6d3946 0%, #a95c6d 55%, #dfa0a9 100%);
+  }
+
+  .animate-rise {
+    animation: rise 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .animate-fade {
+    animation: fade 0.25s ease both;
+  }
+
+  .animate-slide-up {
+    animation: slide-up 0.3s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .shimmer {
+    background: linear-gradient(90deg, #edf0ec 25%, #f7f8f5 50%, #edf0ec 75%);
+    background-size: 200% 100%;
+    animation: shimmer 1.4s infinite linear;
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes slide-up {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes shimmer {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -200% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+@media print {
+  .no-print,
+  nav,
+  aside,
+  header.app-header {
+    display: none !important;
+  }
+
+  body {
+    background: #fff;
+  }
+
+  .print-sheet {
+    border: 0 !important;
+    box-shadow: none !important;
+    border-radius: 0 !important;
+  }
 }
