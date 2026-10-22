@@ -2,28 +2,56 @@
  * Plain JS on purpose: served from /sw.js, no build step.
  */
 
-const VERSION = "voyapro-v1";
+const VERSION = "voyapro-v2";
 const SHELL_CACHE = `${VERSION}-shell`;
 const STATIC_CACHE = `${VERSION}-static`;
 const RUNTIME_CACHE = `${VERSION}-runtime`;
 const OFFLINE_URL = "/offline";
 
 const PRECACHE = [
-  "/",
-  OFFLINE_URL,
   "/manifest.webmanifest",
   "/icons/icon-192.png",
   "/icons/icon-512.png",
   "/icons/maskable-512.png",
 ];
 
+const DOCUMENTS = ["/", OFFLINE_URL];
+
+const ASSET_PATTERN = /(?:src|href)="([^"]+)"/g;
+
+function collectAssets(html) {
+  const assets = new Set();
+  let match;
+  while ((match = ASSET_PATTERN.exec(html))) {
+    const value = match[1].replace(/&amp;/g, "&");
+    if (value.startsWith("/_next/static/")) assets.add(value);
+  }
+  return [...assets];
+}
+
+/* Cache the document and every Next.js chunk it references, so the offline
+ * screen is fully styled and hydrated even if it was never visited. */
+async function precacheDocument(shellCache, staticCache, url) {
+  const response = await fetch(new Request(url, { cache: "reload" }));
+  if (!response || !response.ok) return;
+  await shellCache.put(url, response.clone());
+  const html = await response.text();
+  await Promise.allSettled(
+    collectAssets(html).map((asset) =>
+      staticCache.add(new Request(asset, { cache: "reload" })),
+    ),
+  );
+}
+
 self.addEventListener("install", (event) => {
   event.waitUntil(
     (async () => {
-      const cache = await caches.open(SHELL_CACHE);
-      await Promise.allSettled(
-        PRECACHE.map((url) => cache.add(new Request(url, { cache: "reload" }))),
-      );
+      const shellCache = await caches.open(SHELL_CACHE);
+      const staticCache = await caches.open(STATIC_CACHE);
+      await Promise.allSettled([
+        ...PRECACHE.map((url) => shellCache.add(new Request(url, { cache: "reload" }))),
+        ...DOCUMENTS.map((url) => precacheDocument(shellCache, staticCache, url)),
+      ]);
       await self.skipWaiting();
     })(),
   );
@@ -88,10 +116,18 @@ async function handleNavigation(request) {
     await put(SHELL_CACHE, request, response);
     return response;
   } catch {
+    const cached = await caches.match(request);
+    if (cached) return cached;
+
+    // Redirect to the standalone offline screen so it is not wrapped in the app
+    // shell when a deep link was never cached.
+    if (new URL(request.url).pathname !== OFFLINE_URL) {
+      return Response.redirect(new URL(OFFLINE_URL, self.location.origin).href, 302);
+    }
+
     return (
-      (await caches.match(request)) ||
-      (await caches.match("/")) ||
       (await caches.match(OFFLINE_URL)) ||
+      (await caches.match("/")) ||
       new Response("Hors ligne", { status: 503, headers: { "Content-Type": "text/plain; charset=utf-8" } })
     );
   }

@@ -28,7 +28,7 @@
 - **Next.js 16.4** (App Router, Turbopack, typed routes)
 - **React 19.3** + **TypeScript strict**
 - **Tailwind CSS v4** (tokens CSS, utilitaires maison)
-- **PWA** : manifeste, service worker écrit à la main, page hors ligne
+- **PWA** : manifeste, service worker écrit à la main, écran hors ligne complet
 - **Données** : `localStorage` + store réactif via `useSyncExternalStore`
 - **IA** : heuristiques locales (aucune clé API, aucune donnée envoyée)
 - **Devise / langue** : TND, `fr-FR`, interface française
@@ -69,7 +69,8 @@ npm start
 1. Ouvrir `http://localhost:3000` et naviguer sur quelques pages.
 2. DevTools → **Application → Service workers** → cocher **Offline**.
 3. Recharger : l’application reste utilisable, les écritures sont mises en file.
-4. Revenir en ligne : le journal de synchronisation passe les opérations à « synchronisé ».
+4. Ouvrir une page jamais visitée ou `/offline` : l’écran hors ligne complet s’affiche (état réseau, données locales, accès rapides, file de synchronisation). Ses assets sont précachés avec le shell.
+5. Revenir en ligne : le journal de synchronisation passe les opérations à « synchronisé ».
 
 L’installation se fait via le menu du navigateur (ou Partager → « Sur l’écran d’accueil » sur iOS).
 
@@ -116,7 +117,7 @@ src/
     finance/           paiements, factures, facture imprimable
     assistant/         copilote
     settings/          réglages
-    offline/           repli hors ligne
+    offline/           écran hors ligne complet (plein écran)
   components/          shell, UI kit, icônes, PWA
   features/            vues métier par domaine
   lib/
@@ -146,7 +147,8 @@ Les fonctions du store renvoient `Result<T>` (`{ ok: true, data }` ou `{ ok: fal
 ## PWA
 
 - Manifeste : nom, icônes 192/512 + maskable, `standalone`, raccourcis.
-- Service worker : network-first pour les navigations et RSC, stale-while-revalidate pour les assets, précache du shell et de `/offline`.
+- Service worker : network-first pour les navigations et RSC, stale-while-revalidate pour les assets, précache du shell, de `/offline` et des chunks nécessaires à leur hydratation.
+- Écran hors ligne plein écran : état de la connexion, instantané des données locales, accès rapides, fonctions disponibles, file de synchronisation et rappel de confidentialité. Un lien « Détails » y mène depuis le bandeau hors ligne.
 - Bandeau hors ligne, indicateur de synchronisation, panneau PWA dans les réglages, mise à jour applicative.
 - Le SW n’est enregistré qu’en production.
 

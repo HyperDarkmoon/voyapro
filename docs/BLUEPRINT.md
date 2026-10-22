@@ -337,7 +337,7 @@ Toute autre transition est refusée avec un message explicite. Une réservation 
 | `/finance/invoices/[id]` | dynamique | Facture imprimable |
 | `/assistant` | statique | Copilote, prévisions, tarifs, risques |
 | `/settings` | statique | Profil, PWA, données, roadmap |
-| `/offline` | statique | Repli hors ligne + réessai |
+| `/offline` | statique | Écran hors ligne complet (plein écran) + réessai |
 | `/manifest.webmanifest` | statique | Manifeste PWA |
 | `/sw.js` | public | Service worker |
 
@@ -394,15 +394,15 @@ Icônes : `src/components/icons.tsx` (SVG inline, ~50 pictogrammes, `currentColo
 
 | Ressource | Stratégie |
 | --- | --- |
-| Navigations HTML | Network-first, cache du shell, repli `/` puis `/offline` |
+| Navigations HTML | Network-first, cache du shell, redirection vers `/offline` puis repli `/` |
 | `/_next/static/*` | Stale-while-revalidate |
 | Payloads RSC (`_rsc`) | Network-first + cache runtime |
 | Images / polices | Stale-while-revalidate |
 | Autres GET same-origin | Network-first + cache runtime |
 
-- Précache : `/`, `/offline`, manifeste, icônes.
-- Versionnement `voyapro-v1` et purge des anciens caches à l’activation.
-- Le SW n’est **enregistré qu’en production** pour ne pas gêner le HMR.
+- Précache : documents `/` et `/offline`, manifeste, icônes. Le HTML de chaque document est analysé pour précacher les chunks `/_next/static/` référencés (JS, CSS, polices), afin que l’écran hors ligne soit stylé et hydraté même sans visite préalable.
+- Versionnement `voyapro-v2` et purge des anciens caches à l’activation.
+- Le SW est **enregistré au démarrage** de l’application (composant `PwaRuntime`) et **uniquement en production** pour ne pas gêner le HMR.
 - Mise à jour : détection `waiting`, bouton « Appliquer la mise à jour » (`SKIP_WAITING`).
 - Les requêtes cross-origin et les internes Next ne sont pas interceptés.
 
@@ -413,7 +413,8 @@ Icônes : `src/components/icons.tsx` (SVG inline, ~50 pictogrammes, `currentColo
 - Écritures : copie immuable → persistance → notification des abonnés.
 - Synchronisation inter-onglets via l’événement `storage`.
 - **Outbox** : chaque écriture est journalisée (`create/update/delete`, entité, libellé, horodatage, `synced`). En ligne, l’opération est marquée synchronisée ; hors ligne, elle reste en attente et est vidée au retour du réseau.
-- Mode hors ligne : bannière globale, indicateur de synchronisation, PWA panel (réseau, affichage, service worker, cache, journal).
+- Mode hors ligne : bannière globale avec lien « Détails », indicateur de synchronisation, PWA panel (réseau, affichage, service worker, cache, journal).
+- **Écran hors ligne** (`/offline`, hors AppShell) : plein écran immersif avec état réseau temps réel, instantané des données locales (séjours, hôtels, clients, agences, factures, reste à encaisser), accès rapides, fonctions disponibles hors ligne, file de synchronisation et note de confidentialité. Il se met à jour au retour de la connexion et propose « Réessayer » ou « Reprendre le pilotage ». Une navigation profonde non cachée est redirigée vers cet écran pour conserver le mode plein écran.
 - Limites assumées : quota `localStorage` (~5 Mo), pas de chiffrement, pas de résolution de conflits multi-appareils.
 
 ### 9.4 Test hors ligne
@@ -424,6 +425,7 @@ npm start
 # Ouvrir http://localhost:3000, naviguer sur 2–3 pages
 # DevTools → Application → Service workers → Offline
 # Recharger, créer une réservation, vérifier l’outbox
+# Ouvrir une route non visitée → écran hors ligne complet
 # Revenir en ligne → le journal passe à « synchronisé »
 ```
 

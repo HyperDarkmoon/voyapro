@@ -37,6 +37,12 @@ export function Bootstrap() {
   return null;
 }
 
+/** Registers the service worker once at app startup, on every route. */
+export function PwaRuntime() {
+  useServiceWorker();
+  return null;
+}
+
 export function OfflineBanner() {
   const online = useOnline();
   const db = useDatabase();
@@ -58,6 +64,14 @@ export function OfflineBanner() {
           ? `Synchronisation de ${pending} modification${pending > 1 ? "s" : ""} locale${pending > 1 ? "s" : ""}…`
           : "Mode hors ligne : l’application reste utilisable, vos modifications sont stockées sur cet appareil."}
       </span>
+      {!online && (
+        <Link
+          href="/offline"
+          className="shrink-0 rounded-lg bg-white/70 px-2.5 py-1 text-[10.5px] font-semibold text-amber-900 ring-1 ring-amber-900/10 transition hover:bg-white"
+        >
+          Détails
+        </Link>
+      )}
       {!online && pending > 0 && <Badge tone="warning">{pending} en attente</Badge>}
     </div>
   );

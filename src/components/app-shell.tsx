@@ -243,6 +243,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const [moreOpen, setMoreOpen] = useState(false);
 
+  // The offline fallback is a full-screen experience with its own navigation.
+  if (pathname === "/offline") {
+    return (
+      <>
+        <Bootstrap />
+        {children}
+      </>
+    );
+  }
+
   return (
     <div className="min-h-dvh">
       <Bootstrap />
