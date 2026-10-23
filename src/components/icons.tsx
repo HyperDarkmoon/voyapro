@@ -6,6 +6,7 @@ export type IconName =
   | "building"
   | "users"
   | "wallet"
+  | "database"
   | "sparkles"
   | "plus"
   | "search"
@@ -85,6 +86,13 @@ const paths: Record<IconName, ReactNode> = {
     <>
       <path d="M4 7.5A2.5 2.5 0 0 1 6.5 5H18a3 3 0 0 1 3 3v9a3 3 0 0 1-3 3H6.5A2.5 2.5 0 0 1 4 17.5Z" />
       <path d="M4 8h14.5M16 13h2.5" />
+    </>
+  ),
+  database: (
+    <>
+      <ellipse cx="12" cy="5.5" rx="8" ry="3" />
+      <path d="M4 5.5v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6" />
+      <path d="M4 11.5v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6" />
     </>
   ),
   sparkles: (

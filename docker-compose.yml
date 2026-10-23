@@ -1,0 +1,73 @@
+name: voyapro
+
+services:
+  mongo:
+    image: mongo:7.0
+    container_name: voyapro-mongo
+    restart: unless-stopped
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_ROOT_USER:-voyapro}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD:-voyapro_dev}
+      MONGO_INITDB_DATABASE: ${MONGODB_DB:-voyapro}
+    ports:
+      - "${MONGO_PORT:-27017}:27017"
+    volumes:
+      - mongo_data:/data/db
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "mongosh --quiet --username $$MONGO_INITDB_ROOT_USERNAME --password $$MONGO_INITDB_ROOT_PASSWORD --authenticationDatabase admin --eval 'db.adminCommand({ ping: 1 }).ok' | grep 1",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+
+  mongo-express:
+    image: mongo-express:1.0.2
+    container_name: voyapro-mongo-express
+    restart: unless-stopped
+    depends_on:
+      mongo:
+        condition: service_healthy
+    environment:
+      ME_CONFIG_MONGODB_URL: mongodb://${MONGO_ROOT_USER:-voyapro}:${MONGO_ROOT_PASSWORD:-voyapro_dev}@mongo:27017/?authSource=admin
+      ME_CONFIG_BASICAUTH: "true"
+      ME_CONFIG_BASICAUTH_USERNAME: ${MONGO_EXPRESS_USER:-admin}
+      ME_CONFIG_BASICAUTH_PASSWORD: ${MONGO_EXPRESS_PASSWORD:-voyapro_admin}
+    ports:
+      - "${MONGO_EXPRESS_PORT:-8081}:8081"
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: voyapro-app
+    restart: unless-stopped
+    depends_on:
+      mongo:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      MONGODB_URI: mongodb://${MONGO_ROOT_USER:-voyapro}:${MONGO_ROOT_PASSWORD:-voyapro_dev}@mongo:27017/?authSource=admin
+      MONGODB_DB: ${MONGODB_DB:-voyapro}
+      AUTO_SEED: ${AUTO_SEED:-true}
+      SEED_TOKEN: ${SEED_TOKEN:-}
+    ports:
+      - "${APP_PORT:-3000}:3000"
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3000/api/health').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 25s
+
+volumes:
+  mongo_data:

@@ -2,9 +2,9 @@
 
 > **VoyaPro** est une PWA de pilotage d’une activité de voyages : réservations, hôtels, clients, agences partenaires B2B, paiements, factures et modules d’intelligence locales.
 >
-> Version du document : `0.1` · Dernière mise à jour : octobre 2026
+> Version du document : `0.2` · Dernière mise à jour : octobre 2026
 >
-> Statut : démonstration fonctionnelle, données locales, aucun backend requis.
+> Statut : démonstration fonctionnelle local-first ; backend Next.js + MongoDB optionnel, synchronisation explicite.
 
 ---
 
@@ -399,12 +399,13 @@ Icônes : `src/components/icons.tsx` (SVG inline, ~50 pictogrammes, `currentColo
 | Payloads RSC (`_rsc`) | Network-first + cache runtime |
 | Images / polices | Stale-while-revalidate |
 | Autres GET same-origin | Network-first + cache runtime |
+| `/api/*` | Non intercepté (réseau uniquement, jamais mis en cache) |
 
 - Précache : documents `/` et `/offline`, manifeste, icônes. Le HTML de chaque document est analysé pour précacher les chunks `/_next/static/` référencés (JS, CSS, polices), afin que l’écran hors ligne soit stylé et hydraté même sans visite préalable.
-- Versionnement `voyapro-v2` et purge des anciens caches à l’activation.
+- Versionnement `voyapro-v3` et purge des anciens caches à l’activation.
 - Le SW est **enregistré au démarrage** de l’application (composant `PwaRuntime`) et **uniquement en production** pour ne pas gêner le HMR.
 - Mise à jour : détection `waiting`, bouton « Appliquer la mise à jour » (`SKIP_WAITING`).
-- Les requêtes cross-origin et les internes Next ne sont pas interceptés.
+- Les requêtes cross-origin, les internes Next et les routes `/api/*` ne sont pas interceptées.
 
 ### 9.3 Données locales
 
@@ -414,6 +415,7 @@ Icônes : `src/components/icons.tsx` (SVG inline, ~50 pictogrammes, `currentColo
 - Synchronisation inter-onglets via l’événement `storage`.
 - **Outbox** : chaque écriture est journalisée (`create/update/delete`, entité, libellé, horodatage, `synced`). En ligne, l’opération est marquée synchronisée ; hors ligne, elle reste en attente et est vidée au retour du réseau.
 - Mode hors ligne : bannière globale avec lien « Détails », indicateur de synchronisation, PWA panel (réseau, affichage, service worker, cache, journal).
+- **Backend optionnel** : le panneau Réglages vérifie `/api/health`, envoie le snapshot local vers MongoDB (`PUT /api/sync`) ou restaure le dernier snapshot serveur (`GET /api/bootstrap` → `replaceDatabase`). Aucun échange automatique : le local reste la source par défaut.
 - **Écran hors ligne** (`/offline`, hors AppShell) : plein écran immersif avec état réseau temps réel, instantané des données locales (séjours, hôtels, clients, agences, factures, reste à encaisser), accès rapides, fonctions disponibles hors ligne, file de synchronisation et note de confidentialité. Il se met à jour au retour de la connexion et propose « Réessayer » ou « Reprendre le pilotage ». Une navigation profonde non cachée est redirigée vers cet écran pour conserver le mode plein écran.
 - Limites assumées : quota `localStorage` (~5 Mo), pas de chiffrement, pas de résolution de conflits multi-appareils.
 
@@ -436,7 +438,13 @@ npm start
 ```text
 src/
   app/                 routes App Router (pages + metadata)
-  components/          shell, UI kit, icônes, PWA
+    api/               route handlers backend
+      health/          ping MongoDB + compteurs
+      bootstrap/       snapshot complet + auto-seed
+      sync/            remplacement du snapshot
+      seed/            réinitialisation démo
+      [collection]/    CRUD générique validé
+  components/          shell, UI kit, icônes, PWA, panneau backend
   features/
     dashboard.tsx
     bookings/          liste, formulaire, détail, carte
@@ -445,7 +453,7 @@ src/
     agencies/          liste, formulaire, détail
     finance/           paiements, factures, feuille d’encaissement
     assistant/         copilote + prévisions
-    settings/          réglages et données
+    settings/          réglages, PWA, backend
   lib/
     types.ts           modèle de domaine
     config.ts          marque, société, stockage, persona
@@ -454,11 +462,24 @@ src/
     seed.ts            jeu de données de démonstration
     store.ts           store local, CRUD, actions métier, outbox
     ai.ts              heuristiques et assistant
+    api.ts             client HTTP du backend
+    server/
+      mongo.ts         client MongoDB singleton (dev + prod)
+      collections.ts   allowlist des collections
+      schemas.ts       schémas Zod entités + snapshot
+      repository.ts    index, seed, lecture, sync, CRUD
+      http.ts          réponses JSON no-store
 public/
   sw.js
   icons/
+scripts/
+  generate-icons.mjs
+  prepare-standalone.mjs
 docs/
   BLUEPRINT.md
+Dockerfile             image Next.js standalone multi-étapes
+docker-compose.yml     app + MongoDB 7 + Mongo Express
+.env.example           variables locales / Docker
 ```
 
 ### Flux d’une action
@@ -473,17 +494,36 @@ UI (client component)
             → toast de succès/erreur
 ```
 
-### Migration vers un backend
+### Backend MongoDB (implémenté)
 
-Le store expose déjà des **cas d’usage** nommés et des `Result<T>` ; la migration peut se faire sans réécrire les vues :
+Le backend vit dans les route handlers Next.js (`src/app/api`) et utilise le driver officiel `mongodb` — pas de Prisma ni de serveur séparé. Les données Mongo sont normalisées par collection (`clients`, `agencies`, `hotels`, `bookings`, `payments`, `invoices`, `outbox`) et validées par Zod avant écriture.
 
-1. Remplacer `clone/commit` par des appels `fetch` vers des route handlers (`/api/bookings`, `/api/payments`…).
-2. Conserver les validations de `domain.ts` côté serveur (source d’autorité) et côté client (feedback).
-3. Ajouter Prisma + PostgreSQL ; tables `clients`, `agencies`, `hotels`, `bookings`, `payments`, `invoices`, `outbox`.
-4. Passer le store à un cache optimiste (TanStack Query ou SWR) avec invalidation par entité.
-5. File d’attente offline : IndexedDB + Background Sync ; résolution « last-write-wins » puis versionnement optimiste.
-6. Auth : sessions httpOnly, rôles `admin`, `operations`, `finance`, `partnerships`.
-7. Facturation légale : PDF serveur, numérotation transactionnelle, mentions légales et TVA paramétrables.
+| Route | Rôle |
+| --- | --- |
+| `GET /api/health` | Ping + compteurs ; `503` si Mongo est indisponible |
+| `GET /api/bootstrap` | Snapshot complet ; seed automatique si base vide et `AUTO_SEED !== "false"` |
+| `PUT /api/sync` | Remplace le snapshot serveur — corps `{ database }` |
+| `POST /api/seed` | Réinitialise la démo ; token optionnel `x-seed-token` / Bearer |
+| `GET / POST /api/{collection}` | Liste / création |
+| `GET / PATCH / DELETE /api/{collection}/{id}` | Lecture / patch / suppression |
+
+Points structurants :
+
+- **Index** : e-mail client, référence de réservation et numéro de facture uniques ; index secondaires sur statuts, dates et clés étrangères.
+- **Sync snapshot** : upsert par `_id` puis purge des identifiants absents. MongoDB standalone ne supporte pas les transactions multi-documents ; la synchronisation n’est donc pas atomique globalement.
+- **Conflits** : last-write-wins explicite depuis **Réglages → Backend & synchronisation**. Le local reste la source par défaut.
+- **Docker** : `Dockerfile` multi-étapes (`output: "standalone"`), `docker-compose.yml` avec `mongo:7.0`, healthchecks, volume `mongo_data` et Mongo Express.
+- **Service worker** : `/api/*` est exclu du cache et du routage hors ligne.
+- **Sécurité** : pas encore d’auth, de rôles ni de multi-tenant ; le seed peut être protégé par `SEED_TOKEN`, mais l’API de sync ne l’est pas.
+
+### Migration progressive restante
+
+1. Brancher `store.ts` sur des endpoints métier (`/api/bookings`, `/api/payments`…) et conserver `domain.ts` comme autorité serveur + feedback client.
+2. Cache optimiste (TanStack Query/SWR) et invalidation par entité.
+3. Replica set MongoDB + transactions, versionnement optimiste et résolution de conflits.
+4. Auth : sessions httpOnly, rôles `admin`, `operations`, `finance`, `partnerships`.
+5. File offline IndexedDB + Background Sync.
+6. Facturation légale : PDF serveur, numérotation transactionnelle, mentions légales et TVA paramétrables.
 
 ---
 
@@ -522,8 +562,9 @@ Le store expose déjà des **cas d’usage** nommés et des `Result<T>` ; la mig
 
 ## 12. Sécurité, vie privée, conformité
 
-- **Démo locale** : aucune donnée ne quitte le navigateur ; pas de cookies analytiques, pas de télémétrie.
-- Export JSON explicite et réinitialisation protégée par confirmation.
+- **Mode local par défaut** : aucune donnée ne quitte le navigateur tant que l’utilisateur n’a pas cliqué sur « Envoyer vers MongoDB ». Pas de cookies analytiques, pas de télémétrie.
+- **Backend optionnel** : un snapshot complet est stocké dans MongoDB après action explicite ; l’API n’a ni auth ni chiffrement applicatif à ce stade.
+- Export JSON explicite, synchronisation et réinitialisation protégées par confirmation.
 - Aucune authentification dans le MVP : à ne pas exposer en production tel quel.
 - En-têtes de sécurité configurés dans `next.config.ts` (nosniff, frame-options, referrer-policy, permissions-policy).
 - Les données de démonstration sont fictives (noms, e-mails, téléphones).
@@ -539,6 +580,17 @@ Le store expose déjà des **cas d’usage** nommés et des `Result<T>` ; la mig
 npm run typecheck   # TypeScript strict
 npm run lint        # ESLint (react-hooks, next)
 npm run build       # build production + types de routes
+docker compose config --quiet   # validation Compose
+```
+
+Smoke test backend (Mongo démarré) :
+
+```bash
+docker compose up -d mongo
+npm run dev
+curl http://localhost:3000/api/health
+curl http://localhost:3000/api/bootstrap   # seed auto si base vide
+curl http://localhost:3000/api/clients
 ```
 
 ### 13.2 Scénario manuel (10 minutes)
@@ -556,6 +608,7 @@ npm run build       # build production + types de routes
 11. **Copilote** : demander « chiffre d’affaires du mois », « factures impayées », « risque d’annulation ».
 12. **PWA** : build + start, passer hors ligne, naviguer, créer une action, vérifier l’outbox, revenir en ligne.
 13. **Réglages** : export JSON, réinitialisation de la démo.
+14. **Backend** : démarrer Mongo, vérifier « Connecté », envoyer le snapshot, modifier une donnée locale, restaurer depuis MongoDB et vérifier le retour à la version serveur.
 
 ### 13.3 Cas limites couverts
 
@@ -576,9 +629,9 @@ npm run build       # build production + types de routes
 | Horizon | Livrables |
 | --- | --- |
 | **MVP (fait)** | CRUD complet, règles métier, PWA offline, copilote local, facture imprimable, design mobile-first |
-| **v0.2** | Backend Prisma/PostgreSQL, auth et rôles, PDF serveur, IndexedDB, tests Vitest/Playwright |
-| **v0.3** | LLM serveur, prévisions statistiques, relances e-mail/SMS, notifications push |
-| **v1.0** | Multi-tenant, channel manager, comptabilité, audit, SLA, observabilité |
+| **v0.2 (fait)** | Backend Next.js + MongoDB, Docker Compose, seed, validation Zod, index, sync snapshot explicite |
+| **v0.3** | Auth et rôles, endpoints métier, cache optimiste, replica set + transactions, PDF serveur, IndexedDB, tests Vitest/Playwright |
+| **v1.0** | Multi-tenant, LLM serveur, prévisions statistiques, relances, notifications, audit, SLA, observabilité |
 
 ---
 
@@ -587,10 +640,13 @@ npm run build       # build production + types de routes
 1. **Next.js App Router + TypeScript strict** — routes colocalisées, metadata, typed routes.
 2. **Tailwind v4 via Turbopack** — tokens CSS, itération rapide, zéro runtime CSS-in-JS.
 3. **Pas de bibliothèque de composants externe** — contrôle total du design, bundle léger, cohérence mobile.
-4. **localStorage + store maison** — démontre le produit sans backend, remplaçable par API.
+4. **localStorage + store maison** — source locale par défaut, utilisable sans backend ; un snapshot MongoDB optionnel peut être poussé/restauré explicitement.
 5. **Service worker écrit à la main** — stratégies explicites, pas de dépendance de build, facile à auditer.
 6. **IA locale heuristique** — démontre les parcours et les contrats d’interface sans clé API ni fuite de données.
 7. **Français + TND + fr-FR** — contexte tunisien, formats centralisés dans `format.ts`.
+8. **MongoDB + driver officiel** — collections proches du modèle, flexible pour les évolutions, pas de couche ORM lourde ; Zod assure la validation.
+9. **Docker Compose (app + Mongo + Mongo Express)** — environnement reproductible, healthchecks, volume persistant ; l’image app utilise `output: "standalone"`.
+10. **Route handlers Next.js** — un seul déploiement, pas de second serveur ; migration possible vers un service dédié si l’échelle l’exige.
 
 ---
 
@@ -627,8 +683,12 @@ npm run build       # build production + types de routes
 - `src/lib/config.ts` : marque, société, persona, clé de stockage, version de base.
 - `src/lib/domain.ts` : `VAT_RATE`, politique d’annulation, transitions.
 - `src/lib/seed.ts` : données de démonstration relatives à la date du jour.
+- `src/lib/server/mongo.ts` : URI et base MongoDB (`MONGODB_URI`, `MONGODB_DB`).
+- `src/lib/server/repository.ts` : auto-seed (`AUTO_SEED`), index, snapshot et CRUD.
 - `public/sw.js` : version du cache.
+- `scripts/prepare-standalone.mjs` : copie `public/` et `.next/static/` dans le dossier standalone pour `npm start`.
 - `src/app/manifest.ts` : métadonnées d’installation.
+- `docker-compose.yml` / `.env.example` : identifiants root Mongo, Mongo Express, ports et seed.
 
 ---
 

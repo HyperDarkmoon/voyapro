@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Avatar, Badge, Button, Card, InfoRow, PageHeader, PageSkeleton, useToast } from "@/components/ui";
 import { Icon } from "@/components/icons";
 import { InstallCard, PwaPanel, clearPwaCaches } from "@/components/pwa";
+import { BackendPanel } from "@/components/backend-panel";
 import { APP_DESCRIPTION, APP_NAME, COMPANY, DEMO_USER } from "@/lib/config";
 import { dashboardMetrics } from "@/lib/domain";
 import { formatMoney } from "@/lib/format";
@@ -13,6 +14,12 @@ const MODULES = [
   {
     title: "Copilote local",
     description: "Questions en langage naturel, signaux prioritaires et prévisions calculées hors ligne.",
+    status: "Actif",
+    tone: "success" as const,
+  },
+  {
+    title: "Backend MongoDB",
+    description: "API Next.js, collections validées par Zod, snapshots explicites et Docker Compose.",
     status: "Actif",
     tone: "success" as const,
   },
@@ -86,8 +93,8 @@ export function SettingsView() {
       <PageHeader
         eyebrow="Application"
         title="Réglages"
-        subtitle="Profil, installation, stockage local et feuille de route des modules."
-        action={<Badge tone="brand">v0.1 · démo</Badge>}
+        subtitle="Profil, PWA, backend MongoDB, stockage local et feuille de route."
+        action={<Badge tone="brand">v0.2 · backend</Badge>}
       />
 
       {/* Profile */}
@@ -104,7 +111,7 @@ export function SettingsView() {
         <div className="divide-y divide-line px-4">
           <InfoRow label="Devise" value="Dinar tunisien (TND)" icon="wallet" />
           <InfoRow label="Langue & formats" value="Français · fr-FR" icon="globe" />
-          <InfoRow label="Données" value="Stockées sur cet appareil" icon="lock" />
+          <InfoRow label="Données" value="Local + snapshot MongoDB optionnel" icon="database" />
           <InfoRow label="Mode" value="Démonstration" icon="info" />
         </div>
       </Card>
@@ -118,6 +125,12 @@ export function SettingsView() {
       <section>
         <h2 className="mb-2 text-[13px] font-semibold text-ink">Application & hors ligne</h2>
         <PwaPanel />
+      </section>
+
+      {/* Backend */}
+      <section>
+        <h2 className="mb-2 text-[13px] font-semibold text-ink">Backend & synchronisation</h2>
+        <BackendPanel />
       </section>
 
       {/* Data */}

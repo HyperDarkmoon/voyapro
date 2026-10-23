@@ -82,6 +82,23 @@ export function resetDemoData() {
   emit();
 }
 
+/** Replace the local snapshot with data restored from the backend. */
+export function replaceDatabase(next: Database) {
+  state = {
+    version: DB_VERSION,
+    clients: next.clients ?? [],
+    agencies: next.agencies ?? [],
+    hotels: next.hotels ?? [],
+    bookings: next.bookings ?? [],
+    payments: next.payments ?? [],
+    invoices: next.invoices ?? [],
+    outbox: next.outbox ?? [],
+  };
+  hydrated = true;
+  persist(state);
+  emit();
+}
+
 export function useDatabase(): Database {
   return useSyncExternalStore(
     (listener) => {

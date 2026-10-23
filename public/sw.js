@@ -2,7 +2,7 @@
  * Plain JS on purpose: served from /sw.js, no build step.
  */
 
-const VERSION = "voyapro-v2";
+const VERSION = "voyapro-v3";
 const SHELL_CACHE = `${VERSION}-shell`;
 const STATIC_CACHE = `${VERSION}-static`;
 const RUNTIME_CACHE = `${VERSION}-runtime`;
@@ -139,8 +139,9 @@ self.addEventListener("fetch", (event) => {
 
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
-  // Never intercept dev-server internals.
+  // Never intercept dev-server internals or backend API calls.
   if (url.pathname.startsWith("/__next") || url.searchParams.has("_nextjs")) return;
+  if (url.pathname.startsWith("/api/")) return;
 
   if (request.mode === "navigate") {
     event.respondWith(handleNavigation(request));
