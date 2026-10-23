@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { AppShell } from "@/components/app-shell";
+import { AuthProvider } from "@/components/auth-provider";
 import { PwaRuntime } from "@/components/pwa";
 import { ToastProvider } from "@/components/ui";
 import { APP_DESCRIPTION, APP_NAME } from "@/lib/config";
@@ -54,8 +55,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html lang="fr" className={`${geistSans.variable} ${geistMono.variable} h-full`}>
       <body className="min-h-full">
         <ToastProvider>
-          <PwaRuntime />
-          <AppShell>{children}</AppShell>
+          <AuthProvider>
+            <PwaRuntime />
+            <AppShell>{children}</AppShell>
+          </AuthProvider>
         </ToastProvider>
       </body>
     </html>

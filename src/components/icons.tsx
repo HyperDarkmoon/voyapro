@@ -49,6 +49,7 @@ export type IconName =
   | "bell"
   | "user"
   | "lock"
+  | "logout"
   | "chart"
   | "coins"
   | "menu";
@@ -283,6 +284,12 @@ const paths: Record<IconName, ReactNode> = {
   chart: (
     <>
       <path d="M4 20V10M10 20V4M16 20v-7M22 20H2" />
+    </>
+  ),
+  logout: (
+    <>
+      <path d="M10 5H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h4" />
+      <path d="m15 8 4 4-4 4M9 12h10" />
     </>
   ),
   coins: (

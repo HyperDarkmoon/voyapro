@@ -1,0 +1,171 @@
+import "server-only";
+
+import { randomBytes, randomUUID, scrypt, timingSafeEqual } from "node:crypto";
+import type { AuthRole, AuthUser } from "@/lib/auth";
+import { getDb } from "../mongo";
+
+export interface UserDocument {
+  _id: string;
+  name: string;
+  email: string;
+  passwordHash: string;
+  role: AuthRole;
+  createdAt: string;
+}
+
+interface ScryptParams {
+  N: number;
+  r: number;
+  p: number;
+}
+
+const SCRYPT_PARAMS: ScryptParams = { N: 16_384, r: 8, p: 1 };
+const SCRYPT_KEY_LENGTH = 64;
+const SCRYPT_MAX_MEMORY = 64 * 1024 * 1024;
+
+let indexPromise: Promise<void> | undefined;
+
+export async function ensureUserIndexes(): Promise<void> {
+  if (!indexPromise) {
+    indexPromise = (async () => {
+      const db = await getDb();
+      await db.collection("users").createIndex({ email: 1 }, { unique: true, name: "uniq_user_email" });
+    })().catch((error: unknown) => {
+      indexPromise = undefined;
+      throw error;
+    });
+  }
+  return indexPromise;
+}
+
+export function normalizeEmail(email: string): string {
+  return email.trim().toLowerCase();
+}
+
+function deriveKey(password: string, salt: Buffer, keyLength: number, params: ScryptParams): Promise<Buffer> {
+  return new Promise((resolve, reject) => {
+    scrypt(
+      password,
+      salt,
+      keyLength,
+      { ...params, maxmem: SCRYPT_MAX_MEMORY },
+      (error, derivedKey) => {
+        if (error) reject(error);
+        else resolve(derivedKey);
+      },
+    );
+  });
+}
+
+export async function hashPassword(password: string): Promise<string> {
+  const salt = randomBytes(16);
+  const derived = await deriveKey(password, salt, SCRYPT_KEY_LENGTH, SCRYPT_PARAMS);
+  return [
+    "scrypt",
+    SCRYPT_PARAMS.N,
+    SCRYPT_PARAMS.r,
+    SCRYPT_PARAMS.p,
+    salt.toString("base64url"),
+    derived.toString("base64url"),
+  ].join("$");
+}
+
+export async function verifyPassword(password: string, stored: string): Promise<boolean> {
+  const [scheme, nRaw, rRaw, pRaw, saltRaw, hashRaw] = stored.split("$");
+  if (scheme !== "scrypt" || !saltRaw || !hashRaw) return false;
+
+  const N = Number.parseInt(nRaw, 10);
+  const r = Number.parseInt(rRaw, 10);
+  const p = Number.parseInt(pRaw, 10);
+  if (
+    !Number.isSafeInteger(N) ||
+    !Number.isSafeInteger(r) ||
+    !Number.isSafeInteger(p) ||
+    N < 1_024 ||
+    N > 1_048_576 ||
+    r < 1 ||
+    r > 32 ||
+    p < 1 ||
+    p > 16
+  ) {
+    return false;
+  }
+
+  const salt = Buffer.from(saltRaw, "base64url");
+  const expected = Buffer.from(hashRaw, "base64url");
+  if (salt.length === 0 || expected.length === 0) return false;
+
+  try {
+    const actual = await deriveKey(password, salt, expected.length, { N, r, p });
+    return actual.length === expected.length && timingSafeEqual(actual, expected);
+  } catch {
+    return false;
+  }
+}
+
+function toPublicUser(user: UserDocument): AuthUser {
+  return {
+    id: user._id,
+    name: user.name,
+    email: user.email,
+    role: user.role,
+    createdAt: user.createdAt,
+  };
+}
+
+function isDuplicateKey(error: unknown): boolean {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    "code" in error &&
+    (error as { code?: number }).code === 11000
+  );
+}
+
+export type CreateUserResult =
+  | { ok: true; user: AuthUser }
+  | { ok: false; reason: "email_taken" };
+
+export async function createUser(input: {
+  name: string;
+  email: string;
+  password: string;
+}): Promise<CreateUserResult> {
+  await ensureUserIndexes();
+  const db = await getDb();
+  const users = db.collection<UserDocument>("users");
+
+  const total = await users.countDocuments();
+  const role: AuthRole = total === 0 ? "admin" : "operations";
+  const document: UserDocument = {
+    _id: `u_${randomUUID()}`,
+    name: input.name.trim(),
+    email: normalizeEmail(input.email),
+    passwordHash: await hashPassword(input.password),
+    role,
+    createdAt: new Date().toISOString(),
+  };
+
+  try {
+    await users.insertOne(document);
+    return { ok: true, user: toPublicUser(document) };
+  } catch (error) {
+    if (isDuplicateKey(error)) return { ok: false, reason: "email_taken" };
+    throw error;
+  }
+}
+
+export async function findUserForLogin(email: string): Promise<UserDocument | null> {
+  await ensureUserIndexes();
+  const db = await getDb();
+  return db.collection<UserDocument>("users").findOne({ email: normalizeEmail(email) });
+}
+
+export async function getUserById(id: string): Promise<AuthUser | null> {
+  await ensureUserIndexes();
+  const db = await getDb();
+  const user = await db.collection<UserDocument>("users").findOne({ _id: id });
+  return user ? toPublicUser(user) : null;
+}
+
+export { toPublicUser };

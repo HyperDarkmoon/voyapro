@@ -5,6 +5,9 @@ import { Avatar, Badge, Button, Card, InfoRow, PageHeader, PageSkeleton, useToas
 import { Icon } from "@/components/icons";
 import { InstallCard, PwaPanel, clearPwaCaches } from "@/components/pwa";
 import { BackendPanel } from "@/components/backend-panel";
+import { AuthPanel } from "@/components/auth-panel";
+import { useAuth } from "@/components/auth-provider";
+import { AUTH_ROLE_LABELS } from "@/lib/auth";
 import { APP_DESCRIPTION, APP_NAME, COMPANY, DEMO_USER } from "@/lib/config";
 import { dashboardMetrics } from "@/lib/domain";
 import { formatMoney } from "@/lib/format";
@@ -20,6 +23,12 @@ const MODULES = [
   {
     title: "Backend MongoDB",
     description: "API Next.js, collections validées par Zod, snapshots explicites et Docker Compose.",
+    status: "Actif",
+    tone: "success" as const,
+  },
+  {
+    title: "Comptes & sessions",
+    description: "Création de compte, connexion, cookie httpOnly et mots de passe hachés avec scrypt.",
     status: "Actif",
     tone: "success" as const,
   },
@@ -59,8 +68,13 @@ export function SettingsView() {
   const db = useDatabase();
   const ready = useStoreReady();
   const toast = useToast();
+  const { user } = useAuth();
 
   if (!ready) return <PageSkeleton />;
+
+  const profileName = user?.name ?? DEMO_USER.name;
+  const profileRole = user ? AUTH_ROLE_LABELS[user.role] : DEMO_USER.role;
+  const profileMeta = user ? user.email : `${COMPANY.name} · ${COMPANY.country}`;
 
   const metrics = dashboardMetrics(db);
   const totalRows =
@@ -93,18 +107,18 @@ export function SettingsView() {
       <PageHeader
         eyebrow="Application"
         title="Réglages"
-        subtitle="Profil, PWA, backend MongoDB, stockage local et feuille de route."
-        action={<Badge tone="brand">v0.2 · backend</Badge>}
+        subtitle="Profil, compte, PWA, backend MongoDB, stockage local et feuille de route."
+        action={<Badge tone="brand">v0.3 · comptes</Badge>}
       />
 
       {/* Profile */}
       <Card className="overflow-hidden">
         <div className="cover-sea flex items-center gap-4 p-5 text-white">
-          <Avatar name={DEMO_USER.name} tone={1} size="lg" className="ring-2 ring-white/20" />
+          <Avatar name={profileName} tone={1} size="lg" className="ring-2 ring-white/20" />
           <div className="min-w-0 flex-1">
-            <p className="text-[17px] font-semibold tracking-[-0.02em]">{DEMO_USER.name}</p>
-            <p className="text-[12px] text-white/70">{DEMO_USER.role}</p>
-            <p className="mt-1 text-[10.5px] text-white/50">{COMPANY.name} · {COMPANY.country}</p>
+            <p className="text-[17px] font-semibold tracking-[-0.02em]">{profileName}</p>
+            <p className="text-[12px] text-white/70">{profileRole}</p>
+            <p className="mt-1 truncate text-[10.5px] text-white/50">{profileMeta}</p>
           </div>
           <Icon name="shield" size={20} className="shrink-0 text-white/60" />
         </div>
@@ -112,9 +126,19 @@ export function SettingsView() {
           <InfoRow label="Devise" value="Dinar tunisien (TND)" icon="wallet" />
           <InfoRow label="Langue & formats" value="Français · fr-FR" icon="globe" />
           <InfoRow label="Données" value="Local + snapshot MongoDB optionnel" icon="database" />
-          <InfoRow label="Mode" value="Démonstration" icon="info" />
+          <InfoRow
+            label="Mode"
+            value={user ? "Compte connecté" : "Local, sans compte"}
+            icon="info"
+          />
         </div>
       </Card>
+
+      {/* Account */}
+      <section>
+        <h2 className="mb-2 text-[13px] font-semibold text-ink">Compte & session</h2>
+        <AuthPanel />
+      </section>
 
       {/* Install */}
       <div id="pwa" className="scroll-mt-20">

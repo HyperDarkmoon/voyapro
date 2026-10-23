@@ -52,6 +52,8 @@ services:
       NODE_ENV: production
       MONGODB_URI: mongodb://${MONGO_ROOT_USER:-voyapro}:${MONGO_ROOT_PASSWORD:-voyapro_dev}@mongo:27017/?authSource=admin
       MONGODB_DB: ${MONGODB_DB:-voyapro}
+      AUTH_SECRET: ${AUTH_SECRET:-voyapro_dev_secret_change_me_please}
+      AUTH_COOKIE_SECURE: ${AUTH_COOKIE_SECURE:-false}
       AUTO_SEED: ${AUTO_SEED:-true}
       SEED_TOKEN: ${SEED_TOKEN:-}
     ports:

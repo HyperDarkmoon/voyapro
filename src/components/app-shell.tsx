@@ -5,8 +5,10 @@ import type { Route } from "next";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { Icon, type IconName } from "./icons";
-import { Avatar, Badge, Sheet, asRoute, cn } from "./ui";
+import { Avatar, Sheet, asRoute, cn } from "./ui";
 import { Bootstrap, OfflineBanner, SyncChip } from "./pwa";
+import { useAuth } from "./auth-provider";
+import { AUTH_ROLE_LABELS, type AuthUser } from "@/lib/auth";
 import { APP_TAGLINE } from "@/lib/config";
 import { DEMO_USER } from "@/lib/config";
 
@@ -103,7 +105,11 @@ function NavLink({
   );
 }
 
-function Sidebar({ pathname }: { pathname: string }) {
+function Sidebar({ pathname, user }: { pathname: string; user: AuthUser | null }) {
+  const displayName = user?.name ?? DEMO_USER.name;
+  const displayRole = user ? AUTH_ROLE_LABELS[user.role] : DEMO_USER.role;
+  const accountHref = user ? "/settings" : "/login";
+
   return (
     <aside className="no-print fixed inset-y-0 left-0 z-30 hidden w-[264px] flex-col border-r border-line bg-white/70 px-3.5 py-5 backdrop-blur-xl lg:flex">
       <div className="px-2">
@@ -145,26 +151,26 @@ function Sidebar({ pathname }: { pathname: string }) {
 
       <div className="mt-auto space-y-2 pt-4">
         <Link
-          href="/settings"
+          href={asRoute(accountHref)}
           className="flex items-center gap-2.5 rounded-xl px-2 py-2 transition hover:bg-ink/[0.03]"
         >
-          <Avatar name={DEMO_USER.name} tone={0} size="sm" />
+          <Avatar name={displayName} tone={0} size="sm" />
           <span className="min-w-0 flex-1">
-            <span className="block truncate text-[12px] font-semibold text-ink">{DEMO_USER.name}</span>
-            <span className="block truncate text-[10px] text-muted">{DEMO_USER.role}</span>
+            <span className="block truncate text-[12px] font-semibold text-ink">{displayName}</span>
+            <span className="block truncate text-[10px] text-muted">{displayRole}</span>
           </span>
-          <Icon name="settings" size={15} className="text-muted" />
+          <Icon name={user ? "settings" : "logout"} size={15} className="text-muted" />
         </Link>
         <div className="flex items-center justify-between px-2">
           <SyncChip />
-          <span className="text-[9.5px] text-muted">v0.1 · démo</span>
+          <span className="text-[9.5px] text-muted">v0.3 · comptes</span>
         </div>
       </div>
     </aside>
   );
 }
 
-function MobileHeader({ onOpenMore }: { onOpenMore: () => void }) {
+function MobileHeader({ onOpenMore, user }: { onOpenMore: () => void; user: AuthUser | null }) {
   return (
     <header className="app-header glass no-print safe-top sticky top-0 z-30 border-b border-line/70">
       <div className="flex h-14 items-center justify-between gap-3 px-4">
@@ -179,7 +185,7 @@ function MobileHeader({ onOpenMore }: { onOpenMore: () => void }) {
             aria-label="Ouvrir le menu"
             className="grid size-9 place-items-center rounded-full bg-white text-ink-soft ring-1 ring-line transition active:scale-95"
           >
-            <Avatar name={DEMO_USER.name} tone={0} size="sm" className="size-9" />
+            <Avatar name={user?.name ?? DEMO_USER.name} tone={0} size="sm" className="size-9" />
           </button>
         </div>
       </div>
@@ -242,6 +248,14 @@ function BottomNav({ pathname, onOpenMore }: { pathname: string; onOpenMore: () 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const [moreOpen, setMoreOpen] = useState(false);
+  const { user } = useAuth();
+  const accountHref = user ? "/settings" : "/login";
+  const accountLabel = user ? "Compte" : "Connexion";
+
+  // Authentication pages are standalone and must not show the app navigation.
+  if (pathname === "/login" || pathname === "/register") {
+    return <>{children}</>;
+  }
 
   // The offline fallback is a full-screen experience with its own navigation.
   if (pathname === "/offline") {
@@ -256,9 +270,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="min-h-dvh">
       <Bootstrap />
-      <Sidebar pathname={pathname} />
+      <Sidebar pathname={pathname} user={user} />
       <div className="lg:pl-[264px]">
-        <MobileHeader onOpenMore={() => setMoreOpen(true)} />
+        <MobileHeader onOpenMore={() => setMoreOpen(true)} user={user} />
         <main className="mx-auto w-full max-w-[1180px] px-4 pt-4 pb-28 sm:px-6 lg:px-8 lg:pt-8 lg:pb-12">
           <OfflineBanner />
           {children}
@@ -270,19 +284,34 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         open={moreOpen}
         onClose={() => setMoreOpen(false)}
         title="Plus"
-        description={`${DEMO_USER.name} · ${DEMO_USER.role}`}
+        description={
+          user
+            ? `${user.name} · ${AUTH_ROLE_LABELS[user.role]}`
+            : `${DEMO_USER.name} · ${DEMO_USER.role}`
+        }
       >
         <div className="space-y-1 pb-2">
           {MORE_NAV.map((item) => (
             <NavLink key={item.href} item={item} pathname={pathname} variant="mobile" onNavigate={() => setMoreOpen(false)} />
           ))}
         </div>
-        <div className="mt-2 flex items-center justify-between rounded-2xl bg-canvas px-3.5 py-3">
-          <div>
-            <p className="text-[12px] font-semibold text-ink">VoyaPro · version démo</p>
-            <p className="text-[10.5px] text-muted">Données stockées sur cet appareil</p>
+        <div className="mt-2 flex items-center justify-between gap-3 rounded-2xl bg-canvas px-3.5 py-3">
+          <div className="min-w-0">
+            <p className="truncate text-[12px] font-semibold text-ink">
+              {user ? user.email : "Aucun compte connecté"}
+            </p>
+            <p className="truncate text-[10.5px] text-muted">
+              {user ? AUTH_ROLE_LABELS[user.role] : "Données locales uniquement"}
+            </p>
           </div>
-          <Badge tone="brand">PWA</Badge>
+          <Link
+            href={asRoute(accountHref)}
+            onClick={() => setMoreOpen(false)}
+            className="inline-flex h-8 shrink-0 items-center gap-1 rounded-lg bg-white px-2.5 text-[11px] font-semibold text-brand-700 ring-1 ring-line"
+          >
+            <Icon name={user ? "settings" : "shield"} size={12} />
+            {accountLabel}
+          </Link>
         </div>
       </Sheet>
     </div>

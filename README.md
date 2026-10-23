@@ -19,7 +19,7 @@
 | **B2B agencies** | Contracts, commissions, activation/suspension, volumes and portfolio |
 | **Finance** | Payments, balances, invoice statuses, printable invoice, visual reminders |
 | **Copilot** | Local chat, 7/30-day forecasts, actionable pricing advice, cancellation risk |
-| **Settings** | PWA install, service worker status, storage, JSON export, MongoDB backend, reset |
+| **Settings** | Account & session, PWA install, service worker status, storage, JSON export, MongoDB backend, reset |
 
 ---
 
@@ -31,6 +31,7 @@
 - **PWA**: manifest, hand-written service worker, full-screen offline experience
 - **Data**: `localStorage` + reactive store via `useSyncExternalStore`
 - **Backend**: Next.js route handlers + **MongoDB 7** (official `mongodb` driver, Zod validation)
+- **Auth**: custom credentials accounts, `scrypt` hashing, signed JWT session cookie (`jose`)
 - **Infrastructure**: Docker Compose (app, MongoDB, Mongo Express), Next.js `standalone` image
 - **AI**: local heuristics (no API key, no data sent anywhere)
 - **Currency / language**: TND, `fr-FR`, French UI
@@ -208,7 +209,7 @@ Synchronization is **explicit and intentional**: **Push** replaces the MongoDB s
 
 ### Collections
 
-`clients`, `agencies`, `hotels`, `bookings`, `payments`, `invoices`, `outbox` — `voyapro` database.
+`clients`, `agencies`, `hotels`, `bookings`, `payments`, `invoices`, `outbox` — `voyapro` database. Plus `users` for accounts, which is deliberately excluded from the generic `/api/{collection}` routes.
 
 ### API
 
@@ -220,6 +221,10 @@ Synchronization is **explicit and intentional**: **Push** replaces the MongoDB s
 | `POST` | `/api/seed` | Reset the demo dataset (optional token) |
 | `GET` / `POST` | `/api/{collection}` | List / create |
 | `GET` / `PATCH` / `DELETE` | `/api/{collection}/{id}` | Read / partial update / delete |
+| `POST` | `/api/auth/register` | Create an account and start a session |
+| `POST` | `/api/auth/login` | Verify credentials and start a session |
+| `POST` | `/api/auth/logout` | Clear the session cookie |
+| `GET` | `/api/auth/me` | Current user, or `{ "user": null }` |
 
 Examples:
 
@@ -232,19 +237,50 @@ curl -X POST http://localhost:3000/api/seed \
 
 `AUTO_SEED=false` disables automatic seeding. If `SEED_TOKEN` is set, `POST /api/seed` requires `x-seed-token` or an `Authorization: Bearer` header.
 
+### Accounts & authentication
+
+Accounts live in the `users` collection: unique lowercase email, Node `scrypt` password hash (no plaintext, no external auth provider), role and creation date. The first account created becomes `admin`; every following account gets the `operations` role.
+
+Sessions are stateless signed JWTs (`HS256`, 7 days) stored in an httpOnly `voyapro_session` cookie with `SameSite=Lax`. `AUTH_COOKIE_SECURE=true` is required when the app is served over HTTPS. `AUTH_SECRET` signs the tokens and must be replaced with a long random value outside local development.
+
+```bash
+# Register (email must be unique, password >= 8 chars with a letter and a digit)
+curl -i -X POST http://localhost:3000/api/auth/register \
+  -H "Content-Type: application/json" \
+  -c cookies.txt \
+  -d '{"name":"Chedly Badri","email":"chedly@example.tn","password":"voyapro2026"}'
+
+# Log in and reuse the session cookie
+curl -i -X POST http://localhost:3000/api/auth/login \
+  -H "Content-Type: application/json" \
+  -c cookies.txt \
+  -d '{"email":"chedly@example.tn","password":"voyapro2026"}'
+
+curl http://localhost:3000/api/auth/me -b cookies.txt
+curl -X POST http://localhost:3000/api/auth/logout -b cookies.txt
+```
+
+Status codes: `201` on registration, `200` on login, `400` for invalid payloads, `409` for an already used email, `401` for wrong credentials, `503` when MongoDB is unreachable.
+
+The UI exposes `/register`, `/login`, the account panel in **Settings**, and login/logout shortcuts in the sidebar and mobile menu. The local-first app remains fully usable without an account.
+
+> 🔒 **The domain APIs (`/api/{collection}`, `/api/sync`, `/api/bootstrap`, `/api/seed`) are not protected yet.** Accounts and sessions are in place, but authorization, per-user/per-tenant data isolation, rate limiting and email verification are intentionally left for the next phase.
+
 ### Environment variables
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
 | `MONGODB_URI` | `mongodb://voyapro:voyapro_dev@localhost:27017/?authSource=admin` | Host / app connection |
 | `MONGODB_DB` | `voyapro` | Database name |
+| `AUTH_SECRET` | dev fallback | Session JWT signing key — set a real random value |
+| `AUTH_COOKIE_SECURE` | `false` | Send the session cookie over HTTPS only |
 | `AUTO_SEED` | `true` | Automatically seed an empty database |
 | `SEED_TOKEN` | empty | Optional protection for `POST /api/seed` |
 | `MONGO_ROOT_USER` / `MONGO_ROOT_PASSWORD` | `voyapro` / `voyapro_dev` | Container root credentials |
 | `MONGO_EXPRESS_USER` / `MONGO_EXPRESS_PASSWORD` | `admin` / `voyapro_admin` | Mongo Express access |
 | `APP_PORT` / `MONGO_PORT` / `MONGO_EXPRESS_PORT` | `3000` / `27017` / `8081` | Published ports |
 
-> ⚠️ The backend does not yet have authentication or multi-tenancy. It is intended for local development and private demos; do not expose it publicly without a reverse proxy, TLS, auth and backups. For real production use: MongoDB replica set, transactions, conflict resolution and roles.
+> ⚠️ The backend now supports accounts and sessions, but it still has no authorization or multi-tenancy and the domain APIs are open. It is intended for local development and private demos; do not expose it publicly without a reverse proxy, TLS, API protection and backups. For real production use: per-tenant scoping, MongoDB replica set, transactions and granular roles.
 
 ---
 
@@ -263,7 +299,7 @@ curl -X POST http://localhost:3000/api/seed \
 
 - Local data is unencrypted and limited to the browser and device.
 - MongoDB sync is an explicit **last-write-wins snapshot**: no fine-grained merge, conflict resolution or automatic per-entity sync yet.
-- No authentication or roles: the backend and app should stay local/private for now.
+- Accounts and sessions exist, but the domain APIs are still unprotected: no authorization, tenant isolation, rate limiting, password reset or email verification.
 - AI is heuristic and intentionally simple; the contracts are ready for a server-side LLM or statistical engine.
 - `localStorage` (~5 MB) is fine for the demo, not for multi-user production.
 - MongoDB runs standalone in Compose (no multi-document transactions); plan for a replica set in production.
@@ -272,13 +308,14 @@ curl -X POST http://localhost:3000/api/seed \
 
 ## Next steps
 
-1. Auth, roles and multi-tenancy; TLS reverse proxy and MongoDB backups.
+1. Protect the domain APIs: session checks, role-based authorization, per-tenant scoping and rate limiting.
 2. Wire store actions to business endpoints (server-side `domain.ts` validation, optimistic cache, per-entity sync).
 3. MongoDB replica set + transactions and a conflict-resolution strategy.
 4. Server-side PDF and transactional numbering.
 5. IndexedDB + Background Sync for robust offline support.
 6. Server-side LLM with guardrails and citations.
 7. Vitest + Playwright tests, API smoke tests, GitHub Actions CI.
+8. TLS reverse proxy, MongoDB backups, password reset and email verification.
 
 ---
 

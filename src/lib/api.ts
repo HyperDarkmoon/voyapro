@@ -1,3 +1,4 @@
+import type { AuthUser, LoginInput, RegisterInput } from "./auth";
 import type { Database } from "./types";
 
 export interface BackendHealth {
@@ -63,4 +64,29 @@ export function pushDatabase(database: Database): Promise<SyncResult> {
     method: "PUT",
     body: JSON.stringify({ database }),
   });
+}
+
+export async function registerAccount(input: RegisterInput): Promise<AuthUser> {
+  const result = await request<{ user: AuthUser }>("/api/auth/register", {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+  return result.user;
+}
+
+export async function loginAccount(input: LoginInput): Promise<AuthUser> {
+  const result = await request<{ user: AuthUser }>("/api/auth/login", {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+  return result.user;
+}
+
+export async function logoutAccount(): Promise<void> {
+  await request<{ ok: true }>("/api/auth/logout", { method: "POST" });
+}
+
+export async function fetchCurrentUser(): Promise<AuthUser | null> {
+  const result = await request<{ user: AuthUser | null }>("/api/auth/me");
+  return result.user;
 }
