@@ -1,140 +1,140 @@
 # VoyaPro
 
-**Le pilotage de vos voyages** — une PWA mobile-first pour gérer réservations, hôtels, clients, agences B2B, paiements et factures, avec un copilote d’analyse local et un mode hors ligne complet.
+**Travel operations, under control** — a mobile-first PWA for managing bookings, hotels, clients, B2B agencies, payments and invoices, with a local analytics copilot and full offline mode.
 
-> Démonstration **local-first** : les données vivent dans le navigateur et l’application reste utilisable hors ligne. Un backend Next.js + MongoDB est fourni pour la persistance et la synchronisation explicite, sans dépendance obligatoire au serveur.
+> **Local-first** demo: data lives in the browser and the app stays usable offline. A Next.js + MongoDB backend is included for persistence and explicit sync, with no mandatory server dependency.
 >
-> Blueprint complet : [`docs/BLUEPRINT.md`](docs/BLUEPRINT.md)
+> Full blueprint (French): [`docs/BLUEPRINT.md`](docs/BLUEPRINT.md)
 
 ---
 
-## Aperçu
+## Overview
 
-| Module | Ce que vous pouvez faire |
+| Module | What you can do |
 | --- | --- |
-| **Accueil** | Suivre le CA du mois, l’occupation, les arrivées/départs, les impayés et les signaux prioritaires |
-| **Réservations** | Créer, modifier, confirmer, check-in/out, annuler avec remboursement, encaisser, facturer |
-| **Hôtels** | Gérer le catalogue, les tarifs, la capacité, les disponibilités et les prévisions |
-| **Clients** | Fiches, coordonnées, fidélité, agence, historique de séjours et dépenses |
-| **Agences B2B** | Contrats, commissions, activation/suspension, volumes et portefeuille |
-| **Finances** | Paiements, soldes, statuts de factures, facture imprimable, relances visuelles |
-| **Copilote** | Chat local, prévisions 7/30 jours, conseil tarifaire applicable, risques d’annulation |
-| **Réglages** | Installation PWA, état du service worker, stockage, export JSON, backend MongoDB, réinitialisation |
+| **Home** | Track monthly revenue, occupancy, arrivals/departures, unpaid invoices and priority signals |
+| **Bookings** | Create, edit, confirm, check in/out, cancel with refund, collect payment, invoice |
+| **Hotels** | Manage the catalogue, rates, capacity, availability and forecasts |
+| **Clients** | Profiles, contact details, loyalty, agency, stay history and spending |
+| **B2B agencies** | Contracts, commissions, activation/suspension, volumes and portfolio |
+| **Finance** | Payments, balances, invoice statuses, printable invoice, visual reminders |
+| **Copilot** | Local chat, 7/30-day forecasts, actionable pricing advice, cancellation risk |
+| **Settings** | PWA install, service worker status, storage, JSON export, MongoDB backend, reset |
 
 ---
 
 ## Stack
 
 - **Next.js 16.4** (App Router, Turbopack, typed routes)
-- **React 19.3** + **TypeScript strict**
-- **Tailwind CSS v4** (tokens CSS, utilitaires maison)
-- **PWA** : manifeste, service worker écrit à la main, écran hors ligne complet
-- **Données** : `localStorage` + store réactif via `useSyncExternalStore`
-- **Backend** : route handlers Next.js + **MongoDB 7** (driver officiel `mongodb`, validation Zod)
-- **Infra** : Docker Compose (app, MongoDB, Mongo Express), image Next.js `standalone`
-- **IA** : heuristiques locales (aucune clé API, aucune donnée envoyée)
-- **Devise / langue** : TND, `fr-FR`, interface française
+- **React 19.3** + **strict TypeScript**
+- **Tailwind CSS v4** (CSS tokens, custom utilities)
+- **PWA**: manifest, hand-written service worker, full-screen offline experience
+- **Data**: `localStorage` + reactive store via `useSyncExternalStore`
+- **Backend**: Next.js route handlers + **MongoDB 7** (official `mongodb` driver, Zod validation)
+- **Infrastructure**: Docker Compose (app, MongoDB, Mongo Express), Next.js `standalone` image
+- **AI**: local heuristics (no API key, no data sent anywhere)
+- **Currency / language**: TND, `fr-FR`, French UI
 
 ---
 
-## Démarrage
+## Getting started
 
-### Application seule (mode local-first)
+### App only (local-first)
 
 ```bash
 npm install
 npm run dev
 ```
 
-Ouvrir [http://localhost:3000](http://localhost:3000). L’application fonctionne sans backend ; le panneau **Réglages → Backend & synchronisation** indique simplement que MongoDB est hors ligne.
+Open [http://localhost:3000](http://localhost:3000). The app works without a backend; **Settings → Backend & synchronization** simply reports MongoDB as offline.
 
-### Application + MongoDB en local
+### App + local MongoDB
 
 ```bash
 docker compose up -d mongo mongo-express
 npm run dev
 ```
 
-Les valeurs par défaut de l’application ciblent `mongodb://voyapro:voyapro_dev@localhost:27017/?authSource=admin` avec la base `voyapro`. Pour personnaliser les identifiants, copier `.env.example` vers `.env` (fichier ignoré par Git) puis adapter les variables.
+The app defaults to `mongodb://voyapro:voyapro_dev@localhost:27017/?authSource=admin` with the `voyapro` database. To customize credentials, copy `.env.example` to `.env` (ignored by Git) and adjust the variables.
 
-- MongoDB : `localhost:27017`
-- Mongo Express : [http://localhost:8081](http://localhost:8081) — `admin` / `voyapro_admin`
+- MongoDB: `localhost:27017`
+- Mongo Express: [http://localhost:8081](http://localhost:8081) — `admin` / `voyapro_admin`
 
-### Stack complète Docker
+### Full Docker stack
 
 ```bash
 docker compose up --build -d
 ```
 
-- Application : [http://localhost:3000](http://localhost:3000)
-- Mongo Express : [http://localhost:8081](http://localhost:8081)
-- Logs : `docker compose logs -f app`
-- Port `3000` occupé : changer `APP_PORT` dans `.env` (ex. `3001`) puis relancer Compose
-- Arrêt : `docker compose down` (le volume `mongo_data` est conservé)
-- Remise à zéro destructive : `docker compose down -v`
+- App: [http://localhost:3000](http://localhost:3000)
+- Mongo Express: [http://localhost:8081](http://localhost:8081)
+- Logs: `docker compose logs -f app`
+- Port `3000` already in use: change `APP_PORT` in `.env` (for example `3001`) and restart Compose
+- Stop: `docker compose down` (the `mongo_data` volume is kept)
+- Destructive reset: `docker compose down -v`
 
-L’image de production utilise `output: "standalone"` et un build multi-étapes. Le service `app` attend que MongoDB soit `healthy`. Le premier `GET /api/bootstrap` (bouton « Restaurer » ou `curl`) crée le jeu de démonstration si la base est vide.
+The production image uses `output: "standalone"` and a multi-stage build. The `app` service waits for MongoDB to become `healthy`. The first `GET /api/bootstrap` (the **Restore** button or `curl`) seeds the demo dataset when the database is empty.
 
 ### Scripts
 
 ```bash
-npm run dev        # serveur de développement
-npm run build      # build production
-npm start          # serveur standalone après build (requis pour tester le SW)
+npm run dev        # development server
+npm run build      # production build
+npm start          # standalone server after build (required to test the SW)
 npm run lint       # ESLint
 npm run typecheck  # TypeScript
-npm run icons      # régénère les icônes PWA (public/icons + src/app/icon.png)
+npm run icons      # regenerate PWA icons (public/icons + src/app/icon.png)
 ```
 
-`npm run build` exécute aussi `postbuild` pour copier `public/` et les assets dans `.next/standalone`. `npm start` sert ce bundle et lit la variable `PORT` (défaut `3000`).
+`npm run build` also runs `postbuild` to copy `public/` and the build assets into `.next/standalone`. `npm start` serves that bundle and reads the `PORT` variable (default `3000`).
 
 ---
 
-## Tester le mode hors ligne
+## Testing offline mode
 
-Le service worker est **désactivé en développement** pour ne pas perturber le HMR.
+The service worker is **disabled in development** so it does not interfere with HMR.
 
 ```bash
 npm run build
 npm start
 ```
 
-1. Ouvrir `http://localhost:3000` et naviguer sur quelques pages.
-2. DevTools → **Application → Service workers** → cocher **Offline**.
-3. Recharger : l’application reste utilisable, les écritures sont mises en file.
-4. Ouvrir une page jamais visitée ou `/offline` : l’écran hors ligne complet s’affiche (état réseau, données locales, accès rapides, file de synchronisation). Ses assets sont précachés avec le shell.
-5. Revenir en ligne : le journal de synchronisation passe les opérations à « synchronisé ».
+1. Open `http://localhost:3000` and browse a few pages.
+2. DevTools → **Application → Service workers** → check **Offline**.
+3. Reload: the app remains usable and writes are queued.
+4. Open a page you have never visited, or `/offline`: the full-screen offline experience appears (network state, local data snapshot, quick links, sync queue). Its assets are precached with the shell.
+5. Go back online: the sync log marks queued operations as “synced”.
 
-L’installation se fait via le menu du navigateur (ou Partager → « Sur l’écran d’accueil » sur iOS).
-
----
-
-## Données de démonstration
-
-Au premier lancement, la base locale est remplie avec :
-
-- 7 hôtels (Tunis, Sousse, Hammamet, Djerba…)
-- 5 agences partenaires (actives, en attente, suspendue)
-- 12 clients (particuliers et entreprises)
-- 18 réservations réparties autour de la date du jour
-- Paiements et factures cohérents (payés, envoyés, en retard)
-
-Réinitialisation : **Réglages → Réinitialiser la démo** (confirmation demandée). Export : **Exporter en JSON**. Côté serveur, `GET /api/bootstrap` amorce MongoDB avec le même jeu si la base est vide ; **Réglages → Backend & synchronisation** permet ensuite d’envoyer ou de restaurer le snapshot.
+Installation is available from the browser menu (or Share → **Add to Home Screen** on iOS).
 
 ---
 
-## Règles métier en bref
+## Demo data
 
-- TVA **10 %**, tarif figé à la réservation, montants en TND.
-- Disponibilité calculée nuit par nuit ; les options bloquent les chambres.
-- Cycle : option → confirmée → en cours → terminée, avec annulation/no-show contrôlés.
-- Remboursement d’annulation : **100 %** à plus de 48 h, **50 %** entre 24 h et 48 h, **0 %** ensuite.
-- Paiement plafonné au solde ; un paiement intégral confirme une option.
-- Une facture active maximum par réservation ; numérotation `VPY-YYYY-NNNN`, échéance J+15.
-- Agence activable uniquement avec un contrat ; suspension = plus de nouvelles réservations.
-- Suppressions protégées si l’entité est référencée (archiver/suspendre à la place).
+On first launch, the local database is filled with:
 
-Détail exhaustif, ERD et matrice CRUD : [`docs/BLUEPRINT.md`](docs/BLUEPRINT.md).
+- 7 hotels (Tunis, Sousse, Hammamet, Djerba…)
+- 5 partner agencies (active, pending, suspended)
+- 12 clients (individuals and companies)
+- 18 bookings spread around today’s date
+- Consistent payments and invoices (paid, sent, overdue)
+
+Reset: **Settings → Reset demo** (confirmation required). Export: **Export as JSON**. On the server, `GET /api/bootstrap` seeds MongoDB with the same dataset when the database is empty; **Settings → Backend & synchronization** then lets you push or restore the snapshot.
+
+---
+
+## Business rules at a glance
+
+- **10% VAT**, rate frozen at booking time, amounts in TND.
+- Availability is calculated night by night; options hold rooms.
+- Lifecycle: option → confirmed → in progress → completed, with controlled cancellation/no-show.
+- Cancellation refund: **100%** more than 48 h before arrival, **50%** between 24 h and 48 h, **0%** afterwards.
+- Payments are capped at the outstanding balance; full payment confirms an option.
+- At most one active invoice per booking; numbering `VPY-YYYY-NNNN`, due date D+15.
+- An agency can only be activated with a contract; suspension blocks new bookings.
+- Deletions are protected when an entity is referenced (archive/suspend instead).
+
+Full detail, ERD and CRUD matrix: [`docs/BLUEPRINT.md`](docs/BLUEPRINT.md).
 
 ---
 
@@ -142,86 +142,86 @@ Détail exhaustif, ERD et matrice CRUD : [`docs/BLUEPRINT.md`](docs/BLUEPRINT.md
 
 ```text
 src/
-  app/                 routes App Router
-    api/               backend : health, bootstrap, sync, seed, CRUD
-    reservations/      liste, création, détail, édition
-    hotels/            liste, création, détail
-    clients/           liste, création, détail
-    agencies/          liste, création, détail
-    finance/           paiements, factures, facture imprimable
-    assistant/         copilote
-    settings/          réglages
-    offline/           écran hors ligne complet (plein écran)
-  components/          shell, UI kit, icônes, PWA, panneau backend
-  features/            vues métier par domaine
+  app/                 App Router routes
+    api/               backend: health, bootstrap, sync, seed, CRUD
+    reservations/      list, create, detail, edit
+    hotels/            list, create, detail
+    clients/           list, create, detail
+    agencies/          list, create, detail
+    finance/           payments, invoices, printable invoice
+    assistant/         copilot
+    settings/          settings
+    offline/           full-screen offline experience
+  components/          shell, UI kit, icons, PWA, backend panel
+  features/            domain views
   lib/
-    types.ts           modèle
-    domain.ts          tarification, disponibilité, transitions, KPI
-    store.ts           CRUD, actions métier, persistance, outbox
-    seed.ts            données de démonstration
-    ai.ts              prévisions, tarif, risques, assistant
-    api.ts             client HTTP du backend
+    types.ts           domain model
+    domain.ts          pricing, availability, transitions, KPIs
+    store.ts           CRUD, business actions, persistence, outbox
+    seed.ts            demo data
+    ai.ts              forecasts, pricing, risks, assistant
+    api.ts             backend HTTP client
     server/
-      mongo.ts         connexion MongoDB mise en cache
-      schemas.ts       validation Zod des entités et snapshots
-      repository.ts    lecture/écriture, index, seed, sync
-      http.ts          réponses JSON no-store
+      mongo.ts         cached MongoDB connection
+      schemas.ts       Zod validation for entities and snapshots
+      repository.ts    reads/writes, indexes, seed, sync
+      http.ts          no-store JSON responses
 public/
   sw.js                service worker
-  icons/               icônes PWA générées
+  icons/               generated PWA icons
 scripts/
-  generate-icons.mjs   génération des icônes
-  prepare-standalone.mjs  assets pour `npm start`
+  generate-icons.mjs   icon generation
+  prepare-standalone.mjs  assets for `npm start`
 docs/
-  BLUEPRINT.md         référence fonctionnelle et technique
-Dockerfile             image Next.js standalone
+  BLUEPRINT.md         functional and technical reference
+Dockerfile             Next.js standalone image
 docker-compose.yml     app + MongoDB + Mongo Express
-.env.example           variables locales / Docker
+.env.example           local / Docker variables
 ```
 
-### Store local
+### Local store
 
 ```text
-UI → action métier → validation → mutation immuable
-   → journal outbox → localStorage → notification des abonnés → re-render
+UI → business action → validation → immutable mutation
+   → outbox log → localStorage → subscriber notification → re-render
 ```
 
-Les fonctions du store renvoient `Result<T>` (`{ ok: true, data }` ou `{ ok: false, error }`), ce qui permet de remplacer la couche locale par une API sans réécrire les vues.
+Store functions return `Result<T>` (`{ ok: true, data }` or `{ ok: false, error }`), which makes it possible to replace the local layer with an API without rewriting the views.
 
 ---
 
-## Backend MongoDB
+## MongoDB backend
 
-Le backend est intégré à Next.js sous forme de **route handlers** : pas de second serveur à déployer. Le driver officiel `mongodb` gère les collections, Zod valide les entités et les snapshots, et des index assurent l’intégrité (e-mails clients, références de réservation, numéros de facture, clés étrangères).
+The backend is embedded in Next.js as **route handlers**: there is no second server to deploy. The official `mongodb` driver manages the collections, Zod validates entities and snapshots, and indexes enforce integrity (client emails, booking references, invoice numbers, foreign keys).
 
 ```text
-Navigateur (source locale)                 Serveur Next.js
+Browser (local source)                     Next.js server
 ┌─────────────────────────┐   PUT /api/sync   ┌──────────────────┐
 │ localStorage            │ ────────────────▶ │ MongoDB          │
-│ store + règles métier   │ ◀──────────────── │ collections      │
+│ store + business rules  │ ◀──────────────── │ collections      │
 └─────────────────────────┘ GET /api/bootstrap└──────────────────┘
         │
-        └── Réglages → Backend & synchronisation
+        └── Settings → Backend & synchronization
 ```
 
-La synchronisation est **explicite et volontaire** : « Envoyer » remplace le snapshot MongoDB par la base locale, « Restaurer » remplace la base locale par le dernier snapshot MongoDB. Aucun échange automatique, aucune migration silencieuse.
+Synchronization is **explicit and intentional**: **Push** replaces the MongoDB snapshot with the local database, **Restore** replaces the local database with the latest MongoDB snapshot. There is no automatic exchange and no silent migration.
 
 ### Collections
 
-`clients`, `agencies`, `hotels`, `bookings`, `payments`, `invoices`, `outbox` — base `voyapro`.
+`clients`, `agencies`, `hotels`, `bookings`, `payments`, `invoices`, `outbox` — `voyapro` database.
 
 ### API
 
-| Méthode | Route | Rôle |
+| Method | Route | Purpose |
 | --- | --- | --- |
-| `GET` | `/api/health` | Ping MongoDB + compteurs par collection (503 si indisponible) |
-| `GET` | `/api/bootstrap` | Snapshot complet ; auto-seed si toutes les collections sont vides |
-| `PUT` | `/api/sync` | Remplace le snapshot serveur — corps `{ "database": { ... } }` |
-| `POST` | `/api/seed` | Réinitialise le jeu de démonstration (token optionnel) |
-| `GET` / `POST` | `/api/{collection}` | Liste / création |
-| `GET` / `PATCH` / `DELETE` | `/api/{collection}/{id}` | Lecture / mise à jour partielle / suppression |
+| `GET` | `/api/health` | MongoDB ping + per-collection counts (503 when unavailable) |
+| `GET` | `/api/bootstrap` | Full snapshot; auto-seed when all collections are empty |
+| `PUT` | `/api/sync` | Replace the server snapshot — body `{ "database": { ... } }` |
+| `POST` | `/api/seed` | Reset the demo dataset (optional token) |
+| `GET` / `POST` | `/api/{collection}` | List / create |
+| `GET` / `PATCH` / `DELETE` | `/api/{collection}/{id}` | Read / partial update / delete |
 
-Exemples :
+Examples:
 
 ```bash
 curl http://localhost:3000/api/health
@@ -230,58 +230,58 @@ curl -X POST http://localhost:3000/api/seed \
   -H "x-seed-token: $SEED_TOKEN"
 ```
 
-`AUTO_SEED=false` désactive l’amorçage automatique. Si `SEED_TOKEN` est défini, `POST /api/seed` exige `x-seed-token` ou un `Authorization: Bearer`.
+`AUTO_SEED=false` disables automatic seeding. If `SEED_TOKEN` is set, `POST /api/seed` requires `x-seed-token` or an `Authorization: Bearer` header.
 
-### Variables d’environnement
+### Environment variables
 
-| Variable | Défaut | Usage |
+| Variable | Default | Purpose |
 | --- | --- | --- |
-| `MONGODB_URI` | `mongodb://voyapro:voyapro_dev@localhost:27017/?authSource=admin` | Connexion côté hôte / app |
-| `MONGODB_DB` | `voyapro` | Nom de la base |
-| `AUTO_SEED` | `true` | Seed automatique d’une base vide |
-| `SEED_TOKEN` | vide | Protection optionnelle de `POST /api/seed` |
-| `MONGO_ROOT_USER` / `MONGO_ROOT_PASSWORD` | `voyapro` / `voyapro_dev` | Identifiants root du conteneur |
-| `MONGO_EXPRESS_USER` / `MONGO_EXPRESS_PASSWORD` | `admin` / `voyapro_admin` | Accès Mongo Express |
-| `APP_PORT` / `MONGO_PORT` / `MONGO_EXPRESS_PORT` | `3000` / `27017` / `8081` | Ports publiés |
+| `MONGODB_URI` | `mongodb://voyapro:voyapro_dev@localhost:27017/?authSource=admin` | Host / app connection |
+| `MONGODB_DB` | `voyapro` | Database name |
+| `AUTO_SEED` | `true` | Automatically seed an empty database |
+| `SEED_TOKEN` | empty | Optional protection for `POST /api/seed` |
+| `MONGO_ROOT_USER` / `MONGO_ROOT_PASSWORD` | `voyapro` / `voyapro_dev` | Container root credentials |
+| `MONGO_EXPRESS_USER` / `MONGO_EXPRESS_PASSWORD` | `admin` / `voyapro_admin` | Mongo Express access |
+| `APP_PORT` / `MONGO_PORT` / `MONGO_EXPRESS_PORT` | `3000` / `27017` / `8081` | Published ports |
 
-> ⚠️ Le backend n’a pas encore d’authentification ni de multi-tenant. Il est destiné au développement local et à une démonstration privée ; ne pas l’exposer publiquement sans reverse proxy, TLS, auth et sauvegardes. Pour une production réelle : replica set MongoDB, transactions, résolution de conflits et rôles.
+> ⚠️ The backend does not yet have authentication or multi-tenancy. It is intended for local development and private demos; do not expose it publicly without a reverse proxy, TLS, auth and backups. For real production use: MongoDB replica set, transactions, conflict resolution and roles.
 
 ---
 
 ## PWA
 
-- Manifeste : nom, icônes 192/512 + maskable, `standalone`, raccourcis.
-- Service worker : network-first pour les navigations et RSC, stale-while-revalidate pour les assets, précache du shell, de `/offline` et des chunks nécessaires à leur hydratation.
-- Écran hors ligne plein écran : état de la connexion, instantané des données locales, accès rapides, fonctions disponibles, file de synchronisation et rappel de confidentialité. Un lien « Détails » y mène depuis le bandeau hors ligne.
-- Bandeau hors ligne, indicateur de synchronisation, panneau PWA dans les réglages, mise à jour applicative.
-- Le SW n’intercepte jamais `/api/*` : les appels backend restent réseau uniquement et ne polluent pas le cache hors ligne.
-- Le SW n’est enregistré qu’en production.
+- Manifest: name, 192/512 + maskable icons, `standalone`, shortcuts.
+- Service worker: network-first for navigations and RSC, stale-while-revalidate for assets, precache of the shell, `/offline` and the chunks needed to hydrate it.
+- Full-screen offline experience: connection state, local data snapshot, quick links, available features, sync queue and privacy reminder. A **Details** link leads there from the offline banner.
+- Offline banner, sync indicator, PWA panel in settings, app update flow.
+- The SW never intercepts `/api/*`: backend calls stay network-only and do not pollute the offline cache.
+- The SW is only registered in production.
 
 ---
 
-## Limites connues
+## Known limitations
 
-- Données locales non chiffrées, limitées au navigateur et à l’appareil.
-- La synchronisation MongoDB est un **snapshot last-write-wins** explicite : pas encore de fusion fine, de résolution de conflits ni de sync automatique par entité.
-- Pas d’authentification ni de rôles : backend et app sont à réserver à un usage local/privé.
-- L’IA est heuristique et volontairement simple ; les contrats sont prêts pour un LLM ou un moteur statistique côté serveur.
-- `localStorage` (~5 Mo) convient à la démo, pas à une production multi-utilisateurs.
-- MongoDB standalone dans Compose (pas de transactions multi-documents) ; prévoir un replica set en production.
-
----
-
-## Prochaines étapes
-
-1. Auth, rôles et multi-tenant ; reverse proxy TLS et sauvegardes MongoDB.
-2. Brancher les actions du store sur les endpoints métier (validation `domain.ts` côté serveur, cache optimiste, sync par entité).
-3. Replica set MongoDB + transactions et stratégie de résolution de conflits.
-4. PDF serveur et numérotation transactionnelle.
-5. IndexedDB + Background Sync pour un offline robuste.
-6. LLM serveur avec garde-fous et citations.
-7. Tests Vitest + Playwright, smoke tests API, CI GitHub Actions.
+- Local data is unencrypted and limited to the browser and device.
+- MongoDB sync is an explicit **last-write-wins snapshot**: no fine-grained merge, conflict resolution or automatic per-entity sync yet.
+- No authentication or roles: the backend and app should stay local/private for now.
+- AI is heuristic and intentionally simple; the contracts are ready for a server-side LLM or statistical engine.
+- `localStorage` (~5 MB) is fine for the demo, not for multi-user production.
+- MongoDB runs standalone in Compose (no multi-document transactions); plan for a replica set in production.
 
 ---
 
-## Licence
+## Next steps
 
-Projet privé de démonstration. Tous droits réservés.
+1. Auth, roles and multi-tenancy; TLS reverse proxy and MongoDB backups.
+2. Wire store actions to business endpoints (server-side `domain.ts` validation, optimistic cache, per-entity sync).
+3. MongoDB replica set + transactions and a conflict-resolution strategy.
+4. Server-side PDF and transactional numbering.
+5. IndexedDB + Background Sync for robust offline support.
+6. Server-side LLM with guardrails and citations.
+7. Vitest + Playwright tests, API smoke tests, GitHub Actions CI.
+
+---
+
+## License
+
+Private demo project. All rights reserved.
