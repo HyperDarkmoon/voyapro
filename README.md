@@ -5,6 +5,7 @@
 > **Local-first** demo: data lives in the browser and the app stays usable offline. A Next.js + MongoDB backend is included for persistence and explicit sync, with no mandatory server dependency.
 >
 > Full blueprint (French): [`docs/BLUEPRINT.md`](docs/BLUEPRINT.md)
+> User stories, status and backlog: [`docs/USER_STORIES.md`](docs/USER_STORIES.md)
 
 ---
 
@@ -175,6 +176,7 @@ scripts/
   prepare-standalone.mjs  assets for `npm start`
 docs/
   BLUEPRINT.md         functional and technical reference
+  USER_STORIES.md      epics, stories, status, free APIs and backlog
 Dockerfile             Next.js standalone image
 docker-compose.yml     app + MongoDB + Mongo Express
 .env.example           local / Docker variables
