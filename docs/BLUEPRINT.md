@@ -35,12 +35,12 @@ Trois promesses :
 
 | Persona | Rôle | Besoins | Écrans privilégiés |
 | --- | --- | --- | --- |
-| **Chedly — Responsable opérations** | Pilote l’activité au quotidien | Occupation du jour, priorités, trésorerie, arbitrages tarifaires | Accueil, Copilote, Réglages |
+| **Responsable opérations** | Pilote l’activité au quotidien | Occupation du jour, priorités, trésorerie, arbitrages tarifaires | Accueil, Copilote, Réglages |
 | **Ines — Agent de réservation** | Crée et suit les séjours | Recherche client/hôtel, disponibilité, options, encaissement | Réservations, Hôtels, Clients |
 | **Karim — Comptable / finance** | Encaisse et relance | Soldes, historique, factures, retards | Finances, fiche réservation |
 | **Sonia — Responsable partenariats** | Anime le réseau B2B | Contrats, commissions, volumes, suspensions | Agences, Copilote |
 
-**Utilisateur de démonstration :** `Chedly Badri`, Responsable opérations.
+**Utilisateur de démonstration :** compte Responsable opérations (`admin@admin.com`).
 
 ---
 

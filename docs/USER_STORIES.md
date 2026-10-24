@@ -29,11 +29,11 @@
 
 | Persona | Role | Main jobs |
 | --- | --- | --- |
-| **Chedly** | Operations manager / owner | Today's occupancy, cash, priorities, pricing decisions |
+| **Operations manager** | Operations manager / owner | Today's occupancy, cash, priorities, pricing decisions |
 | **Ines** | Booking agent | Find a client/hotel, check availability, book, collect, invoice |
 | **Karim** | Finance / accountant | Payments, balances, invoices, overdue follow-up |
 | **Sonia** | Partnerships manager | Agency contracts, commissions, volumes, suspensions |
-| **Admin** | First registered account | Manage accounts and (soon) permissions |
+| **Admin** | Seeded default administrator | Manage accounts and (soon) permissions |
 
 ### Definition of done (applies to every story)
 
