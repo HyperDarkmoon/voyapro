@@ -247,7 +247,7 @@ curl http://localhost:3000/api/health
 # Sign in first, then reuse the cookie for protected routes
 curl -X POST http://localhost:3000/api/auth/login \
   -H "Content-Type: application/json" -c cookies.txt \
-  -d '{"email":"chedly@example.tn","password":"voyapro2026"}'
+  -d '{"email":"admin@admin.com","password":"admin"}'
 
 curl -b cookies.txt http://localhost:3000/api/bootstrap > snapshot.json
 curl -b cookies.txt -X POST http://localhost:3000/api/seed
