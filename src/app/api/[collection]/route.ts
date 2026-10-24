@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { requireUser } from "@/lib/server/auth/guards";
 import { errorMessage, jsonResponse } from "@/lib/server/http";
 import { isCollectionName } from "@/lib/server/collections";
 import {
@@ -24,13 +25,16 @@ function isDuplicateKey(error: unknown): boolean {
 }
 
 export async function GET(_request: Request, { params }: Context): Promise<NextResponse> {
+  const auth = await requireUser();
+  if (!auth.ok) return auth.response;
+
   const { collection } = await params;
   if (!isCollectionName(collection)) {
     return jsonResponse({ error: "Collection inconnue." }, { status: 404 });
   }
 
   try {
-    const records = await listRecords(collection);
+    const records = await listRecords(auth.user.tenantId, collection);
     return jsonResponse({ collection, count: records.length, records });
   } catch (error) {
     console.error(`[api/${collection}]`, error);
@@ -39,6 +43,9 @@ export async function GET(_request: Request, { params }: Context): Promise<NextR
 }
 
 export async function POST(request: Request, { params }: Context): Promise<NextResponse> {
+  const auth = await requireUser();
+  if (!auth.ok) return auth.response;
+
   const { collection } = await params;
   if (!isCollectionName(collection)) {
     return jsonResponse({ error: "Collection inconnue." }, { status: 404 });
@@ -64,11 +71,11 @@ export async function POST(request: Request, { params }: Context): Promise<NextR
   }
 
   try {
-    const existing = await getRecord(collection, id);
+    const existing = await getRecord(auth.user.tenantId, collection, id);
     if (existing) {
       return jsonResponse({ error: `Un enregistrement ${id} existe déjà.` }, { status: 409 });
     }
-    const record = await insertRecord(collection, parsed.data as RecordWithId);
+    const record = await insertRecord(auth.user.tenantId, collection, parsed.data as RecordWithId);
     return jsonResponse({ record }, { status: 201 });
   } catch (error) {
     if (isDuplicateKey(error)) {

@@ -7,6 +7,7 @@ export interface AuthUser {
   name: string;
   email: string;
   role: AuthRole;
+  tenantId: string;
   createdAt: string;
 }
 

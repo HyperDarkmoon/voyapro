@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { requireUser } from "@/lib/server/auth/guards";
 import { errorMessage, jsonResponse } from "@/lib/server/http";
 import { isCollectionName } from "@/lib/server/collections";
 import {
@@ -23,13 +24,16 @@ function isDuplicateKey(error: unknown): boolean {
 }
 
 export async function GET(_request: Request, { params }: Context): Promise<NextResponse> {
+  const auth = await requireUser();
+  if (!auth.ok) return auth.response;
+
   const { collection, id } = await params;
   if (!isCollectionName(collection)) {
     return jsonResponse({ error: "Collection inconnue." }, { status: 404 });
   }
 
   try {
-    const record = await getRecord(collection, id);
+    const record = await getRecord(auth.user.tenantId, collection, id);
     if (!record) return jsonResponse({ error: "Enregistrement introuvable." }, { status: 404 });
     return jsonResponse({ record });
   } catch (error) {
@@ -39,6 +43,9 @@ export async function GET(_request: Request, { params }: Context): Promise<NextR
 }
 
 export async function PATCH(request: Request, { params }: Context): Promise<NextResponse> {
+  const auth = await requireUser();
+  if (!auth.ok) return auth.response;
+
   const { collection, id } = await params;
   if (!isCollectionName(collection)) {
     return jsonResponse({ error: "Collection inconnue." }, { status: 404 });
@@ -59,7 +66,7 @@ export async function PATCH(request: Request, { params }: Context): Promise<Next
   delete patchInput.id;
 
   try {
-    const existing = await getRecord(collection, id);
+    const existing = await getRecord(auth.user.tenantId, collection, id);
     if (!existing) return jsonResponse({ error: "Enregistrement introuvable." }, { status: 404 });
 
     const parsedPatch = collectionSchemas[collection].partial().safeParse(patchInput);
@@ -73,7 +80,11 @@ export async function PATCH(request: Request, { params }: Context): Promise<Next
       return jsonResponse({ error: formatZodError(parsedRecord.error) }, { status: 400 });
     }
 
-    const record = await putRecord(collection, parsedRecord.data as RecordWithId);
+    const record = await putRecord(
+      auth.user.tenantId,
+      collection,
+      parsedRecord.data as RecordWithId,
+    );
     return jsonResponse({ record });
   } catch (error) {
     if (isDuplicateKey(error)) {
@@ -85,13 +96,16 @@ export async function PATCH(request: Request, { params }: Context): Promise<Next
 }
 
 export async function DELETE(_request: Request, { params }: Context): Promise<NextResponse> {
+  const auth = await requireUser();
+  if (!auth.ok) return auth.response;
+
   const { collection, id } = await params;
   if (!isCollectionName(collection)) {
     return jsonResponse({ error: "Collection inconnue." }, { status: 404 });
   }
 
   try {
-    const deleted = await deleteRecord(collection, id);
+    const deleted = await deleteRecord(auth.user.tenantId, collection, id);
     if (!deleted) return jsonResponse({ error: "Enregistrement introuvable." }, { status: 404 });
     return jsonResponse({ ok: true, id });
   } catch (error) {

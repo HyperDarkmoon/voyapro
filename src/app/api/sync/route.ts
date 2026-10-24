@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { requireRole } from "@/lib/server/auth/guards";
 import { errorMessage, jsonResponse } from "@/lib/server/http";
 import { replaceDatabase } from "@/lib/server/repository";
 import { formatZodError, syncRequestSchema } from "@/lib/server/schemas";
@@ -6,6 +7,9 @@ import { formatZodError, syncRequestSchema } from "@/lib/server/schemas";
 export const dynamic = "force-dynamic";
 
 export async function PUT(request: Request): Promise<NextResponse> {
+  const auth = await requireRole(["admin"]);
+  if (!auth.ok) return auth.response;
+
   let body: unknown;
   try {
     body = await request.json();
@@ -19,7 +23,7 @@ export async function PUT(request: Request): Promise<NextResponse> {
   }
 
   try {
-    const counts = await replaceDatabase(parsed.data.database);
+    const counts = await replaceDatabase(auth.user.tenantId, parsed.data.database);
     return jsonResponse({
       ok: true,
       counts,

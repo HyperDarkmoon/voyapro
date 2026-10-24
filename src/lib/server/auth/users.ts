@@ -3,6 +3,7 @@ import "server-only";
 import { randomBytes, randomUUID, scrypt, timingSafeEqual } from "node:crypto";
 import type { AuthRole, AuthUser } from "@/lib/auth";
 import { getDb } from "../mongo";
+import { DEFAULT_TENANT_ID } from "../tenant";
 
 export interface UserDocument {
   _id: string;
@@ -10,6 +11,7 @@ export interface UserDocument {
   email: string;
   passwordHash: string;
   role: AuthRole;
+  tenantId: string;
   createdAt: string;
 }
 
@@ -29,7 +31,12 @@ export async function ensureUserIndexes(): Promise<void> {
   if (!indexPromise) {
     indexPromise = (async () => {
       const db = await getDb();
-      await db.collection("users").createIndex({ email: 1 }, { unique: true, name: "uniq_user_email" });
+      const users = db.collection<UserDocument & { tenantId?: string }>("users");
+      await users.updateMany(
+        { tenantId: { $exists: false } },
+        { $set: { tenantId: DEFAULT_TENANT_ID } },
+      );
+      await users.createIndex({ email: 1 }, { unique: true, name: "uniq_user_email" });
     })().catch((error: unknown) => {
       indexPromise = undefined;
       throw error;
@@ -109,6 +116,7 @@ function toPublicUser(user: UserDocument): AuthUser {
     name: user.name,
     email: user.email,
     role: user.role,
+    tenantId: user.tenantId ?? DEFAULT_TENANT_ID,
     createdAt: user.createdAt,
   };
 }
@@ -143,6 +151,7 @@ export async function createUser(input: {
     email: normalizeEmail(input.email),
     passwordHash: await hashPassword(input.password),
     role,
+    tenantId: DEFAULT_TENANT_ID,
     createdAt: new Date().toISOString(),
   };
 

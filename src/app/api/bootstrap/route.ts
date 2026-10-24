@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { requireUser } from "@/lib/server/auth/guards";
 import { errorMessage, jsonResponse } from "@/lib/server/http";
 import { MONGODB_DB } from "@/lib/server/mongo";
 import { bootstrapDatabase, databaseCounts } from "@/lib/server/repository";
@@ -6,13 +7,17 @@ import { bootstrapDatabase, databaseCounts } from "@/lib/server/repository";
 export const dynamic = "force-dynamic";
 
 export async function GET(): Promise<NextResponse> {
+  const auth = await requireUser();
+  if (!auth.ok) return auth.response;
+
   try {
-    const database = await bootstrapDatabase();
+    const database = await bootstrapDatabase(auth.user.tenantId);
     return jsonResponse({
       database,
       meta: {
         source: "mongodb",
         db: MONGODB_DB,
+        tenantId: auth.user.tenantId,
         counts: databaseCounts(database),
         autoSeed: process.env.AUTO_SEED !== "false",
         fetchedAt: new Date().toISOString(),
