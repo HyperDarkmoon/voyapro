@@ -101,6 +101,9 @@ export const paymentSchema = z
     status: z.enum(["paid", "pending", "refunded"]),
     paidAt: timestamp,
     note: z.string(),
+    gateway: z.enum(["stripe"]).optional(),
+    gatewaySessionId: z.string().optional(),
+    gatewayPaymentIntentId: z.string().optional(),
   })
   .strict();
 

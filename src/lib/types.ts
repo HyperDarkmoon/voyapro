@@ -110,6 +110,10 @@ export interface Payment {
   status: PaymentStatus;
   paidAt: ISODateTime;
   note: string;
+  /** Set when the payment was collected by a payment provider. */
+  gateway?: "stripe";
+  gatewaySessionId?: string;
+  gatewayPaymentIntentId?: string;
 }
 
 export type InvoiceStatus = "draft" | "sent" | "paid" | "overdue" | "cancelled";
