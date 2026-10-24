@@ -74,9 +74,10 @@ Browser (local-first)                    Next.js route handlers
 | `operations` | read/write domain collections, bootstrap, checkout, AI |
 | `finance`, `partnerships` | reserved; currently behave like `operations` |
 
-The first registered account becomes `admin`; later accounts become
-`operations`. Finer per-collection roles are deferred until the UI has a team
-management screen.
+A default administrator is seeded from `DEFAULT_ADMIN_EMAIL` /
+`DEFAULT_ADMIN_PASSWORD` (`admin@admin.com` / `admin`) only while the `users`
+collection is empty. Later registrations become `operations`. Finer
+per-collection roles are deferred until the UI has a team management screen.
 
 ### Workspace (tenant)
 
@@ -261,8 +262,9 @@ Against the Docker stack (`voyapro-app`, MongoDB healthy):
 - `npm run typecheck`, `npm run lint`, `npm run build` — pass.
 - Anonymous: `/api/health` 200 without `collections`; collections, bootstrap,
   sync, AI and checkout all `401`; webhook `503` when unconfigured.
-- Registration: first account `admin`, second `operations`; health returns
-  counts and `authenticated: true` only after login.
+- Registration: the seeded `admin@admin.com` account logs in as `admin`; the
+  next registration becomes `operations`; health returns counts and
+  `authenticated: true` only after login.
 - Tenant isolation: a probe document with another `tenantId` is absent from the
   list and returns `404` by id.
 - Admin: seed `200`, malformed sync `400`; operations sync `403`.
@@ -270,8 +272,9 @@ Against the Docker stack (`voyapro-app`, MongoDB healthy):
   `checkout.session.completed` webhook with a temporary secret recorded the
   payment, updated the booking balance, ignored a replay (`duplicate: true`),
   and rejected unsigned/tampered payloads with `400`.
-- Demo data was reseeded and test accounts deleted afterwards, so the next
-  registration becomes admin again.
+- Demo data was reseeded and test accounts deleted afterwards; because the
+  `users` collection is empty again, the next auth request recreates the
+  default admin.
 
 ---
 

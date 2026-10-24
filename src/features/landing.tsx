@@ -46,7 +46,7 @@ const FEATURES: { icon: IconName; title: string; text: string }[] = [
 const STEPS = [
   {
     title: "Créez votre espace",
-    text: "Le premier compte devient administrateur. Chaque donnée est rattachée à votre espace de travail.",
+    text: "Créez votre compte en quelques secondes. Chaque donnée est rattachée à votre espace de travail.",
   },
   {
     title: "Importez ou saisissez vos données",
@@ -336,8 +336,7 @@ export function LandingView() {
                   Prêt à piloter votre activité ?
                 </h2>
                 <p className="mt-2 text-[12.5px] leading-relaxed text-muted">
-                  Créez votre espace en quelques secondes. Le premier compte devient administrateur et
-                  vous pouvez commencer avec la démo.
+                  Créez votre espace en quelques secondes et commencez avec la démo.
                 </p>
               </div>
               <div className="flex flex-wrap gap-2">

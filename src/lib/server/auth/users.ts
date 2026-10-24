@@ -15,6 +15,26 @@ export interface UserDocument {
   createdAt: string;
 }
 
+const DEFAULT_ADMIN_EMAIL = "admin@admin.com";
+const DEFAULT_ADMIN_PASSWORD = "admin";
+const DEFAULT_ADMIN_NAME = "Admin VoyaPro";
+
+export function defaultAdminEmail(): string {
+  return normalizeEmail(process.env.DEFAULT_ADMIN_EMAIL?.trim() || DEFAULT_ADMIN_EMAIL);
+}
+
+function defaultAdminPassword(): string {
+  return process.env.DEFAULT_ADMIN_PASSWORD ?? DEFAULT_ADMIN_PASSWORD;
+}
+
+function defaultAdminName(): string {
+  return process.env.DEFAULT_ADMIN_NAME?.trim() || DEFAULT_ADMIN_NAME;
+}
+
+function defaultAdminEnabled(): boolean {
+  return process.env.DEFAULT_ADMIN_ENABLED?.trim().toLowerCase() !== "false";
+}
+
 interface ScryptParams {
   N: number;
   r: number;
@@ -37,6 +57,33 @@ export async function ensureUserIndexes(): Promise<void> {
         { $set: { tenantId: DEFAULT_TENANT_ID } },
       );
       await users.createIndex({ email: 1 }, { unique: true, name: "uniq_user_email" });
+
+      // Seed the default administrator only on a fresh deployment so an existing
+      // installation can never receive a well-known password.
+      if (!defaultAdminEnabled()) return;
+
+      const total = await users.countDocuments();
+      if (total > 0) return;
+
+      const email = defaultAdminEmail();
+      const document: UserDocument = {
+        _id: `u_${randomUUID()}`,
+        name: defaultAdminName(),
+        email,
+        passwordHash: await hashPassword(defaultAdminPassword()),
+        role: "admin",
+        tenantId: DEFAULT_TENANT_ID,
+        createdAt: new Date().toISOString(),
+      };
+
+      try {
+        await users.insertOne(document);
+        console.warn(
+          `[auth] Default admin created: ${email}. Change DEFAULT_ADMIN_PASSWORD in production.`,
+        );
+      } catch (error) {
+        if (!isDuplicateKey(error)) throw error;
+      }
     })().catch((error: unknown) => {
       indexPromise = undefined;
       throw error;

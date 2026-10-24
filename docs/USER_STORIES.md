@@ -73,7 +73,7 @@ Your five areas **were documented in prose** (`docs/BLUEPRINT.md` §3 *Périmèt
 | AUTH-02 | As a returning user, I want to sign in with my email and password, so that I find my data again. | ✅ |
 | AUTH-03 | As a signed-in user, I want my session to survive reloads for 7 days, so that I do not retype my password all day. | ✅ |
 | AUTH-04 | As a signed-in user, I want to sign out, so that a shared device does not keep my session. | ✅ |
-| AUTH-05 | As the workspace owner, I want the first account to be admin and later accounts to be operations, so that the workspace has an owner. | ✅ |
+| AUTH-05 | As the workspace owner, I want a default admin account seeded on a fresh installation, with later accounts as operations, so that the workspace has an owner from day one. | ✅ |
 | AUTH-06 | As an admin, I want domain APIs to reject anonymous callers and enforce roles, so that data is not world-writable. | ✅ |
 | AUTH-07 | As a workspace owner, I want each account to see only its own workspace data, so that two companies can share the deployment safely. | 🟡 |
 | AUTH-08 | As a user, I want password reset and email verification, so that I can recover access safely. | ⬜ |
@@ -84,6 +84,7 @@ Your five areas **were documented in prose** (`docs/BLUEPRINT.md` §3 *Périmèt
 
 - **AUTH-01:** `201` + session; duplicate email `409`; password ≥ 8 chars with a letter and a digit; email normalized to lowercase.
 - **AUTH-02:** unknown email and wrong password return the **same** `401` message and take comparable time (dummy scrypt hash).
+- **AUTH-05:** when `users` is empty and `DEFAULT_ADMIN_ENABLED` is not `false`, the app inserts `admin@admin.com` / `admin` as `admin`; existing deployments are never seeded; the default password must be changed in production.
 - **AUTH-06:** every `/api/{collection}`, `/api/sync`, `/api/bootstrap`, `/api/seed` and `/api/ai/*` call validates the session; `401`/`403` are explicit; `PUT /api/sync` and `POST /api/seed` are admin-only (`SEED_TOKEN` still allows automation); `/api/health` is public but only returns collection counts to a signed-in caller.
 - **AUTH-07:** every document carries `tenantId`; server queries are always scoped; a cross-tenant read returns `404`, not `403`. **Partial:** the product still uses one default workspace (`DEFAULT_TENANT_ID = "default"`) with no workspace creation, invitation or selector, so two companies cannot yet share a deployment without a separate one.
 

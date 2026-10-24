@@ -63,7 +63,7 @@ The app defaults to `mongodb://voyapro:voyapro_dev@localhost:27017/?authSource=a
 - MongoDB: `localhost:27017`
 - Mongo Express: [http://localhost:8081](http://localhost:8081) — `admin` / `voyapro_admin`
 
-Sign in through `/login` or create the first account at `/register` (it becomes `admin`); protected API routes need that session cookie.
+Sign in through `/login` with the seeded administrator (`admin@admin.com` / `admin`) or create an account at `/register`; protected API routes need that session cookie. Change the admin password before exposing the stack.
 
 ### Full Docker stack
 
@@ -257,22 +257,33 @@ curl -b cookies.txt -X POST http://localhost:3000/api/seed
 
 ### Accounts & authentication
 
-Accounts live in the `users` collection: unique lowercase email, Node `scrypt` password hash (no plaintext, no external auth provider), role, `tenantId` and creation date. The first account created becomes `admin`; every following account gets the `operations` role.
+Accounts live in the `users` collection: unique lowercase email, Node `scrypt` password hash (no plaintext, no external auth provider), role, `tenantId` and creation date.
+
+On a fresh database (empty `users` collection) the app seeds a default administrator from `DEFAULT_ADMIN_EMAIL` / `DEFAULT_ADMIN_PASSWORD` (defaults: `admin@admin.com` / `admin`). Seeding is skipped whenever at least one user already exists, so existing deployments never receive a well-known account. Every following account gets the `operations` role.
+
+```bash
+DEFAULT_ADMIN_ENABLED=true
+DEFAULT_ADMIN_EMAIL=admin@admin.com
+DEFAULT_ADMIN_PASSWORD=admin
+DEFAULT_ADMIN_NAME=Admin VoyaPro
+```
+
+> ⚠️ `admin` is a development password. Set a strong `DEFAULT_ADMIN_PASSWORD` (or `DEFAULT_ADMIN_ENABLED=false`) before exposing the stack, and change it in **Settings → Compte** after the first login.
 
 Sessions are stateless signed JWTs (`HS256`, 7 days) stored in an httpOnly `voyapro_session` cookie with `SameSite=Lax`. `AUTH_COOKIE_SECURE=true` is required when the app is served over HTTPS. `AUTH_SECRET` signs the tokens and must be replaced with a long random value outside local development.
 
 ```bash
-# Register (email must be unique, password >= 8 chars with a letter and a digit)
-curl -i -X POST http://localhost:3000/api/auth/register \
-  -H "Content-Type: application/json" \
-  -c cookies.txt \
-  -d '{"name":"Chedly Badri","email":"chedly@example.tn","password":"voyapro2026"}'
-
-# Log in and reuse the session cookie
+# Log in with the seeded administrator and reuse the session cookie
 curl -i -X POST http://localhost:3000/api/auth/login \
   -H "Content-Type: application/json" \
   -c cookies.txt \
-  -d '{"email":"chedly@example.tn","password":"voyapro2026"}'
+  -d '{"email":"admin@admin.com","password":"admin"}'
+
+# Register a team account (email must be unique, password >= 8 chars with a letter and a digit)
+curl -i -X POST http://localhost:3000/api/auth/register \
+  -H "Content-Type: application/json" \
+  -c cookies.txt \
+  -d '{"name":"Nadia Trabelsi","email":"nadia@example.tn","password":"voyapro2026"}'
 
 curl http://localhost:3000/api/auth/me -b cookies.txt
 curl -X POST http://localhost:3000/api/auth/logout -b cookies.txt
@@ -320,6 +331,10 @@ Only workspace **aggregates** are sent (revenue, occupancy, unpaid totals, hotel
 | `AUTH_SECRET` | dev fallback | Session JWT signing key — set a real random value |
 | `AUTH_COOKIE_SECURE` | `false` | Send the session cookie over HTTPS only |
 | `AUTO_SEED` | `true` | Automatically seed an empty database |
+| `DEFAULT_ADMIN_ENABLED` | `true` | Seed the default admin on a fresh `users` collection |
+| `DEFAULT_ADMIN_EMAIL` | `admin@admin.com` | Seeded administrator email |
+| `DEFAULT_ADMIN_PASSWORD` | `admin` | Seeded administrator password — change it |
+| `DEFAULT_ADMIN_NAME` | `Admin VoyaPro` | Seeded administrator display name |
 | `SEED_TOKEN` | empty | Optional automation token for `POST /api/seed` |
 | `STRIPE_SECRET_KEY` | empty | Enables Stripe Checkout |
 | `STRIPE_WEBHOOK_SECRET` | empty | Verifies `Stripe-Signature` |

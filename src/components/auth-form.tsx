@@ -66,7 +66,7 @@ export function AuthForm({ mode }: { mode: Mode }) {
           </h1>
           <p className="mt-1.5 text-[12.5px] leading-relaxed text-muted">
             {isRegister
-              ? "Le premier compte créé devient administrateur de cet espace."
+              ? "Créez votre compte : un administrateur est déjà configuré, les nouveaux comptes rejoignent l’équipe opérations."
               : "Retrouvez votre compte VoyaPro et vos données synchronisées."}
           </p>
 

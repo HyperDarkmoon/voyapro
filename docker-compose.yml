@@ -54,6 +54,10 @@ services:
       MONGODB_DB: ${MONGODB_DB:-voyapro}
       AUTH_SECRET: ${AUTH_SECRET:-voyapro_dev_secret_change_me_please}
       AUTH_COOKIE_SECURE: ${AUTH_COOKIE_SECURE:-false}
+      DEFAULT_ADMIN_ENABLED: ${DEFAULT_ADMIN_ENABLED:-true}
+      DEFAULT_ADMIN_EMAIL: ${DEFAULT_ADMIN_EMAIL:-admin@admin.com}
+      DEFAULT_ADMIN_PASSWORD: ${DEFAULT_ADMIN_PASSWORD:-admin}
+      DEFAULT_ADMIN_NAME: ${DEFAULT_ADMIN_NAME:-Admin VoyaPro}
       AUTO_SEED: ${AUTO_SEED:-true}
       SEED_TOKEN: ${SEED_TOKEN:-}
       STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
