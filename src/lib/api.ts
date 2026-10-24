@@ -66,6 +66,28 @@ export function pushDatabase(database: Database): Promise<SyncResult> {
   });
 }
 
+export interface CopilotAnswer {
+  text: string;
+  bullets: string[];
+  chips: string[];
+}
+
+interface CopilotResponse {
+  source: "gemini";
+  model: string;
+  answer: CopilotAnswer;
+}
+
+/** Server-side copilot. Throws when Gemini is unavailable; callers fall back locally. */
+export async function askCopilot(question: string): Promise<CopilotAnswer> {
+  const result = await request<CopilotResponse>("/api/ai/ask", {
+    method: "POST",
+    body: JSON.stringify({ question }),
+    signal: AbortSignal.timeout(15_000),
+  });
+  return result.answer;
+}
+
 export async function registerAccount(input: RegisterInput): Promise<AuthUser> {
   const result = await request<{ user: AuthUser }>("/api/auth/register", {
     method: "POST",

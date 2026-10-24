@@ -97,8 +97,11 @@ function toMongo(tenantId: string, record: RecordWithId): MongoRecord {
 }
 
 function fromMongo(doc: WithId<MongoRecord>): RecordWithId {
-  const { _id, tenantId: _tenantId, ...rest } = doc;
-  return { ...rest, id: String(_id) };
+  const record: Record<string, unknown> = { ...doc };
+  const id = String(record._id);
+  delete record._id;
+  delete record.tenantId;
+  return { ...record, id };
 }
 
 async function readCollection(tenantId: string, name: CollectionName): Promise<RecordWithId[]> {

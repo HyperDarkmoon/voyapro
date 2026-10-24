@@ -24,7 +24,10 @@ import {
   occupancyForecast,
   recommendPrice,
   revenueForecast,
+  type AssistantAnswer,
 } from "@/lib/ai";
+import { askCopilot } from "@/lib/api";
+import { useOnline } from "@/components/pwa";
 import { clientName, isBookingActive } from "@/lib/domain";
 import { formatMoney, formatPercent } from "@/lib/format";
 import { saveHotel, useDatabase, useStoreReady } from "@/lib/store";
@@ -34,22 +37,25 @@ interface Message {
   role: "user" | "assistant";
   text: string;
   bullets: string[];
+  source?: "gemini" | "local";
 }
 
 const WELCOME: Message = {
   id: 1,
   role: "assistant",
-  text: "Bonjour Chedly, je suis Voya — votre copilote local. Je lis vos réservations, vos hôtels et vos finances directement sur cet appareil.",
+  text: "Bonjour Chedly, je suis Voya — votre copilote. Je réponds d’abord avec les calculs locaux, et je m’appuie sur Gemini quand le serveur est configuré.",
   bullets: [
     "Posez-moi une question sur votre activité : revenus, occupation, impayés, risques…",
     "Je propose aussi un tarif par hôtel et des prévisions à 7 et 30 jours.",
-    "Aucune donnée ne quitte votre navigateur.",
+    "Seuls des agrégats sont envoyés (revenus, occupation, impayés) : jamais de nom, d’email ni de téléphone.",
   ],
+  source: "local",
 };
 
 export function AssistantView() {
   const db = useDatabase();
   const ready = useStoreReady();
+  const online = useOnline();
   const toast = useToast();
   const [messages, setMessages] = useState<Message[]>([WELCOME]);
   const [input, setInput] = useState("");
@@ -63,7 +69,6 @@ export function AssistantView() {
   ]);
   const [hotelId, setHotelId] = useState("");
   const scrollRef = useRef<HTMLDivElement>(null);
-  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const activeHotels = useMemo(() => db.hotels.filter((hotel) => hotel.status === "active"), [db.hotels]);
   const selectedHotelId = hotelId || activeHotels[0]?.id || "";
@@ -87,13 +92,9 @@ export function AssistantView() {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
   }, [messages, pending]);
 
-  useEffect(() => () => {
-    if (timerRef.current) clearTimeout(timerRef.current);
-  }, []);
-
   if (!ready) return <PageSkeleton />;
 
-  const ask = (question: string) => {
+  const ask = async (question: string) => {
     const trimmed = question.trim();
     if (!trimmed || pending) return;
     setInput("");
@@ -102,16 +103,35 @@ export function AssistantView() {
       { id: Date.now(), role: "user", text: trimmed, bullets: [] },
     ]);
     setPending(true);
-    const database = db;
-    timerRef.current = setTimeout(() => {
-      const answer = assistantAnswer(database, trimmed);
-      setMessages((current) => [
-        ...current,
-        { id: Date.now() + 1, role: "assistant", text: answer.text, bullets: answer.bullets },
-      ]);
-      setSuggestions(answer.chips);
-      setPending(false);
-    }, 380);
+
+    let answer: AssistantAnswer;
+    let source: "gemini" | "local" = "local";
+
+    if (online) {
+      try {
+        answer = await askCopilot(trimmed);
+        source = "gemini";
+      } catch {
+        // Gemini unavailable (not configured, rate-limited, no session):
+        // keep the copilot usable with the on-device heuristics.
+        answer = assistantAnswer(db, trimmed);
+      }
+    } else {
+      answer = assistantAnswer(db, trimmed);
+    }
+
+    setMessages((current) => [
+      ...current,
+      {
+        id: Date.now() + 1,
+        role: "assistant",
+        text: answer.text,
+        bullets: answer.bullets,
+        source,
+      },
+    ]);
+    setSuggestions(answer.chips);
+    setPending(false);
   };
 
   const applyPrice = () => {
@@ -146,10 +166,10 @@ export function AssistantView() {
       <PageHeader
         eyebrow="Intelligence"
         title="Copilote Voya"
-        subtitle="Analyses, prévisions et recommandations calculées localement à partir de vos données."
+        subtitle="Analyses et prévisions calculées localement, enrichies par Gemini quand le serveur est configuré."
         action={
           <Badge tone="brand" dot className="hidden px-3 py-1.5 text-[11px] sm:inline-flex">
-            IA locale · hors ligne
+            Local + Gemini
           </Badge>
         }
       />
@@ -165,7 +185,7 @@ export function AssistantView() {
               <p className="text-[12.5px] font-semibold text-ink">Assistant Voya</p>
               <p className="flex items-center gap-1 text-[9.5px] text-muted">
                 <span className="size-1.5 rounded-full bg-emerald-500" />
-                Réponses générées hors ligne
+                Local d’abord · Gemini si configuré
               </p>
             </div>
             <button
@@ -201,6 +221,11 @@ export function AssistantView() {
                         </li>
                       ))}
                     </ul>
+                  )}
+                  {message.role === "assistant" && message.source && (
+                    <p className="mt-2 text-[8.5px] font-medium tracking-wide text-muted/70 uppercase">
+                      {message.source === "gemini" ? "Gemini · agrégats" : "Local · hors ligne"}
+                    </p>
                   )}
                 </div>
               </div>
@@ -484,9 +509,10 @@ export function AssistantView() {
           <div>
             <p className="text-[12px] font-semibold text-ink">Comment ça marche ?</p>
             <p className="mt-0.5 max-w-2xl text-[10.5px] leading-relaxed text-muted">
-              Les réponses et scores sont des heuristiques déterministes calculées dans le navigateur (saisonnalité,
-              occupation, historique, politique d’annulation). L’interface est prête à recevoir un LLM ou un service de
-              prévision côté serveur : voir <span className="font-mono">docs/BLUEPRINT.md</span>.
+              Les scores, prévisions et tarifs restent des heuristiques déterministes calculées dans le
+              navigateur (saisonnalité, occupation, historique, politique d’annulation). Si Gemini est
+              configuré et que vous êtes connecté, seuls des agrégats sont envoyés au serveur pour
+              reformuler la réponse ; sinon le copilote fonctionne hors ligne.
             </p>
           </div>
         </div>
