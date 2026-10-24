@@ -6,6 +6,7 @@
 >
 > Full blueprint (French): [`docs/BLUEPRINT.md`](docs/BLUEPRINT.md)
 > User stories, status and backlog: [`docs/USER_STORIES.md`](docs/USER_STORIES.md)
+> Backend plan — auth, workspaces, Stripe, Gemini: [`docs/BACKEND_PLAN.md`](docs/BACKEND_PLAN.md)
 
 ---
 
@@ -19,7 +20,7 @@
 | **Clients** | Profiles, contact details, loyalty, agency, stay history and spending |
 | **B2B agencies** | Contracts, commissions, activation/suspension, volumes and portfolio |
 | **Finance** | Payments, balances, invoice statuses, printable invoice, visual reminders |
-| **Copilot** | Local chat, 7/30-day forecasts, actionable pricing advice, cancellation risk |
+| **Copilot** | Local chat with optional Gemini, 7/30-day forecasts, actionable pricing advice, cancellation risk |
 | **Settings** | Account & session, PWA install, service worker status, storage, JSON export, MongoDB backend, reset |
 
 ---
@@ -34,7 +35,7 @@
 - **Backend**: Next.js route handlers + **MongoDB 7** (official `mongodb` driver, Zod validation)
 - **Auth**: custom credentials accounts, `scrypt` hashing, signed JWT session cookie (`jose`)
 - **Infrastructure**: Docker Compose (app, MongoDB, Mongo Express), Next.js `standalone` image
-- **AI**: local heuristics (no API key, no data sent anywhere)
+- **AI**: deterministic local heuristics, plus an optional Gemini layer on server-side aggregates (no client PII)
 - **Currency / language**: TND, `fr-FR`, French UI
 
 ---
@@ -61,6 +62,8 @@ The app defaults to `mongodb://voyapro:voyapro_dev@localhost:27017/?authSource=a
 
 - MongoDB: `localhost:27017`
 - Mongo Express: [http://localhost:8081](http://localhost:8081) — `admin` / `voyapro_admin`
+
+Sign in through `/login` or create the first account at `/register` (it becomes `admin`); protected API routes need that session cookie.
 
 ### Full Docker stack
 
@@ -121,7 +124,7 @@ On first launch, the local database is filled with:
 - 18 bookings spread around today’s date
 - Consistent payments and invoices (paid, sent, overdue)
 
-Reset: **Settings → Reset demo** (confirmation required). Export: **Export as JSON**. On the server, `GET /api/bootstrap` seeds MongoDB with the same dataset when the database is empty; **Settings → Backend & synchronization** then lets you push or restore the snapshot.
+Reset: **Settings → Reset demo** (confirmation required). Export: **Export as JSON**. On the server, `GET /api/bootstrap` (authenticated) seeds MongoDB with the same dataset when the workspace is empty; **Settings → Backend & synchronization** then lets you push (admin) or restore (any signed-in user) the snapshot.
 
 ---
 
@@ -145,7 +148,7 @@ Full detail, ERD and CRUD matrix: [`docs/BLUEPRINT.md`](docs/BLUEPRINT.md).
 ```text
 src/
   app/                 App Router routes
-    api/               backend: health, bootstrap, sync, seed, CRUD
+    api/               backend: health, bootstrap, sync, seed, CRUD, auth, AI, payments, webhooks
     reservations/      list, create, detail, edit
     hotels/            list, create, detail
     clients/           list, create, detail
@@ -164,9 +167,13 @@ src/
     ai.ts              forecasts, pricing, risks, assistant
     api.ts             backend HTTP client
     server/
+      auth/            scrypt users, session JWT, route guards
+      ai/              Gemini client, aggregates, in-memory rate limit
+      payments/        Stripe Checkout, signatures, reconciliation
+      tenant.ts        default workspace id
       mongo.ts         cached MongoDB connection
       schemas.ts       Zod validation for entities and snapshots
-      repository.ts    reads/writes, indexes, seed, sync
+      repository.ts    tenant-scoped reads/writes, indexes, seed, sync
       http.ts          no-store JSON responses
 public/
   sw.js                service worker
@@ -195,7 +202,7 @@ Store functions return `Result<T>` (`{ ok: true, data }` or `{ ok: false, error 
 
 ## MongoDB backend
 
-The backend is embedded in Next.js as **route handlers**: there is no second server to deploy. The official `mongodb` driver manages the collections, Zod validates entities and snapshots, and indexes enforce integrity (client emails, booking references, invoice numbers, foreign keys).
+The backend is embedded in Next.js as **route handlers**: there is no second server to deploy. The official `mongodb` driver manages the collections, Zod validates entities and snapshots, and indexes enforce integrity (client emails, booking references, invoice numbers, foreign keys). Every account and document carries a `tenantId`, and each query is scoped to the caller's workspace.
 
 ```text
 Browser (local source)                     Next.js server
@@ -215,33 +222,42 @@ Synchronization is **explicit and intentional**: **Push** replaces the MongoDB s
 
 ### API
 
-| Method | Route | Purpose |
-| --- | --- | --- |
-| `GET` | `/api/health` | MongoDB ping + per-collection counts (503 when unavailable) |
-| `GET` | `/api/bootstrap` | Full snapshot; auto-seed when all collections are empty |
-| `PUT` | `/api/sync` | Replace the server snapshot — body `{ "database": { ... } }` |
-| `POST` | `/api/seed` | Reset the demo dataset (optional token) |
-| `GET` / `POST` | `/api/{collection}` | List / create |
-| `GET` / `PATCH` / `DELETE` | `/api/{collection}/{id}` | Read / partial update / delete |
-| `POST` | `/api/auth/register` | Create an account and start a session |
-| `POST` | `/api/auth/login` | Verify credentials and start a session |
-| `POST` | `/api/auth/logout` | Clear the session cookie |
-| `GET` | `/api/auth/me` | Current user, or `{ "user": null }` |
+| Method | Route | Access | Purpose |
+| --- | --- | --- | --- |
+| `GET` | `/api/health` | public | MongoDB ping; collection counts and feature flags only when signed in (503 when unavailable) |
+| `GET` | `/api/bootstrap` | session | Full workspace snapshot; auto-seed when all collections are empty |
+| `PUT` | `/api/sync` | **admin** | Replace the server snapshot — body `{ "database": { ... } }` |
+| `POST` | `/api/seed` | **admin** or `SEED_TOKEN` | Reset the demo dataset |
+| `GET` / `POST` | `/api/{collection}` | session | List / create |
+| `GET` / `PATCH` / `DELETE` | `/api/{collection}/{id}` | session | Read / partial update / delete |
+| `POST` | `/api/ai/ask` | session | Gemini answer from workspace aggregates; `503` when unconfigured |
+| `POST` | `/api/payments/checkout` | session | Create a Stripe Checkout Session for a booking balance |
+| `GET` | `/api/payments/checkout?sessionId=...` | session | Retrieve a Checkout Session status |
+| `POST` | `/api/webhooks/stripe` | Stripe signature | Record paid sessions idempotently |
+| `POST` | `/api/auth/register` | public | Create an account and start a session |
+| `POST` | `/api/auth/login` | public | Verify credentials and start a session |
+| `POST` | `/api/auth/logout` | public | Clear the session cookie |
+| `GET` | `/api/auth/me` | public | Current user, or `{ "user": null }` |
 
 Examples:
 
 ```bash
 curl http://localhost:3000/api/health
-curl http://localhost:3000/api/bootstrap > snapshot.json
-curl -X POST http://localhost:3000/api/seed \
-  -H "x-seed-token: $SEED_TOKEN"
+
+# Sign in first, then reuse the cookie for protected routes
+curl -X POST http://localhost:3000/api/auth/login \
+  -H "Content-Type: application/json" -c cookies.txt \
+  -d '{"email":"chedly@example.tn","password":"voyapro2026"}'
+
+curl -b cookies.txt http://localhost:3000/api/bootstrap > snapshot.json
+curl -b cookies.txt -X POST http://localhost:3000/api/seed
 ```
 
-`AUTO_SEED=false` disables automatic seeding. If `SEED_TOKEN` is set, `POST /api/seed` requires `x-seed-token` or an `Authorization: Bearer` header.
+`AUTO_SEED=false` disables automatic seeding. If `SEED_TOKEN` is set, `POST /api/seed` also accepts `x-seed-token` or an `Authorization: Bearer` header, which lets automation seed without an admin session.
 
 ### Accounts & authentication
 
-Accounts live in the `users` collection: unique lowercase email, Node `scrypt` password hash (no plaintext, no external auth provider), role and creation date. The first account created becomes `admin`; every following account gets the `operations` role.
+Accounts live in the `users` collection: unique lowercase email, Node `scrypt` password hash (no plaintext, no external auth provider), role, `tenantId` and creation date. The first account created becomes `admin`; every following account gets the `operations` role.
 
 Sessions are stateless signed JWTs (`HS256`, 7 days) stored in an httpOnly `voyapro_session` cookie with `SameSite=Lax`. `AUTH_COOKIE_SECURE=true` is required when the app is served over HTTPS. `AUTH_SECRET` signs the tokens and must be replaced with a long random value outside local development.
 
@@ -266,7 +282,34 @@ Status codes: `201` on registration, `200` on login, `400` for invalid payloads,
 
 The UI exposes `/register`, `/login`, the account panel in **Settings**, and login/logout shortcuts in the sidebar and mobile menu. The local-first app remains fully usable without an account.
 
-> 🔒 **The domain APIs (`/api/{collection}`, `/api/sync`, `/api/bootstrap`, `/api/seed`) are not protected yet.** Accounts and sessions are in place, but authorization, per-user/per-tenant data isolation, rate limiting and email verification are intentionally left for the next phase.
+> 🔒 **Workspace security:** all domain routes require a session and are scoped to the caller's `tenantId`; `PUT /api/sync` and `POST /api/seed` are `admin`-only, and `/api/health` hides collection counts from anonymous callers. The product still runs a single default workspace (`DEFAULT_TENANT_ID = "default"`) — workspace creation, invitations and a selector are not implemented yet. Details: [`docs/BACKEND_PLAN.md`](docs/BACKEND_PLAN.md).
+
+### Online payments (optional, Stripe)
+
+Card payments use **Stripe Checkout**: the server creates a hosted session for the booking balance, and a signed webhook records the payment, updates the booking balance and settles the invoice. Card data never reaches VoyaPro.
+
+```bash
+STRIPE_SECRET_KEY=sk_test_...
+STRIPE_WEBHOOK_SECRET=whsec_...
+STRIPE_CURRENCY=tnd
+APP_URL=http://localhost:3000
+```
+
+- Local webhooks: `stripe listen --forward-to localhost:3000/api/webhooks/stripe`.
+- TND is a 3-decimal currency: amounts are multiplied by 1000 for Stripe and converted back on webhook.
+- Without `STRIPE_SECRET_KEY`, checkout answers `503` and manual payments remain the primary rail.
+- ⚠️ **Stripe does not onboard Tunisian businesses.** Real TND card collection requires a foreign legal entity with a Stripe account, or a local PSP adapter (Konnect/Flouci/Paymee). The storage model already carries optional gateway fields for that second adapter.
+
+### Copilot (optional, Gemini)
+
+The copilot works fully offline with the deterministic heuristics in `src/lib/ai.ts`. When `GEMINI_API_KEY` is set and the user is signed in, `POST /api/ai/ask` enriches answers through Gemini:
+
+```bash
+GEMINI_API_KEY=...
+GEMINI_MODEL=gemini-3.8-flash
+```
+
+Only workspace **aggregates** are sent (revenue, occupancy, unpaid totals, hotel names/cities, booking counts) — never client names, emails, phones or references. Requests are limited to 20 per 10 minutes per user (in memory) and every failure falls back to the local answer. The UI labels each answer as `Gemini · agrégats` or `Local · hors ligne`.
 
 ### Environment variables
 
@@ -277,12 +320,18 @@ The UI exposes `/register`, `/login`, the account panel in **Settings**, and log
 | `AUTH_SECRET` | dev fallback | Session JWT signing key — set a real random value |
 | `AUTH_COOKIE_SECURE` | `false` | Send the session cookie over HTTPS only |
 | `AUTO_SEED` | `true` | Automatically seed an empty database |
-| `SEED_TOKEN` | empty | Optional protection for `POST /api/seed` |
+| `SEED_TOKEN` | empty | Optional automation token for `POST /api/seed` |
+| `STRIPE_SECRET_KEY` | empty | Enables Stripe Checkout |
+| `STRIPE_WEBHOOK_SECRET` | empty | Verifies `Stripe-Signature` |
+| `STRIPE_CURRENCY` | `tnd` | Presentment currency (TND uses 3 decimals) |
+| `APP_URL` | request origin | Base URL for Checkout success/cancel redirects |
+| `GEMINI_API_KEY` | empty | Enables the server copilot |
+| `GEMINI_MODEL` | `gemini-3.8-flash` | Gemini model id |
 | `MONGO_ROOT_USER` / `MONGO_ROOT_PASSWORD` | `voyapro` / `voyapro_dev` | Container root credentials |
 | `MONGO_EXPRESS_USER` / `MONGO_EXPRESS_PASSWORD` | `admin` / `voyapro_admin` | Mongo Express access |
 | `APP_PORT` / `MONGO_PORT` / `MONGO_EXPRESS_PORT` | `3000` / `27017` / `8081` | Published ports |
 
-> ⚠️ The backend now supports accounts and sessions, but it still has no authorization or multi-tenancy and the domain APIs are open. It is intended for local development and private demos; do not expose it publicly without a reverse proxy, TLS, API protection and backups. For real production use: per-tenant scoping, MongoDB replica set, transactions and granular roles.
+> ⚠️ Phase 1 now enforces sessions, roles and workspace scoping, but this is still a private, single-workspace deployment. Before exposing it publicly: TLS reverse proxy, a strong `AUTH_SECRET`, email verification and password reset, persistent rate limiting, MongoDB replica set + backups, and monitoring.
 
 ---
 
@@ -301,21 +350,22 @@ The UI exposes `/register`, `/login`, the account panel in **Settings**, and log
 
 - Local data is unencrypted and limited to the browser and device.
 - MongoDB sync is an explicit **last-write-wins snapshot**: no fine-grained merge, conflict resolution or automatic per-entity sync yet.
-- Accounts and sessions exist, but the domain APIs are still unprotected: no authorization, tenant isolation, rate limiting, password reset or email verification.
-- AI is heuristic and intentionally simple; the contracts are ready for a server-side LLM or statistical engine.
+- The backend is tenant-scoped but still single-workspace: no workspace creation, invitations or selector.
+- Stripe cannot onboard a Tunisian entity; real TND card collection needs a foreign entity or a local PSP adapter. Gemini requires an API key and has free-tier quotas.
+- AI stays heuristic by default; Gemini only reformulates answers from aggregates and never sees client PII.
 - `localStorage` (~5 MB) is fine for the demo, not for multi-user production.
-- MongoDB runs standalone in Compose (no multi-document transactions); plan for a replica set in production.
+- MongoDB runs standalone in Compose (no multi-document transactions); plan for a replica set in production. AI rate limits are in memory, so they are per process.
 
 ---
 
 ## Next steps
 
-1. Protect the domain APIs: session checks, role-based authorization, per-tenant scoping and rate limiting.
+1. Workspace onboarding: creation, invitations, a selector and per-action roles.
 2. Wire store actions to business endpoints (server-side `domain.ts` validation, optimistic cache, per-entity sync).
 3. MongoDB replica set + transactions and a conflict-resolution strategy.
 4. Server-side PDF and transactional numbering.
 5. IndexedDB + Background Sync for robust offline support.
-6. Server-side LLM with guardrails and citations.
+6. A Tunisian PSP adapter (Konnect/Flouci/Paymee) or a foreign entity for real Stripe card collection.
 7. Vitest + Playwright tests, API smoke tests, GitHub Actions CI.
 8. TLS reverse proxy, MongoDB backups, password reset and email verification.
 

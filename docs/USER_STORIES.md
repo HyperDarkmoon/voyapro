@@ -1,6 +1,6 @@
 # VoyaPro — User stories & feature backlog
 
-> Status snapshot: **24 October 2026**, commit `1f17010` (`dev`).
+> Status snapshot: **24 October 2026**, commit `e22444b` (`dev`), plus the phase 1 backend described in [`BACKEND_PLAN.md`](BACKEND_PLAN.md).
 > This document turns the five business areas into testable stories, records what already ships, and expands the roadmap with free APIs and advanced capabilities.
 > The UI stays French; story IDs and technical notes are English so they match the README.
 
@@ -65,7 +65,7 @@ Your five areas **were documented in prose** (`docs/BLUEPRINT.md` §3 *Périmèt
 
 ### 3.1 Accounts & access — `AUTH`
 
-**Today:** MongoDB `users`, scrypt hashing, JWT cookie session, `/login`, `/register`, Settings panel. See `src/lib/server/auth/`.
+**Today:** MongoDB `users`, scrypt hashing, JWT cookie session, `/login`, `/register`, Settings panel. Every user and domain document carries a `tenantId`; the domain APIs require a session and destructive sync/seed require `admin`. See `src/lib/server/auth/` and `docs/BACKEND_PLAN.md`.
 
 | ID | Story | Status |
 | --- | --- | --- |
@@ -74,8 +74,8 @@ Your five areas **were documented in prose** (`docs/BLUEPRINT.md` §3 *Périmèt
 | AUTH-03 | As a signed-in user, I want my session to survive reloads for 7 days, so that I do not retype my password all day. | ✅ |
 | AUTH-04 | As a signed-in user, I want to sign out, so that a shared device does not keep my session. | ✅ |
 | AUTH-05 | As the workspace owner, I want the first account to be admin and later accounts to be operations, so that the workspace has an owner. | ✅ |
-| AUTH-06 | As an admin, I want domain APIs to reject anonymous callers and enforce roles, so that data is not world-writable. | ⬜ |
-| AUTH-07 | As a workspace owner, I want each account to see only its own workspace data, so that two companies can share the deployment safely. | ⬜ |
+| AUTH-06 | As an admin, I want domain APIs to reject anonymous callers and enforce roles, so that data is not world-writable. | ✅ |
+| AUTH-07 | As a workspace owner, I want each account to see only its own workspace data, so that two companies can share the deployment safely. | 🟡 |
 | AUTH-08 | As a user, I want password reset and email verification, so that I can recover access safely. | ⬜ |
 | AUTH-09 | As an operator, I want login rate limiting and lockout, so that credential stuffing is impractical. | ⬜ |
 | AUTH-10 | As an admin, I want to invite, deactivate and re-role teammates, so that access follows the team. | ⬜ |
@@ -84,8 +84,8 @@ Your five areas **were documented in prose** (`docs/BLUEPRINT.md` §3 *Périmèt
 
 - **AUTH-01:** `201` + session; duplicate email `409`; password ≥ 8 chars with a letter and a digit; email normalized to lowercase.
 - **AUTH-02:** unknown email and wrong password return the **same** `401` message and take comparable time (dummy scrypt hash).
-- **AUTH-06:** every `/api/{collection}`, `/api/sync`, `/api/bootstrap`, `/api/seed` call validates the session and the required role; `401`/`403` are explicit; the UI surfaces them.
-- **AUTH-07:** every document carries `tenantId`; server queries are always scoped; a cross-tenant read returns `404`, not `403`.
+- **AUTH-06:** every `/api/{collection}`, `/api/sync`, `/api/bootstrap`, `/api/seed` and `/api/ai/*` call validates the session; `401`/`403` are explicit; `PUT /api/sync` and `POST /api/seed` are admin-only (`SEED_TOKEN` still allows automation); `/api/health` is public but only returns collection counts to a signed-in caller.
+- **AUTH-07:** every document carries `tenantId`; server queries are always scoped; a cross-tenant read returns `404`, not `403`. **Partial:** the product still uses one default workspace (`DEFAULT_TENANT_ID = "default"`) with no workspace creation, invitation or selector, so two companies cannot yet share a deployment without a separate one.
 
 ### 3.2 Reservations — `BKG`
 
@@ -235,7 +235,7 @@ Your five areas **were documented in prose** (`docs/BLUEPRINT.md` §3 *Périmèt
 | PAY-12 | As a finance user, I want credit notes and cancellations as proper documents, so that corrections are auditable. | ⬜ |
 | PAY-13 | As an operations manager, I want a daily cash close (expected vs counted per method), so that the till reconciles. | ⬜ |
 | PAY-14 | As a finance user, I want multi-currency invoices with a frozen FX rate, so that foreign clients and partners are billed correctly. | ⬜ |
-| PAY-15 | As a finance user, I want online card payment (PSP) with automatic reconciliation, so that deposits arrive without manual entry. | 🔒 |
+| PAY-15 | As a finance user, I want online card payment (PSP) with automatic reconciliation, so that deposits arrive without manual entry. | 🟡 |
 | PAY-16 | As a finance user, I want to import a bank statement (CSV/OFX) and match transactions, so that reconciliation is minutes not hours. | ⬜ |
 | PAY-17 | As a finance user, I want a payment allocation table (payment ↔ invoice), so that one payment can settle several documents. | ⬜ |
 
@@ -246,6 +246,7 @@ Your five areas **were documented in prose** (`docs/BLUEPRINT.md` §3 *Périmèt
 - **PAY-06:** `paid` wins over `overdue`; `dueAt < today` flips `sent → overdue`; `cancelled` and `draft` are never auto-changed.
 - **PAY-09:** the PDF is generated server-side from stored data, includes VAT breakdown, legal mentions, invoice number and a QR code; identical bytes for the same invoice (deterministic).
 - **PAY-14:** the FX rate is stored on the invoice at issue time; reprints never re-convert.
+- **PAY-15:** Stripe Checkout creates a hosted session for the remaining balance; a signed webhook (`checkout.session.completed` / `async_payment_succeeded`) appends one idempotent payment, updates `booking.paid`, confirms a pending booking when fully paid and settles the invoice. Card data never reaches the server. **Partial:** Stripe cannot onboard a Tunisian entity, so real TND card collection needs a foreign entity or a local PSP (Konnect/Flouci/Paymee); without keys the endpoint answers `503` and manual payments remain the rail.
 
 **Advanced backlog**
 
@@ -348,8 +349,8 @@ All calls must go through **server route handlers** (keys never in the client), 
 | **Resend** | Alternative transactional email | Free tier 100/day | Yes | Simpler API; pick one |
 | **Upstash Redis** | Rate limiting and idempotency keys | Free tier ~10k cmd/day | Yes | Only if needed beyond in-memory limits |
 | **Sentry** | Error monitoring | Free tier | Yes (DSN) | Scrub PII before sending |
-| **Ollama** (local) | Optional LLM for the copilot | Yes, self-hosted | No | No data leaves the machine; fallback to `src/lib/ai.ts` |
-| **Groq / Gemini free tier** | Hosted LLM alternative | Free tier | Yes | Send **aggregates only**, never client PII |
+| **Gemini** (chosen) | Server copilot on workspace aggregates | Free tier | Yes (`GEMINI_API_KEY`) | Default `gemini-3.8-flash`; aggregates only; falls back to `src/lib/ai.ts`; see `docs/BACKEND_PLAN.md` |
+| **Stripe** | Online card payments (Checkout + signed webhooks) | Fees per transaction | Yes | Not available to Tunisian entities: foreign entity or local PSP required |
 | **`pdf-lib` / `@react-pdf/renderer`** | Invoice & statement PDFs | Yes, MIT | No | Server-side, deterministic output |
 | **`qrcode`** | QR on invoices/booking confirmations | Yes, MIT | No | Encode a verification URL, not PII |
 | **`tesseract.js`** | Receipt OCR | Yes, local | No | Runs in a worker; slow on low-end phones |
@@ -366,8 +367,9 @@ All calls must go through **server route handlers** (keys never in the client), 
 5. **Attribution & policy.** Nominatim/OSM require attribution and a descriptive `User-Agent`; respect 1 req/s. Open-Meteo requires attribution.
 6. **Cost guard.** A per-provider daily budget counter in Mongo (or Upstash) stops runaway calls.
 7. **Offline.** External results are cached locally (last known value) and clearly marked; nothing is required to complete a booking.
+8. **Implemented today.** Gemini → `POST /api/ai/ask` (session, 20 questions / 10 min / user, aggregates only, local fallback). Stripe → `POST /api/payments/checkout` + `POST /api/webhooks/stripe` (hosted Checkout, HMAC signature, idempotent reconciliation). Both stay disabled until their keys are set.
 
-**Not free / not ready — keep out of the MVP:** real card acquiring in Tunisia (Konnect, Flouci, Paymee are paid with sandbox access), WhatsApp Business API (per-conversation pricing after the free tier), Google Maps (billing account required), paid channel managers.
+**Not free / not ready — keep out of the MVP:** real card acquiring in Tunisia (Stripe does not onboard Tunisian entities; Konnect, Flouci and Paymee are paid with sandbox access), WhatsApp Business API (per-conversation pricing after the free tier), Google Maps (billing account required), paid channel managers.
 
 ---
 
@@ -386,7 +388,7 @@ All calls must go through **server route handlers** (keys never in the client), 
 
 | Phase | Scope | Unlocks |
 | --- | --- | --- |
-| **P1 — Trust** | `AUTH-06`, `PLT-05` (bookings first), `PLT-06`, tests (`PLT-07`) | Safe multi-user use, no lost writes |
+| **P1 — Trust** | `AUTH-06` ✅, `AUTH-07` 🟡 (default workspace), `PLT-05` (bookings first), `PLT-06`, tests (`PLT-07`) | Safe multi-user use, no lost writes |
 | **P2 — Money** | `PAY-09`, `PAY-10`, `PAY-11`, `PAY-12`, `PAY-17` | Invoice PDF, reminders, aging, corrections |
 | **P3 — Revenue** | `HTL-06`, `BKG-08`, `BKG-09`, `HTL-05` applied | Seasonal pricing, calendar, holds |
 | **P4 — Partners** | `AGY-07`, `AGY-08`, `AGY-11`, `AGY-12` | B2B control and statements |
@@ -404,8 +406,10 @@ All calls must go through **server route handlers** (keys never in the client), 
 | Hotels | `src/app/hotels/**` | `saveHotel`, `deleteHotel`, `hotelStats`, `occupancyRate`, `recommendPrice` | local store + outbox |
 | Payments & invoices | `src/app/finance/**` | `recordPayment`, `generateInvoice`, `markInvoicePaid`, `resolveInvoiceStatus`, `nextInvoiceNumber` | local store + outbox |
 | Clients | `src/app/clients/**` | `saveClient`, `deleteClient`, `clientStats` | local store + outbox |
-| Auth | `src/app/api/auth/**`, `/login`, `/register` | `src/lib/server/auth/*` | MongoDB `users` (only server-persisted entity) |
-| Sync | `/api/sync`, `/api/bootstrap`, `/api/health` | `src/lib/server/repository.ts` | MongoDB snapshot, last-write-wins |
+| Auth | `src/app/api/auth/**`, `/login`, `/register` | `src/lib/server/auth/*` (session, guards, scrypt) | MongoDB `users`, `tenantId` |
+| Sync | `/api/sync`, `/api/bootstrap`, `/api/health` | `src/lib/server/repository.ts` | MongoDB snapshot, tenant-scoped, last-write-wins |
+| Online payments | `/api/payments/checkout`, `/api/webhooks/stripe` | `src/lib/server/payments/stripe.ts` | `payments`, `bookings`, `invoices`, `webhook_events` |
+| Copilot | `/api/ai/ask`, `/assistant` | `src/lib/server/ai/*`, `src/lib/ai.ts` | aggregates only, nothing persisted |
 
 ---
 
@@ -422,9 +426,9 @@ All calls must go through **server route handlers** (keys never in the client), 
 
 ## 9. Open decisions
 
-1. **Tenancy model:** one workspace per deployment, or `tenantId` from day one? (Recommended: `tenantId` now, default workspace, cheap to add.)
+1. **Tenancy model — decided:** `tenantId` from day one with `DEFAULT_TENANT_ID = "default"`. Still open: workspace creation, invitations and a selector for true multi-company sharing.
 2. **Server persistence order:** bookings → payments → invoices → clients → hotels → agencies, or a generic `/api/{collection}` UI adapter?
 3. **Email provider:** Brevo (larger free tier, EU) vs Resend (simpler API).
 4. **PDF engine:** `pdf-lib` (full control) vs `@react-pdf/renderer` (faster templates).
-5. **PSP:** wait for volume, or integrate a Tunisian PSP sandbox now for deposits?
-6. **Copilot:** keep deterministic local rules as the default and treat LLM as an optional, aggregate-only layer?
+5. **PSP — partially decided:** the Stripe Checkout + webhook adapter is implemented behind config. Open: use a foreign entity for Stripe TND, or add a Konnect/Flouci/Paymee adapter for the Tunisian entity?
+6. **Copilot — decided:** deterministic local rules stay the default; Gemini is an optional, aggregate-only layer with a local fallback.

@@ -7,6 +7,8 @@
 > Statut : démonstration fonctionnelle local-first ; backend Next.js + MongoDB optionnel, synchronisation explicite.
 >
 > User stories, statuts d’avancement, APIs gratuites et backlog : [`USER_STORIES.md`](USER_STORIES.md).
+>
+> Backend de la phase 1 (sessions, espaces de travail, Stripe, Gemini) : [`BACKEND_PLAN.md`](BACKEND_PLAN.md).
 
 ---
 
