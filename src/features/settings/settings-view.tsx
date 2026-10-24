@@ -8,7 +8,7 @@ import { BackendPanel } from "@/components/backend-panel";
 import { AuthPanel } from "@/components/auth-panel";
 import { useAuth } from "@/components/auth-provider";
 import { AUTH_ROLE_LABELS } from "@/lib/auth";
-import { APP_DESCRIPTION, APP_NAME, COMPANY, DEMO_USER } from "@/lib/config";
+import { APP_DESCRIPTION, APP_NAME, COMPANY } from "@/lib/config";
 import { dashboardMetrics } from "@/lib/domain";
 import { formatMoney } from "@/lib/format";
 import { resetDemoData, useDatabase, useStoreReady } from "@/lib/store";
@@ -72,9 +72,9 @@ export function SettingsView() {
 
   if (!ready) return <PageSkeleton />;
 
-  const profileName = user?.name ?? DEMO_USER.name;
-  const profileRole = user ? AUTH_ROLE_LABELS[user.role] : DEMO_USER.role;
-  const profileMeta = user ? user.email : `${COMPANY.name} · ${COMPANY.country}`;
+  const profileName = user?.name ?? "Visiteur";
+  const profileRole = user ? AUTH_ROLE_LABELS[user.role] : "Mode local";
+  const profileMeta = user ? user.email : "Aucun compte connecté";
 
   const metrics = dashboardMetrics(db);
   const totalRows =

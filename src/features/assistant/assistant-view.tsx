@@ -43,7 +43,7 @@ interface Message {
 const WELCOME: Message = {
   id: 1,
   role: "assistant",
-  text: "Bonjour Chedly, je suis Voya — votre copilote. Je réponds d’abord avec les calculs locaux, et je m’appuie sur Gemini quand le serveur est configuré.",
+  text: "Bonjour, je suis Voya — votre copilote. Je réponds d’abord avec les calculs locaux, et je m’appuie sur Gemini quand le serveur est configuré.",
   bullets: [
     "Posez-moi une question sur votre activité : revenus, occupation, impayés, risques…",
     "Je propose aussi un tarif par hôtel et des prévisions à 7 et 30 jours.",

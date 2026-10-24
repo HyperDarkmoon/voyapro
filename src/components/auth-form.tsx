@@ -77,7 +77,7 @@ export function AuthForm({ mode }: { mode: Mode }) {
                   id="name"
                   name="name"
                   autoComplete="name"
-                  placeholder="Chedly Badri"
+                  placeholder="Votre nom complet"
                   value={name}
                   onChange={(event) => setName(event.target.value)}
                   required

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Avatar, Badge, Card, LinkButton, Money, PageSkeleton, Progress, SectionHeading, Stat, asRoute, cn } from "@/components/ui";
 import { Icon, type IconName } from "@/components/icons";
 import { InstallCard } from "@/components/pwa";
+import { useAuth } from "@/components/auth-provider";
 import { useDatabase, useStoreReady } from "@/lib/store";
 import { BOOKING_STATUS, dashboardMetrics, upcomingBookings, clientName } from "@/lib/domain";
 import { businessInsights, occupancyForecast, revenueForecast } from "@/lib/ai";
@@ -15,7 +16,6 @@ import {
   formatPercent,
   nightsLabel,
 } from "@/lib/format";
-import { DEMO_USER } from "@/lib/config";
 import type { Booking, Database } from "@/lib/types";
 
 const QUICK_ACTIONS: { href: string; label: string; icon: IconName; tone: string }[] = [
@@ -116,6 +116,7 @@ function BookingRow({ booking, db }: { booking: Booking; db: Database }) {
 export function DashboardView() {
   const db = useDatabase();
   const ready = useStoreReady();
+  const { user } = useAuth();
   const metrics = dashboardMetrics(db);
   const forecast = revenueForecast(db);
   const insights = businessInsights(db);
@@ -136,7 +137,7 @@ export function DashboardView() {
             {formatLongDate(new Date().toISOString())}
           </p>
           <h1 className="mt-1 text-[26px] leading-tight font-semibold tracking-[-0.035em] text-ink sm:text-[32px]">
-            Bonjour, {DEMO_USER.name.split(" ")[0]}
+            Bonjour{user ? `, ${user.name.split(" ")[0]}` : ""}
             <span className="ml-1.5 inline-block align-middle text-[22px]">👋</span>
           </h1>
           <p className="mt-1 text-[13px] text-muted">Voici l’état de vos opérations aujourd’hui.</p>

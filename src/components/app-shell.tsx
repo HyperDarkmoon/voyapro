@@ -9,8 +9,7 @@ import { Avatar, Sheet, asRoute, cn } from "./ui";
 import { Bootstrap, OfflineBanner, SyncChip } from "./pwa";
 import { useAuth } from "./auth-provider";
 import { AUTH_ROLE_LABELS, type AuthUser } from "@/lib/auth";
-import { APP_TAGLINE } from "@/lib/config";
-import { DEMO_USER } from "@/lib/config";
+import { APP_TAGLINE, GUEST_PROFILE } from "@/lib/config";
 
 interface NavItem {
   href: Route;
@@ -106,8 +105,8 @@ function NavLink({
 }
 
 function Sidebar({ pathname, user }: { pathname: string; user: AuthUser | null }) {
-  const displayName = user?.name ?? DEMO_USER.name;
-  const displayRole = user ? AUTH_ROLE_LABELS[user.role] : DEMO_USER.role;
+  const displayName = user?.name ?? "Se connecter";
+  const displayRole = user ? AUTH_ROLE_LABELS[user.role] : "Mode local · sans compte";
   const accountHref = user ? "/settings" : "/login";
 
   return (
@@ -154,7 +153,7 @@ function Sidebar({ pathname, user }: { pathname: string; user: AuthUser | null }
           href={asRoute(accountHref)}
           className="flex items-center gap-2.5 rounded-xl px-2 py-2 transition hover:bg-ink/[0.03]"
         >
-          <Avatar name={displayName} tone={0} size="sm" />
+          <Avatar name={user?.name ?? GUEST_PROFILE.name} tone={0} size="sm" />
           <span className="min-w-0 flex-1">
             <span className="block truncate text-[12px] font-semibold text-ink">{displayName}</span>
             <span className="block truncate text-[10px] text-muted">{displayRole}</span>
@@ -185,7 +184,7 @@ function MobileHeader({ onOpenMore, user }: { onOpenMore: () => void; user: Auth
             aria-label="Ouvrir le menu"
             className="grid size-9 place-items-center rounded-full bg-white text-ink-soft ring-1 ring-line transition active:scale-95"
           >
-            <Avatar name={user?.name ?? DEMO_USER.name} tone={0} size="sm" className="size-9" />
+            <Avatar name={user?.name ?? GUEST_PROFILE.name} tone={0} size="sm" className="size-9" />
           </button>
         </div>
       </div>
@@ -287,7 +286,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         description={
           user
             ? `${user.name} · ${AUTH_ROLE_LABELS[user.role]}`
-            : `${DEMO_USER.name} · ${DEMO_USER.role}`
+            : "Aucun compte · mode local"
         }
       >
         <div className="space-y-1 pb-2">
