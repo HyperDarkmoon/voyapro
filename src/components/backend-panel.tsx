@@ -1,6 +1,8 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
+import { useAuth } from "@/components/auth-provider";
 import { Icon } from "@/components/icons";
 import { Badge, Button, Card, useToast } from "@/components/ui";
 import { fetchBackendHealth, pullDatabase, pushDatabase, type BackendHealth } from "@/lib/api";
@@ -21,10 +23,14 @@ type Busy = "push" | "pull" | null;
 export function BackendPanel() {
   const db = useDatabase();
   const toast = useToast();
+  const { user, loading: authLoading } = useAuth();
   const [health, setHealth] = useState<BackendHealth | null>(null);
   const [checking, setChecking] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<Busy>(null);
+
+  const canPull = Boolean(user);
+  const canPush = user?.role === "admin";
 
   const refresh = useCallback(async () => {
     try {
@@ -39,7 +45,9 @@ export function BackendPanel() {
     }
   }, []);
 
+  // Counts are only returned to a signed-in caller, so re-check on auth changes.
   useEffect(() => {
+    if (authLoading) return;
     let cancelled = false;
     fetchBackendHealth()
       .then((next) => {
@@ -58,7 +66,7 @@ export function BackendPanel() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [authLoading, user]);
 
   const handleRefresh = async () => {
     setChecking(true);
@@ -67,6 +75,10 @@ export function BackendPanel() {
 
   const handlePush = async () => {
     if (!health) return;
+    if (!canPush) {
+      toast("Seuls les administrateurs peuvent envoyer un snapshot.", "danger");
+      return;
+    }
     if (!window.confirm("Envoyer les données locales vers MongoDB ? La version du serveur sera remplacée.")) {
       return;
     }
@@ -85,6 +97,10 @@ export function BackendPanel() {
 
   const handlePull = async () => {
     if (!health) return;
+    if (!canPull) {
+      toast("Connectez-vous pour restaurer un snapshot.", "danger");
+      return;
+    }
     if (
       !window.confirm(
         "Remplacer les données locales par la dernière version MongoDB ? Les modifications locales non envoyées seront perdues.",
@@ -105,9 +121,9 @@ export function BackendPanel() {
     }
   };
 
-  const total = health
-    ? Object.values(health.collections).reduce((sum, count) => sum + count, 0)
-    : 0;
+  const collections = health?.collections ?? {};
+  const hasCounts = Object.keys(collections).length > 0;
+  const total = Object.values(collections).reduce((sum, count) => sum + count, 0);
 
   return (
     <Card className="p-4">
@@ -146,18 +162,36 @@ export function BackendPanel() {
             <p className="text-[10px] font-semibold tracking-wide text-muted uppercase">
               Base <span className="font-mono text-ink-soft">{health.db}</span>
             </p>
-            <p className="text-[10px] text-muted">{total} enregistrements</p>
+            <p className="text-[10px] text-muted">
+              {hasCounts ? `${total} enregistrements` : user ? "Compteurs indisponibles" : "Connectez-vous"}
+            </p>
           </div>
-          <div className="mt-2.5 grid grid-cols-3 gap-1.5 sm:grid-cols-4">
-            {Object.entries(health.collections).map(([name, count]) => (
-              <div key={name} className="rounded-lg bg-white px-2 py-1.5 ring-1 ring-line">
-                <p className="tabular text-[15px] leading-none font-semibold text-ink">{count}</p>
-                <p className="mt-1 truncate text-[8.5px] font-medium tracking-wide text-muted uppercase">
-                  {COLLECTION_LABELS[name] ?? name}
-                </p>
-              </div>
-            ))}
-          </div>
+          {hasCounts ? (
+            <div className="mt-2.5 grid grid-cols-3 gap-1.5 sm:grid-cols-4">
+              {Object.entries(collections).map(([name, count]) => (
+                <div key={name} className="rounded-lg bg-white px-2 py-1.5 ring-1 ring-line">
+                  <p className="tabular text-[15px] leading-none font-semibold text-ink">{count}</p>
+                  <p className="mt-1 truncate text-[8.5px] font-medium tracking-wide text-muted uppercase">
+                    {COLLECTION_LABELS[name] ?? name}
+                  </p>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p className="mt-2 text-[10.5px] leading-relaxed text-muted">
+              Les compteurs de collections sont visibles une fois connecté à votre espace de travail.
+            </p>
+          )}
+          {health.features && (
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              <Badge tone={health.features.payments.enabled ? "success" : "neutral"}>
+                Stripe {health.features.payments.enabled ? "actif" : "inactif"}
+              </Badge>
+              <Badge tone={health.features.ai.enabled ? "success" : "neutral"}>
+                Gemini {health.features.ai.enabled ? "actif" : "inactif"}
+              </Badge>
+            </div>
+          )}
         </div>
       ) : (
         <div className="mt-3 rounded-xl bg-amber-50 px-3 py-2.5 text-[10.5px] leading-relaxed text-amber-900 ring-1 ring-amber-200">
@@ -166,6 +200,20 @@ export function BackendPanel() {
             Démarrez MongoDB avec <code className="font-mono">docker compose up -d mongo</code>, puis vérifiez.
           </p>
           {error && <p className="mt-1 text-[9.5px] text-amber-800/70">{error}</p>}
+        </div>
+      )}
+
+      {!user && !authLoading && (
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-brand-50/70 px-3 py-2.5 ring-1 ring-brand-100">
+          <p className="text-[10.5px] leading-relaxed text-brand-900">
+            Connectez-vous pour lire les compteurs, restaurer ou envoyer un snapshot.
+          </p>
+          <Link
+            href="/login"
+            className="rounded-lg bg-brand-700 px-2.5 py-1.5 text-[10.5px] font-semibold text-white transition hover:bg-brand-800"
+          >
+            Se connecter
+          </Link>
         </div>
       )}
 
@@ -184,7 +232,7 @@ export function BackendPanel() {
           variant="primary"
           icon="cloud"
           onClick={handlePush}
-          disabled={!health || busy !== null}
+          disabled={!health || busy !== null || !canPush}
         >
           {busy === "push" ? "Envoi…" : "Envoyer vers MongoDB"}
         </Button>
@@ -193,14 +241,15 @@ export function BackendPanel() {
           variant="outline"
           icon="download"
           onClick={handlePull}
-          disabled={!health || busy !== null}
+          disabled={!health || busy !== null || !canPull}
         >
           {busy === "pull" ? "Restauration…" : "Restaurer depuis MongoDB"}
         </Button>
       </div>
       <p className="mt-2 text-[10px] leading-relaxed text-muted">
-        « Envoyer » remplace le snapshot serveur par la base locale. « Restaurer » remplace la base locale par
-        le dernier snapshot MongoDB. Aucun échange automatique tant que vous n’avez pas cliqué.
+        « Envoyer » remplace le snapshot serveur par la base locale (administrateurs uniquement). « Restaurer »
+        remplace la base locale par le dernier snapshot MongoDB de votre espace. Aucun échange automatique tant
+        que vous n’avez pas cliqué.
       </p>
     </Card>
   );

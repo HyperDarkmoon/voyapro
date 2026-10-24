@@ -1,11 +1,19 @@
 import type { AuthUser, LoginInput, RegisterInput } from "./auth";
 import type { Database } from "./types";
 
+export interface BackendFeatures {
+  payments: { provider: "stripe"; enabled: boolean };
+  ai: { provider: "gemini"; enabled: boolean };
+}
+
 export interface BackendHealth {
   status: "ok";
   database: "connected";
   db: string;
-  collections: Record<string, number>;
+  authenticated: boolean;
+  /** Only present for a signed-in caller. */
+  collections?: Record<string, number>;
+  features?: BackendFeatures;
   time: string;
 }
 
