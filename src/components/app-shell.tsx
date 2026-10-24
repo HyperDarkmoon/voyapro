@@ -247,13 +247,23 @@ function BottomNav({ pathname, onOpenMore }: { pathname: string; onOpenMore: () 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const [moreOpen, setMoreOpen] = useState(false);
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useAuth();
   const accountHref = user ? "/settings" : "/login";
   const accountLabel = user ? "Compte" : "Connexion";
 
   // Authentication pages are standalone and must not show the app navigation.
   if (pathname === "/login" || pathname === "/register") {
     return <>{children}</>;
+  }
+
+  // The public landing page is standalone until a session exists.
+  if (pathname === "/" && (authLoading || !user)) {
+    return (
+      <>
+        <Bootstrap />
+        {children}
+      </>
+    );
   }
 
   // The offline fallback is a full-screen experience with its own navigation.
