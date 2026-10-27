@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
+import Script from "next/script";
 import "./globals.css";
 import { AppShell } from "@/components/app-shell";
 import { AuthProvider } from "@/components/auth-provider";
@@ -50,10 +51,31 @@ export const viewport: Viewport = {
   viewportFit: "cover",
 };
 
+/**
+ * Captures `beforeinstallprompt` before React hydrates, so the native install
+ * dialog stays available even when the user presses "Installer" on a page that
+ * mounts much later (or after a client-side navigation).
+ */
+const INSTALL_CAPTURE_SCRIPT = `
+(function () {
+  window.__voyaproInstallPrompt = window.__voyaproInstallPrompt || null;
+  window.addEventListener("beforeinstallprompt", function (event) {
+    event.preventDefault();
+    window.__voyaproInstallPrompt = event;
+  });
+  window.addEventListener("appinstalled", function () {
+    window.__voyaproInstallPrompt = null;
+  });
+})();
+`;
+
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="fr" className={`${geistSans.variable} ${geistMono.variable} h-full`}>
       <body className="min-h-full">
+        <Script id="voyapro-install-capture" strategy="beforeInteractive">
+          {INSTALL_CAPTURE_SCRIPT}
+        </Script>
         <ToastProvider>
           <AuthProvider>
             <PwaRuntime />

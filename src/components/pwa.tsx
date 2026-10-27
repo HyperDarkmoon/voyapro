@@ -1,9 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Icon } from "./icons";
-import { Badge, Button, Card, InfoRow, cn, useToast } from "./ui";
+import { Badge, Button, Card, InfoRow, Sheet, cn, useToast } from "./ui";
 import { asRoute } from "./ui";
 import { pendingSyncCount, resetDemoData, subscribeToConnectivity, useDatabase, hydrateStore } from "@/lib/store";
 
@@ -171,44 +171,323 @@ interface BeforeInstallPromptEvent extends Event {
   userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
 }
 
-function useInstall() {
-  const [promptEvent, setPromptEvent] = useState<BeforeInstallPromptEvent | null>(null);
-  const [installed, setInstalled] = useState(
-    () => typeof window !== "undefined" && window.matchMedia("(display-mode: standalone)").matches,
-  );
-  const [ios] = useState(
-    () => typeof navigator !== "undefined" && /iPad|iPhone|iPod/.test(navigator.userAgent),
-  );
+type InstallState = {
+  /** A `beforeinstallprompt` event is armed: the native install dialog can open. */
+  canInstall: boolean;
+  /** The app is already running as an installed window. */
+  installed: boolean;
+};
 
-  useEffect(() => {
-    const handler = (event: Event) => {
-      event.preventDefault();
-      setPromptEvent(event as BeforeInstallPromptEvent);
-    };
-    window.addEventListener("beforeinstallprompt", handler);
-    const onInstalled = () => setInstalled(true);
-    window.addEventListener("appinstalled", onInstalled);
-    return () => {
-      window.removeEventListener("beforeinstallprompt", handler);
-      window.removeEventListener("appinstalled", onInstalled);
-    };
+declare global {
+  interface Window {
+    /**
+     * Set by the pre-hydration script in the root layout, then kept up to date by
+     * the listener below. Storing it on `window` is what makes an event that
+     * fires before React mounts (or before this chunk is evaluated) recoverable.
+     */
+    __voyaproInstallPrompt?: BeforeInstallPromptEvent | null;
+  }
+}
+
+const SERVER_INSTALL_STATE: InstallState = { canInstall: false, installed: false };
+
+let installState: InstallState = SERVER_INSTALL_STATE;
+let installWatching = false;
+const installListeners = new Set<() => void>();
+
+function isStandaloneDisplay() {
+  if (typeof window === "undefined") return false;
+  return (
+    window.matchMedia("(display-mode: standalone)").matches ||
+    (navigator as Navigator & { standalone?: boolean }).standalone === true
+  );
+}
+
+function publishInstallState() {
+  if (typeof window === "undefined") return;
+  const next: InstallState = {
+    canInstall: Boolean(window.__voyaproInstallPrompt),
+    installed: isStandaloneDisplay(),
+  };
+  if (next.canInstall === installState.canInstall && next.installed === installState.installed) return;
+  installState = next;
+  for (const listener of installListeners) listener();
+}
+
+function onBeforeInstallPrompt(event: Event) {
+  // Keep the event so a later click can replay the browser's install dialog.
+  event.preventDefault();
+  window.__voyaproInstallPrompt = event as BeforeInstallPromptEvent;
+  publishInstallState();
+}
+
+function onAppInstalled() {
+  window.__voyaproInstallPrompt = null;
+  publishInstallState();
+}
+
+function watchInstall() {
+  if (installWatching || typeof window === "undefined") return;
+  installWatching = true;
+  // Pick up an event captured by the inline script before hydration.
+  publishInstallState();
+  window.addEventListener("beforeinstallprompt", onBeforeInstallPrompt);
+  window.addEventListener("appinstalled", onAppInstalled);
+  window.matchMedia("(display-mode: standalone)").addEventListener("change", publishInstallState);
+  window.addEventListener("pageshow", publishInstallState);
+}
+
+if (typeof window !== "undefined") watchInstall();
+
+function subscribeInstall(listener: () => void) {
+  watchInstall();
+  installListeners.add(listener);
+  return () => {
+    installListeners.delete(listener);
+  };
+}
+
+type InstallOutcome = "accepted" | "dismissed" | "unavailable";
+
+export function useInstall() {
+  const state = useSyncExternalStore(
+    subscribeInstall,
+    () => installState,
+    () => SERVER_INSTALL_STATE,
+  );
+  const [pending, setPending] = useState(false);
+  const [helpRequested, setHelpRequested] = useState(false);
+  const helpOpen = helpRequested && !state.installed;
+
+  const requestInstall = useCallback(async (): Promise<InstallOutcome> => {
+    const event = typeof window === "undefined" ? null : window.__voyaproInstallPrompt;
+    if (!event) return "unavailable";
+
+    setPending(true);
+    try {
+      await event.prompt();
+      const choice = await event.userChoice;
+      window.__voyaproInstallPrompt = null;
+      publishInstallState();
+      return choice.outcome;
+    } catch {
+      // Chrome throws if the prompt was already used or is no longer allowed.
+      window.__voyaproInstallPrompt = null;
+      publishInstallState();
+      return "unavailable";
+    } finally {
+      setPending(false);
+    }
   }, []);
 
-  const install = async () => {
-    if (!promptEvent) return false;
-    await promptEvent.prompt();
-    const choice = await promptEvent.userChoice;
-    if (choice.outcome === "accepted") setInstalled(true);
-    setPromptEvent(null);
-    return choice.outcome === "accepted";
+  return {
+    ...state,
+    pending,
+    requestInstall,
+    helpOpen,
+    openHelp: () => setHelpRequested(true),
+    closeHelp: () => setHelpRequested(false),
   };
+}
 
-  return { canInstall: Boolean(promptEvent), installed, ios, install };
+type InstallPlatform = { ios: boolean; android: boolean; firefox: boolean };
+
+const SERVER_PLATFORM: InstallPlatform = { ios: false, android: false, firefox: false };
+let platformState: InstallPlatform | null = null;
+
+function readPlatform(): InstallPlatform {
+  if (typeof navigator === "undefined") return SERVER_PLATFORM;
+  if (!platformState) {
+    const ua = navigator.userAgent;
+    platformState = {
+      ios: /iPad|iPhone|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1),
+      android: /Android/i.test(ua),
+      firefox: /Firefox|FxiOS/i.test(ua),
+    };
+  }
+  return platformState;
+}
+
+function subscribePlatform() {
+  return () => {};
+}
+
+function useInstallPlatform(): InstallPlatform {
+  return useSyncExternalStore(subscribePlatform, readPlatform, () => SERVER_PLATFORM);
+}
+
+function InstallSteps({ steps }: { steps: Array<{ title: string; detail?: string }> }) {
+  return (
+    <ol className="space-y-2">
+      {steps.map((step, index) => (
+        <li key={step.title} className="flex items-start gap-3 rounded-2xl bg-canvas px-3.5 py-3">
+          <span className="grid size-6 shrink-0 place-items-center rounded-full bg-white text-[11px] font-semibold text-ink-soft ring-1 ring-line">
+            {index + 1}
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-[12.5px] font-semibold text-ink">{step.title}</span>
+            {step.detail && (
+              <span className="mt-0.5 block text-[11.5px] leading-relaxed text-muted">{step.detail}</span>
+            )}
+          </span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+function InstallHelpSheet({
+  open,
+  onClose,
+  canInstall,
+  pending,
+  onInstall,
+}: {
+  open: boolean;
+  onClose: () => void;
+  canInstall: boolean;
+  pending: boolean;
+  onInstall: () => void;
+}) {
+  const { ios, android, firefox } = useInstallPlatform();
+  const dev = process.env.NODE_ENV !== "production";
+
+  const steps = ios
+    ? [
+        {
+          title: "Ouvrez VoyaPro dans Safari",
+          detail: "Sur iPhone et iPad, seul Safari peut installer une application web.",
+        },
+        {
+          title: "Touchez le bouton Partager",
+          detail: "Le carré avec une flèche vers le haut, dans la barre du bas.",
+        },
+        {
+          title: "Choisissez « Sur l’écran d’accueil »",
+          detail: "Puis « Ajouter » : VoyaPro apparaît comme une application.",
+        },
+      ]
+    : android
+      ? [
+          {
+            title: "Ouvrez le menu du navigateur",
+            detail: "Les trois points ⋮ en haut à droite de Chrome.",
+          },
+          {
+            title: "Choisissez « Installer l’application »",
+            detail: "Sur certains appareils : « Ajouter à l’écran d’accueil ».",
+          },
+          {
+            title: "Confirmez l’installation",
+            detail: "VoyaPro s’ouvre alors en plein écran, sans barre d’adresse.",
+          },
+        ]
+      : [
+          {
+            title: "Ouvrez le menu du navigateur",
+            detail: "Les trois points ⋮ de Chrome ou Edge, ou le menu de Safari.",
+          },
+          {
+            title: "Choisissez « Installer VoyaPro »",
+            detail: "L’entrée peut aussi s’appeler « Installer la page en tant qu’application ».",
+          },
+          {
+            title: "Confirmez l’installation",
+            detail: "Un raccourci est ajouté au bureau et VoyaPro s’ouvre dans sa propre fenêtre.",
+          },
+        ];
+
+  const targetLabel = ios ? "Sur iPhone / iPad" : android ? "Sur Android" : "Sur ordinateur";
+
+  return (
+    <Sheet
+      open={open}
+      onClose={onClose}
+      title="Installer VoyaPro"
+      description="VoyaPro s’installe depuis le navigateur : pas de boutique, pas de fichier à télécharger."
+      footer={
+        canInstall ? (
+          <Button className="w-full" icon="download" disabled={pending} onClick={onInstall}>
+            {pending ? "Ouverture…" : "Installer maintenant"}
+          </Button>
+        ) : (
+          <Button className="w-full" variant="outline" onClick={onClose}>
+            Compris
+          </Button>
+        )
+      }
+    >
+      <div className="space-y-3 pb-1">
+        {dev && (
+          <div className="rounded-2xl bg-amber-50 px-3.5 py-3 text-[11.5px] leading-relaxed text-amber-900 ring-1 ring-amber-200">
+            <p className="flex items-center gap-1.5 font-semibold">
+              <Icon name="info" size={14} /> Mode développement
+            </p>
+            <p className="mt-1">
+              L’installation exige le service worker, désactivé avec <code className="font-mono">npm run dev</code>.
+              Lancez la version de production, puis rouvrez cette page :
+            </p>
+            <code className="mt-1.5 block rounded-lg bg-white/70 px-2 py-1.5 font-mono text-[10.5px]">
+              npm run build &amp;&amp; npm start
+            </code>
+          </div>
+        )}
+
+        {canInstall && (
+          <div className="flex items-center gap-2 rounded-2xl bg-brand-50 px-3.5 py-2.5 text-[11.5px] font-medium text-brand-800 ring-1 ring-brand-100">
+            <Icon name="check-circle" size={15} />
+            Votre navigateur est prêt : appuyez sur « Installer maintenant ».
+          </div>
+        )}
+
+        {firefox && !ios && !android && (
+          <div className="rounded-2xl bg-canvas px-3.5 py-3 text-[11.5px] leading-relaxed text-ink-soft">
+            Firefox sur ordinateur n’installe pas les applications web. Ouvrez VoyaPro dans Chrome, Edge ou Safari pour
+            l’ajouter à votre bureau.
+          </div>
+        )}
+
+        <div>
+          <p className="mb-2 text-[11px] font-semibold tracking-wide text-muted uppercase">{targetLabel}</p>
+          <InstallSteps steps={steps} />
+        </div>
+
+        <div className="rounded-2xl bg-canvas px-3.5 py-3">
+          <p className="text-[11.5px] font-semibold text-ink">Bon à savoir</p>
+          <ul className="mt-1.5 space-y-1.5 text-[11.5px] leading-relaxed text-muted">
+            <li className="flex gap-1.5">
+              <Icon name="shield" size={13} className="mt-0.5 shrink-0" />
+              L’installation ajoute un raccourci : elle ne modifie ni vos données ni vos accès.
+            </li>
+            <li className="flex gap-1.5">
+              <Icon name="globe" size={13} className="mt-0.5 shrink-0" />
+              Elle est disponible en HTTPS ou sur <code className="font-mono text-[10.5px]">localhost</code>.
+            </li>
+            <li className="flex gap-1.5">
+              <Icon name="refresh" size={13} className="mt-0.5 shrink-0" />
+              Si aucune option n’apparaît, rechargez la page après connexion, puis réessayez.
+            </li>
+          </ul>
+        </div>
+      </div>
+    </Sheet>
+  );
 }
 
 export function InstallCard({ compact = false }: { compact?: boolean }) {
-  const { canInstall, installed, ios, install } = useInstall();
+  const { canInstall, installed, pending, requestInstall, helpOpen, openHelp, closeHelp } = useInstall();
   const toast = useToast();
+
+  const startInstall = async () => {
+    if (!canInstall) {
+      openHelp();
+      return;
+    }
+    const outcome = await requestInstall();
+    if (outcome === "accepted") toast("Installation lancée : VoyaPro s’ouvre dans sa propre fenêtre.", "success");
+    else if (outcome === "dismissed") toast("Installation annulée.", "info");
+    else openHelp();
+  };
 
   if (installed) {
     return (
@@ -219,79 +498,75 @@ export function InstallCard({ compact = false }: { compact?: boolean }) {
     );
   }
 
+  const help = (
+    <InstallHelpSheet
+      open={helpOpen}
+      onClose={closeHelp}
+      canInstall={canInstall}
+      pending={pending}
+      onInstall={startInstall}
+    />
+  );
+
   if (compact) {
     return (
-      <button
-        type="button"
-        onClick={async () => {
-          if (canInstall) {
-            const accepted = await install();
-            if (accepted) toast("VoyaPro a été installée.");
-          } else {
-            toast("Utilisez le menu du navigateur → « Installer l’application ».", "info");
-          }
-        }}
-        className="flex w-full items-center gap-3 rounded-2xl bg-white px-4 py-3 text-left ring-1 ring-line transition active:scale-[0.99]"
-      >
-        <span className="grid size-9 place-items-center rounded-xl bg-brand-50 text-brand-700">
-          <Icon name="download" size={17} />
-        </span>
-        <span className="min-w-0 flex-1">
-          <span className="block text-[13px] font-semibold text-ink">Installer VoyaPro</span>
-          <span className="block text-[11px] text-muted">Accès plein écran, même hors connexion</span>
-        </span>
-        <Icon name="chevron-right" size={16} className="text-muted" />
-      </button>
+      <>
+        <button
+          type="button"
+          onClick={() => void startInstall()}
+          className="flex w-full items-center gap-3 rounded-2xl bg-white px-4 py-3 text-left ring-1 ring-line transition active:scale-[0.99]"
+        >
+          <span className="grid size-9 place-items-center rounded-xl bg-brand-50 text-brand-700">
+            <Icon name="download" size={17} />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-[13px] font-semibold text-ink">Installer VoyaPro</span>
+            <span className="block text-[11px] text-muted">
+              {canInstall ? "Prête à installer — un appui suffit" : "Plein écran, même hors connexion"}
+            </span>
+          </span>
+          <Icon name="chevron-right" size={16} className="text-muted" />
+        </button>
+        {help}
+      </>
     );
   }
 
   return (
-    <Card className="overflow-hidden">
-      <div className="flex items-start gap-3 p-4">
-        <span className="grid size-10 shrink-0 place-items-center rounded-2xl bg-brand-50 text-brand-700">
-          <Icon name="download" size={19} />
-        </span>
-        <div className="min-w-0 flex-1">
-          <p className="text-[14px] font-semibold text-ink">Installer VoyaPro</p>
-          <p className="mt-0.5 text-[12px] leading-relaxed text-muted">
-            Ajoutez l’application à votre écran d’accueil pour un usage plein écran, y compris sans réseau.
-          </p>
-          <div className="mt-3 flex flex-wrap gap-2">
-            <Button
-              size="sm"
-              icon="download"
-              onClick={async () => {
-                if (canInstall) {
-                  const accepted = await install();
-                  toast(accepted ? "Installation lancée." : "Installation annulée.", accepted ? "success" : "info");
-                } else {
-                  toast(
-                    ios
-                      ? "Sur iPhone : Partager → « Sur l’écran d’accueil »."
-                      : "Menu du navigateur → « Installer VoyaPro ».",
-                    "info",
-                  );
-                }
-              }}
-            >
-              {canInstall ? "Installer" : "Comment installer ?"}
-            </Button>
-            <Link
-              href={asRoute("/settings#pwa")}
-              className="inline-flex h-9 items-center rounded-xl px-3 text-[12.5px] font-semibold text-ink-soft ring-1 ring-line"
-            >
-              Statut PWA
-            </Link>
-          </div>
-          {ios && (
-            <p className="mt-2 flex items-start gap-1.5 text-[11px] leading-snug text-muted">
-              <Icon name="info" size={13} className="mt-0.5 shrink-0" />
-              Sur iOS, l’installation se fait via le bouton Partager de Safari, puis « Sur l’écran d’accueil ».
+    <>
+      <Card className="overflow-hidden">
+        <div className="flex items-start gap-3 p-4">
+          <span className="grid size-10 shrink-0 place-items-center rounded-2xl bg-brand-50 text-brand-700">
+            <Icon name="download" size={19} />
+          </span>
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <p className="text-[14px] font-semibold text-ink">Installer VoyaPro</p>
+              {canInstall && (
+                <Badge tone="success" dot>
+                  Prête
+                </Badge>
+              )}
+            </div>
+            <p className="mt-0.5 text-[12px] leading-relaxed text-muted">
+              Ajoutez l’application à votre écran d’accueil pour un usage plein écran, y compris sans réseau.
             </p>
-          )}
+            <div className="mt-3 flex flex-wrap gap-2">
+              <Button size="sm" icon="download" disabled={pending} onClick={() => void startInstall()}>
+                {canInstall ? (pending ? "Ouverture…" : "Installer maintenant") : "Comment installer ?"}
+              </Button>
+              <Link
+                href={asRoute("/settings#pwa")}
+                className="inline-flex h-9 items-center rounded-xl px-3 text-[12.5px] font-semibold text-ink-soft ring-1 ring-line"
+              >
+                Statut PWA
+              </Link>
+            </div>
+          </div>
         </div>
-      </div>
-    </Card>
+      </Card>
+      {help}
+    </>
   );
 }
 
