@@ -174,7 +174,14 @@ export function BookingFormView({ booking }: { booking?: Booking }) {
 
           <Card className="space-y-4 p-4">
             <h2 className="text-[13px] font-semibold text-ink">Séjour</h2>
-            <StayRecommendation selectedId={hotelId} onPick={setHotelId} />
+            <StayRecommendation
+              selectedId={hotelId}
+              checkIn={checkIn}
+              checkOut={checkOut}
+              rooms={rooms}
+              bookingId={booking?.id}
+              onPick={setHotelId}
+            />
             <Field label="Hôtel" required>
               <Select value={hotelId} onChange={(event) => setHotelId(event.target.value)} required>
                 <option value="">Sélectionner un hôtel…</option>

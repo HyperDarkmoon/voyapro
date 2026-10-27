@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Button, Field, Input, Textarea, cn } from "@/components/ui";
+import { availableRooms } from "@/lib/domain";
 import { formatMoney } from "@/lib/format";
 import { embedQueryAndHotels } from "@/lib/minilm";
 import { recommendHotels, requestText, type ScoredHotel } from "@/lib/recommend";
@@ -9,9 +10,17 @@ import { useDatabase } from "@/lib/store";
 
 export function StayRecommendation({
   selectedId,
+  checkIn,
+  checkOut,
+  rooms,
+  bookingId,
   onPick,
 }: {
   selectedId: string;
+  checkIn: string;
+  checkOut: string;
+  rooms: number;
+  bookingId?: string;
   onPick: (hotelId: string) => void;
 }) {
   const db = useDatabase();
@@ -35,7 +44,15 @@ export function StayRecommendation({
       setError("Le budget doit être un montant en TND.");
       return;
     }
-    const hotels = db.hotels.filter((hotel) => hotel.status === "active");
+    const hotels = db.hotels.filter(
+      (hotel) =>
+        hotel.status === "active" &&
+        availableRooms(db, hotel.id, checkIn, checkOut, bookingId) >= Math.max(1, rooms),
+    );
+    if (hotels.length === 0) {
+      setError("Aucun hôtel ouvert n'a de chambre libre sur ces dates.");
+      return;
+    }
     setPending(true);
     setError(null);
     setStatus("Préparation…");
@@ -62,7 +79,7 @@ export function StayRecommendation({
       <div>
         <p className="text-[12.5px] font-semibold text-ink">Recommandation du séjour</p>
         <p className="mt-0.5 text-[11.5px] leading-relaxed text-muted">
-          MiniLM compare la demande aux hôtels ouverts. Le premier résultat remplit le champ Hôtel ; vous pouvez en choisir un autre.
+          MiniLM compare la demande aux hôtels ouverts qui ont encore des chambres sur ces dates. Le premier résultat remplit le champ Hôtel ; vous pouvez en choisir un autre. Le modèle se télécharge une fois, puis reste en cache sur l’appareil.
         </p>
       </div>
       <div className="grid grid-cols-2 gap-3">
