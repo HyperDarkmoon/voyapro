@@ -57,7 +57,7 @@ Your five areas **were documented in prose** (`docs/BLUEPRINT.md` §3 *Périmèt
 | Payments & invoices: track, history, generate | `PAY` | Prose + code | Payments, balances, auto-confirm, invoice generation, numbering, overdue, print | Real PDF, email delivery, dunning, multi-currency, PSP, credit notes |
 | Clients: info + booking history | `CLI` | Prose + code | CRUD, unique email, delete guard, history, spend stats, search | Merge/dedupe, consent/GDPR, segmentation, portal, documents |
 
-**Structural gap shared by all five:** writes are **client-side local** (`localStorage` + outbox). MongoDB only receives an **explicit snapshot** (`PUT /api/sync`) or per-collection API calls that the UI does not use yet, and those APIs are **unprotected**. Moving each entity to server persistence is `PLT-05`, the prerequisite for multi-user work.
+**Structural gap shared by all five:** writes are **client-side local** (`localStorage` + outbox). MongoDB only receives an **explicit snapshot** (`PUT /api/sync`) or per-collection API calls that the UI does not use yet — those APIs now require an authenticated session and tenant scope (`AUTH-06`). Moving each entity to server persistence is `PLT-05`, the prerequisite for multi-user work.
 
 ---
 
