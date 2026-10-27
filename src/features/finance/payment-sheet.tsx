@@ -1,8 +1,15 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Icon, type IconName } from "@/components/icons";
 import { Button, Field, Input, Money, Sheet, Textarea, cn, useToast } from "@/components/ui";
+import {
+  ApiError,
+  createStripeCheckout,
+  fetchBackendHealth,
+  pushDatabase,
+  type StripeCheckoutSession,
+} from "@/lib/api";
 import { PAYMENT_METHODS } from "@/lib/domain";
 import { formatMoney } from "@/lib/format";
 import { recordPayment, useDatabase } from "@/lib/store";
@@ -35,13 +42,51 @@ export function PaymentSheet({
 
 function PaymentForm({ booking, onClose }: { booking: Booking; onClose: () => void }) {
   const toast = useToast();
+  const db = useDatabase();
   const remaining = Math.max(0, booking.total - booking.paid);
   const [amount, setAmount] = useState(String(remaining));
   const [method, setMethod] = useState<PaymentMethod>("card");
   const [note, setNote] = useState("");
+  const [checkout, setCheckout] = useState<"checking" | "ready" | "off">("checking");
+  const [busy, setBusy] = useState(false);
 
   const parsed = Number(amount.replace(",", "."));
   const valid = Number.isFinite(parsed) && parsed > 0 && parsed <= remaining;
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchBackendHealth()
+      .then((health) => {
+        if (!cancelled) setCheckout(health.features?.payments.enabled ? "ready" : "off");
+      })
+      .catch(() => {
+        if (!cancelled) setCheckout("off");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  async function payOnline() {
+    if (!valid || busy) return;
+    setBusy(true);
+    try {
+      let session: StripeCheckoutSession;
+      try {
+        session = await createStripeCheckout(booking.id, parsed);
+      } catch (error) {
+        if (!(error instanceof ApiError) || error.status !== 404) throw error;
+        // Local-first: the booking may live only in localStorage so far.
+        await pushDatabase(db);
+        session = await createStripeCheckout(booking.id, parsed);
+      }
+      if (!session.url) throw new Error("Stripe n’a pas renvoyé d’URL de paiement.");
+      window.location.assign(session.url);
+    } catch (error) {
+      toast(checkoutError(error), "danger");
+      setBusy(false);
+    }
+  }
 
   return (
     <Sheet
@@ -147,6 +192,36 @@ function PaymentForm({ booking, onClose }: { booking: Booking; onClose: () => vo
           </div>
         </Field>
 
+        {method === "card" && checkout === "ready" && (
+          <div className="rounded-2xl border border-brand-100 bg-brand-50/60 p-3.5">
+            <div className="flex items-start gap-2.5">
+              <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-white text-brand-700 ring-1 ring-brand-100">
+                <Icon name="lock" size={15} />
+              </span>
+              <div className="min-w-0">
+                <p className="text-[12px] font-semibold text-ink">Payer en ligne par carte</p>
+                <p className="mt-0.5 text-[10.5px] leading-relaxed text-muted">
+                  Le client est redirigé vers Stripe Checkout, puis le paiement s’enregistre
+                  automatiquement au retour.
+                </p>
+              </div>
+            </div>
+            <Button
+              type="button"
+              variant="outline"
+              icon="credit-card"
+              iconRight="arrow-right"
+              className="mt-3 w-full"
+              disabled={!valid || busy}
+              onClick={payOnline}
+            >
+              {busy
+                ? "Ouverture de Stripe…"
+                : `Payer ${valid ? formatMoney(parsed) : ""} en ligne`}
+            </Button>
+          </div>
+        )}
+
         <Field label="Référence / note" hint="Optionnel">
           <Textarea
             value={note}
@@ -158,4 +233,20 @@ function PaymentForm({ booking, onClose }: { booking: Booking; onClose: () => vo
       </div>
     </Sheet>
   );
+}
+
+/** Turns a checkout failure into an actionable French message. */
+function checkoutError(error: unknown): string {
+  if (error instanceof ApiError) {
+    if (error.status === 503) return "Le paiement en ligne n’est pas configuré sur ce serveur.";
+    if (error.status === 401) return "Session expirée : reconnectez-vous pour payer en ligne.";
+    if (error.status === 403) {
+      return "Réservation absente du serveur : un administrateur doit synchroniser les données avant un paiement en ligne.";
+    }
+    if (error.status === 404) return "Réservation introuvable sur le serveur.";
+    return error.message;
+  }
+  if (error instanceof TypeError) return "Serveur injoignable : vérifiez la connexion puis réessayez.";
+  if (error instanceof Error) return error.message;
+  return "Le paiement en ligne a échoué.";
 }
