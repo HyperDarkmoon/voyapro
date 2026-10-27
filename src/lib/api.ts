@@ -34,6 +34,17 @@ interface BootstrapResult {
   };
 }
 
+/** Backend error carrying the HTTP status so callers can branch on it. */
+export class ApiError extends Error {
+  readonly status: number;
+
+  constructor(message: string, status: number) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+  }
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const headers = new Headers(init?.headers);
   headers.set("Accept", "application/json");
@@ -50,7 +61,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     | null;
 
   if (!response.ok) {
-    throw new Error(payload?.error ?? `Le backend a répondu ${response.status}.`);
+    throw new ApiError(payload?.error ?? `Le backend a répondu ${response.status}.`, response.status);
   }
   if (!payload) {
     throw new Error("Réponse backend vide.");
@@ -72,6 +83,57 @@ export function pushDatabase(database: Database): Promise<SyncResult> {
     method: "PUT",
     body: JSON.stringify({ database }),
   });
+}
+
+/* ------------------------------------------------------------------ */
+/* Stripe Checkout                                                     */
+/* ------------------------------------------------------------------ */
+
+export interface StripeCheckoutSession {
+  sessionId: string;
+  /** Hosted Stripe Checkout URL the browser must be sent to. */
+  url: string | null;
+  amount: number;
+  currency: string;
+}
+
+export interface StripeCheckoutStatus extends StripeCheckoutSession {
+  /** Stripe session status: `open`, `complete` or `expired`. */
+  status: string;
+  /** Stripe payment status: `paid`, `unpaid` or `no_payment_required`. */
+  paymentStatus: string;
+  bookingId: string | null;
+}
+
+/**
+ * Opens a hosted Checkout Session for a booking.
+ *
+ * The amount is optional: Stripe charges the server-side remaining balance when
+ * it is omitted. Throws `ApiError` with `404` when the booking is unknown to the
+ * server (a local-only booking must be synced first) and `503` when Stripe is
+ * not configured.
+ */
+export async function createStripeCheckout(
+  bookingId: string,
+  amount?: number,
+): Promise<StripeCheckoutSession> {
+  const result = await request<{ ok: true } & StripeCheckoutSession>("/api/payments/checkout", {
+    method: "POST",
+    body: JSON.stringify({ bookingId, ...(amount === undefined ? {} : { amount }) }),
+  });
+  return {
+    sessionId: result.sessionId,
+    url: result.url,
+    amount: result.amount,
+    currency: result.currency,
+  };
+}
+
+/** Reads a Checkout Session back from Stripe (used on the return URL). */
+export function fetchStripeCheckout(sessionId: string): Promise<StripeCheckoutStatus> {
+  return request<StripeCheckoutStatus>(
+    `/api/payments/checkout?sessionId=${encodeURIComponent(sessionId)}`,
+  );
 }
 
 export interface CopilotAnswer {
