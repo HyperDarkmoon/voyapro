@@ -273,7 +273,15 @@ export async function recordCheckoutSession(
   }
 
   const { id: paymentId, ...paymentFields } = payment;
-  await payments.insertOne({ _id: paymentId, tenantId, ...paymentFields });
+  try {
+    await payments.insertOne({ _id: paymentId, tenantId, ...paymentFields });
+  } catch (error) {
+    // A webhook and the return confirmation can race on the same session id.
+    if ((error as { code?: number }).code === 11000) {
+      return { ok: true, duplicate: true, payment };
+    }
+    throw error;
+  }
 
   const total = typeof booking.total === "number" ? booking.total : 0;
   const paid = Math.min(total, Math.round(((booking.paid ?? 0) + amount) * 1_000) / 1_000);

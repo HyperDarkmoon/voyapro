@@ -6,6 +6,7 @@ import {
   createCheckoutSession,
   fromMinorUnits,
   isStripeEnabled,
+  recordCheckoutSession,
   retrieveCheckoutSession,
   stripeCurrency,
 } from "@/lib/server/payments/stripe";
@@ -128,6 +129,16 @@ export async function GET(request: Request): Promise<NextResponse> {
     const session = await retrieveCheckoutSession(sessionId);
     if (session.metadata?.tenantId !== auth.user.tenantId) {
       return jsonResponse({ error: "Session de paiement introuvable." }, { status: 404 });
+    }
+
+    // Record the payment even when the webhook is not wired (local `stripe
+    // listen`, or a deployment without a public endpoint). Idempotent, so a
+    // later webhook delivery is a no-op.
+    if (session.payment_status === "paid") {
+      const recorded = await recordCheckoutSession(session, `checkout_get_${session.id}`);
+      if (!recorded.ok) {
+        console.warn("[api/payments/checkout:get] paiement non enregistré", recorded.reason);
+      }
     }
 
     const currency = (session.currency ?? stripeCurrency()).toLowerCase();
