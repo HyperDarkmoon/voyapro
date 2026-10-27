@@ -78,7 +78,7 @@ docker compose up --build -d
 - Stop: `docker compose down` (the `mongo_data` volume is kept)
 - Destructive reset: `docker compose down -v`
 
-The production image uses `output: "standalone"` and a multi-stage build. The `app` service waits for MongoDB to become `healthy`. The first `GET /api/bootstrap` (the **Restore** button or `curl`) seeds the demo dataset when the database is empty.
+The production image uses `output: "standalone"` and a multi-stage build. The `app` service waits for MongoDB to become `healthy`, then the server seeds MongoDB with the demo dataset on startup when every domain collection is empty (`AUTO_SEED=true`, the default). Existing data is never overwritten, and `GET /api/bootstrap` repeats the check.
 
 ### One-command launch
 
@@ -166,7 +166,7 @@ On first launch, the local database is filled with:
 - 18 bookings spread around today’s date
 - Consistent payments and invoices (paid, sent, overdue)
 
-Reset: **Settings → Reset demo** (confirmation required). Export: **Export as JSON**. On the server, `GET /api/bootstrap` (authenticated) seeds MongoDB with the same dataset when the workspace is empty; **Settings → Backend & synchronization** then lets you push (admin) or restore (any signed-in user) the snapshot.
+Reset: **Settings → Reset demo** (confirmation required). Export: **Export as JSON**. On the server, MongoDB is seeded with the same dataset at startup when the workspace is empty (and `GET /api/bootstrap` repeats the check); **Settings → Backend & synchronization** then lets you push (admin) or restore (any signed-in user) the snapshot.
 
 ---
 
@@ -295,7 +295,7 @@ curl -b cookies.txt http://localhost:3000/api/bootstrap > snapshot.json
 curl -b cookies.txt -X POST http://localhost:3000/api/seed
 ```
 
-`AUTO_SEED=false` disables automatic seeding. If `SEED_TOKEN` is set, `POST /api/seed` also accepts `x-seed-token` or an `Authorization: Bearer` header, which lets automation seed without an admin session.
+`AUTO_SEED=false` disables both the startup seed and the bootstrap auto-seed. If `SEED_TOKEN` is set, `POST /api/seed` also accepts `x-seed-token` or an `Authorization: Bearer` header, which lets automation seed without an admin session.
 
 ### Accounts & authentication
 
@@ -372,7 +372,7 @@ Only workspace **aggregates** are sent (revenue, occupancy, unpaid totals, hotel
 | `MONGODB_DB` | `voyapro` | Database name |
 | `AUTH_SECRET` | dev fallback | Session JWT signing key — set a real random value |
 | `AUTH_COOKIE_SECURE` | `false` | Send the session cookie over HTTPS only |
-| `AUTO_SEED` | `true` | Automatically seed an empty database |
+| `AUTO_SEED` | `true` | Seed an empty MongoDB at server startup and on bootstrap |
 | `DEFAULT_ADMIN_ENABLED` | `true` | Seed the default admin on a fresh `users` collection |
 | `DEFAULT_ADMIN_EMAIL` | `admin@admin.com` | Seeded administrator email |
 | `DEFAULT_ADMIN_PASSWORD` | `admin` | Seeded administrator password — change it |

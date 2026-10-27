@@ -505,7 +505,7 @@ Le backend vit dans les route handlers Next.js (`src/app/api`) et utilise le dri
 | Route | Rôle |
 | --- | --- |
 | `GET /api/health` | Ping + compteurs ; `503` si Mongo est indisponible |
-| `GET /api/bootstrap` | Snapshot complet ; seed automatique si base vide et `AUTO_SEED !== "false"` |
+| `GET /api/bootstrap` | Snapshot complet ; seed automatique au démarrage et à l’appel si base vide et `AUTO_SEED !== "false"` |
 | `PUT /api/sync` | Remplace le snapshot serveur — corps `{ database }` |
 | `POST /api/seed` | Réinitialise la démo ; token optionnel `x-seed-token` / Bearer |
 | `GET / POST /api/{collection}` | Liste / création |
@@ -593,7 +593,7 @@ Smoke test backend (Mongo démarré) :
 docker compose up -d mongo
 npm run dev
 curl http://localhost:3000/api/health
-curl http://localhost:3000/api/bootstrap   # seed auto si base vide
+curl http://localhost:3000/api/bootstrap   # vérifie le seed auto au démarrage
 curl http://localhost:3000/api/clients
 ```
 
@@ -688,7 +688,7 @@ curl http://localhost:3000/api/clients
 - `src/lib/domain.ts` : `VAT_RATE`, politique d’annulation, transitions.
 - `src/lib/seed.ts` : données de démonstration relatives à la date du jour.
 - `src/lib/server/mongo.ts` : URI et base MongoDB (`MONGODB_URI`, `MONGODB_DB`).
-- `src/lib/server/repository.ts` : auto-seed (`AUTO_SEED`), index, snapshot et CRUD.
+- `src/lib/server/repository.ts` : auto-seed au démarrage (`AUTO_SEED`), index, snapshot et CRUD.
 - `public/sw.js` : version du cache.
 - `scripts/prepare-standalone.mjs` : copie `public/` et `.next/static/` dans le dossier standalone pour `npm start`.
 - `src/app/manifest.ts` : métadonnées d’installation.

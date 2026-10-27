@@ -196,15 +196,36 @@ export async function replaceDatabase(
 }
 
 export async function bootstrapDatabase(tenantId: string): Promise<Database> {
-  await ensureIndexes();
-  const counts = await collectionCounts(tenantId);
-  const isEmpty = Object.values(counts).every((count) => count === 0);
-
-  if (isEmpty && process.env.AUTO_SEED !== "false") {
-    await replaceDatabase(tenantId, createSeedDatabase());
+  if (process.env.AUTO_SEED !== "false") {
+    await seedDatabaseIfEmpty(tenantId);
+  } else {
+    await ensureIndexes();
   }
 
   return readDatabase(tenantId);
+}
+
+export interface SeedResult {
+  seeded: boolean;
+  counts: Record<CollectionName, number>;
+}
+
+/**
+ * Seeds the workspace with the demo dataset when every domain collection is
+ * empty. Existing data is never overwritten. Called on server startup and by
+ * `GET /api/bootstrap`.
+ */
+export async function seedDatabaseIfEmpty(tenantId: string): Promise<SeedResult> {
+  await ensureIndexes();
+  const before = await collectionCounts(tenantId);
+  const isEmpty = Object.values(before).every((count) => count === 0);
+
+  if (!isEmpty) {
+    return { seeded: false, counts: before };
+  }
+
+  const counts = await replaceDatabase(tenantId, createSeedDatabase());
+  return { seeded: true, counts };
 }
 
 export async function seedDatabase(tenantId: string): Promise<Record<CollectionName, number>> {

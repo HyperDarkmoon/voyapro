@@ -241,7 +241,7 @@ on it in production.
 | `MONGODB_DB` | `voyapro` | Database name |
 | `AUTH_SECRET` | dev fallback | Session signing key |
 | `AUTH_COOKIE_SECURE` | `false` | HTTPS-only cookie |
-| `AUTO_SEED` | `true` | Seed an empty database on bootstrap |
+| `AUTO_SEED` | `true` | Seed an empty database at server startup and on bootstrap |
 | `SEED_TOKEN` | empty | Automation token for `/api/seed` |
 | `STRIPE_SECRET_KEY` | empty | Enables online checkout |
 | `STRIPE_WEBHOOK_SECRET` | empty | Webhook signature secret |
