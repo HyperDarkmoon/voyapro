@@ -31,6 +31,18 @@ function numberOrZero(value: unknown): number {
   return typeof value === "number" && Number.isFinite(value) ? value : 0;
 }
 
+/** Maps common Stripe rejections to an actionable French message. */
+function checkoutFailure(error: unknown): string {
+  const message = errorMessage(error);
+  if (/invalid currency/i.test(message)) {
+    return "Stripe refuse la devise configurée (STRIPE_CURRENCY). Ajoutez un compte bancaire dans cette devise sur Stripe, ou choisissez une devise prise en charge.";
+  }
+  if (/api key|authentication/i.test(message)) {
+    return "La clé Stripe du serveur est invalide ou expirée (STRIPE_SECRET_KEY).";
+  }
+  return message;
+}
+
 export async function POST(request: Request): Promise<NextResponse> {
   const auth = await requireUser();
   if (!auth.ok) return auth.response;
@@ -108,7 +120,7 @@ export async function POST(request: Request): Promise<NextResponse> {
     });
   } catch (error) {
     console.error("[api/payments/checkout]", error);
-    return jsonResponse({ error: errorMessage(error) }, { status: 502 });
+    return jsonResponse({ error: checkoutFailure(error) }, { status: 502 });
   }
 }
 
@@ -153,6 +165,6 @@ export async function GET(request: Request): Promise<NextResponse> {
     });
   } catch (error) {
     console.error("[api/payments/checkout:get]", error);
-    return jsonResponse({ error: errorMessage(error) }, { status: 502 });
+    return jsonResponse({ error: checkoutFailure(error) }, { status: 502 });
   }
 }
