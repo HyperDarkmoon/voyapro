@@ -10,7 +10,7 @@ import "server-only";
 
 const GEMINI_API = "https://generativelanguage.googleapis.com/v1beta/models";
 const REQUEST_TIMEOUT_MS = 12_000;
-const DEFAULT_MODEL = "gemini-3.8-flash";
+const DEFAULT_MODEL = "gemini-3.1-flash-lite";
 
 export const DEFAULT_CHIPS = [
   "Chiffre d’affaires du mois",

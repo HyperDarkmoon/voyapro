@@ -207,7 +207,7 @@ assistant UI ──POST /api/ai/ask {question}──▶ session + rate limit
 
 - Endpoint: `POST https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent`
   with `x-goog-api-key`; no SDK.
-- Default model `gemini-3.8-flash`, configurable with `GEMINI_MODEL`
+- Default model `gemini-3.1-flash-lite`, configurable with `GEMINI_MODEL`
   (Google retires ids regularly; `gemini-2.5-*` is restricted to existing
   users, so pin deliberately).
 - Response is constrained to JSON (`responseMimeType` + schema). A plain-text
@@ -225,7 +225,7 @@ assistant UI ──POST /api/ai/ask {question}──▶ session + rate limit
 
 ```bash
 GEMINI_API_KEY=...
-GEMINI_MODEL=gemini-3.8-flash
+GEMINI_MODEL=gemini-3.1-flash-lite
 ```
 
 Free-tier quotas change; check the current Gemini pricing page before relying
@@ -248,7 +248,7 @@ on it in production.
 | `STRIPE_CURRENCY` | `tnd` | Presentment currency |
 | `APP_URL` | request origin | Checkout success/cancel base URL |
 | `GEMINI_API_KEY` | empty | Enables the server copilot |
-| `GEMINI_MODEL` | `gemini-3.8-flash` | Model id |
+| `GEMINI_MODEL` | `gemini-3.1-flash-lite` | Model id |
 
 `GET /api/health` exposes two non-secret flags:
 `features.payments.enabled` and `features.ai.enabled`, shown in Settings.

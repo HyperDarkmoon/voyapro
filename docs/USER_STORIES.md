@@ -350,7 +350,7 @@ All calls must go through **server route handlers** (keys never in the client), 
 | **Resend** | Alternative transactional email | Free tier 100/day | Yes | Simpler API; pick one |
 | **Upstash Redis** | Rate limiting and idempotency keys | Free tier ~10k cmd/day | Yes | Only if needed beyond in-memory limits |
 | **Sentry** | Error monitoring | Free tier | Yes (DSN) | Scrub PII before sending |
-| **Gemini** (chosen) | Server copilot on workspace aggregates | Free tier | Yes (`GEMINI_API_KEY`) | Default `gemini-3.8-flash`; aggregates only; falls back to `src/lib/ai.ts`; see `docs/BACKEND_PLAN.md` |
+| **Gemini** (chosen) | Server copilot on workspace aggregates | Free tier | Yes (`GEMINI_API_KEY`) | Default `gemini-3.1-flash-lite`; aggregates only; falls back to `src/lib/ai.ts`; see `docs/BACKEND_PLAN.md` |
 | **Stripe** | Online card payments (Checkout + signed webhooks) | Fees per transaction | Yes | Not available to Tunisian entities: foreign entity or local PSP required |
 | **`pdf-lib` / `@react-pdf/renderer`** | Invoice & statement PDFs | Yes, MIT | No | Server-side, deterministic output |
 | **`qrcode`** | QR on invoices/booking confirmations | Yes, MIT | No | Encode a verification URL, not PII |

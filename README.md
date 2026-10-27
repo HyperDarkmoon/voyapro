@@ -643,7 +643,7 @@ Success:
 ```json
 {
   "source": "gemini",
-  "model": "gemini-3.8-flash",
+  "model": "gemini-3.1-flash-lite",
   "tenantId": "default",
   "answer": {
     "text": "Le chiffre d'affaires du mois atteint …",
@@ -847,7 +847,7 @@ There are **no other outbound calls at runtime**: no analytics, no telemetry, no
 ### 6.3 Gemini
 
 - REST `generateContent`, no SDK.
-- Default model: `gemini-3.8-flash`, overridable with `GEMINI_MODEL`.
+- Default model: `gemini-3.1-flash-lite`, overridable with `GEMINI_MODEL`. Pick a *lite* id: Flash/Pro ids spend output tokens on thinking and can exceed the 12 s timeout or return `MAX_TOKENS` with `maxOutputTokens: 700`. Measured from the Docker container: `gemini-3.1-flash-lite` ~2–5 s, `gemini-3.5-flash-lite` ~24 s, `gemini-3.8-flash` `503` (overloaded), `gemini-2.5-flash-lite` retired.
 - `system_instruction` fixes the role (French, concise, actionable, no invented numbers) and forbids client names, emails, phones and booking references.
 - `generationConfig`: temperature `0.35`, `maxOutputTokens: 700`, `responseMimeType: "application/json"`, and a response schema requiring `text`, `bullets`, `chips`.
 - The user prompt contains a JSON aggregate snapshot only: revenue, occupancy, pending balances, invoice counts, cancellation rate, average nightly rate, top hotels by active revenue (name, city, stars, rating, status, rooms, base price) and the forecast. No PII.
@@ -908,7 +908,7 @@ Docker Compose overrides `MONGODB_URI` with the internal `mongo` hostname. If yo
 | Variable | Default | Purpose |
 | --- | --- | --- |
 | `GEMINI_API_KEY` | empty | Enables the server copilot |
-| `GEMINI_MODEL` | `gemini-3.8-flash` | Model id; Google retires ids regularly |
+| `GEMINI_MODEL` | `gemini-3.1-flash-lite` | Model id; Google retires ids regularly — prefer a `-lite` id so answers fit the 12 s timeout |
 
 ### 7.5 Runtime
 
