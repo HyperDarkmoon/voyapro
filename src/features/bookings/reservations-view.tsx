@@ -5,7 +5,6 @@ import { useSearchParams } from "next/navigation";
 import { Fab } from "@/components/app-shell";
 import { Icon } from "@/components/icons";
 import {
-  Button,
   Card,
   EmptyState,
   FilterChips,
@@ -17,7 +16,6 @@ import {
   cn,
 } from "@/components/ui";
 import { BookingCard } from "@/features/bookings/booking-card";
-import { buildBriefingFacts, localBriefingLines } from "@/lib/briefing";
 import { BOOKING_STATUS, type Tone } from "@/lib/domain";
 import { formatMoney } from "@/lib/format";
 import { useDatabase, useStoreReady } from "@/lib/store";
@@ -56,12 +54,8 @@ export function ReservationsView() {
       : "all",
   );
   const [query, setQuery] = useState("");
-  const [briefingPending, setBriefingPending] = useState(false);
-  const [briefingError, setBriefingError] = useState<string | null>(null);
-  const [briefing, setBriefing] = useState<{ source: "model" | "local"; lines: string[]; notice?: string } | null>(null);
 
   const today = toISODate(new Date());
-  const facts = useMemo(() => buildBriefingFacts(db, today), [db, today]);
   const counts = useMemo(() => {
     const map: Record<string, number> = { all: db.bookings.length, upcoming: 0 };
     for (const booking of db.bookings) {
@@ -97,32 +91,6 @@ export function ReservationsView() {
   const departures = db.bookings.filter((booking) => booking.checkOut === today && booking.status === "checked_in").length;
   const soldOut = db.bookings.filter((booking) => booking.status === "checked_out").reduce((sum, booking) => sum + booking.total, 0);
 
-  const requestBriefing = async () => {
-    setBriefingPending(true);
-    setBriefingError(null);
-    try {
-      const response = await fetch("/api/reservations/briefing", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(facts),
-      });
-      const payload = (await response.json()) as { error?: string; source?: "model" | "local"; lines?: string[]; notice?: string };
-      if (!response.ok || !payload.lines || !payload.source) {
-        setBriefingError(payload.error ?? "Briefing indisponible.");
-        return;
-      }
-      setBriefing({ source: payload.source, lines: payload.lines, notice: payload.notice });
-    } catch {
-      setBriefing({
-        source: "local",
-        lines: localBriefingLines(facts),
-        notice: "Connexion impossible : ces actions sont calculées dans l'application.",
-      });
-    } finally {
-      setBriefingPending(false);
-    }
-  };
-
   if (!ready) return <PageSkeleton />;
 
   return (
@@ -155,30 +123,6 @@ export function ReservationsView() {
           <p className="text-[9.5px] text-muted">historique</p>
         </div>
       </div>
-
-      <Card className="p-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <p className="text-[13px] font-semibold text-ink">Briefing du jour</p>
-            <p className="text-[11px] text-muted">Cinq actions tirées des réservations déjà calculées.</p>
-          </div>
-          <Button type="button" variant="secondary" size="sm" icon="sparkles" onClick={requestBriefing} disabled={briefingPending}>
-            {briefingPending ? "Rédaction…" : "Briefing du jour"}
-          </Button>
-        </div>
-        {briefing && (
-          <ol className="mt-3 space-y-1.5">
-            {briefing.lines.map((line, index) => (
-              <li key={`${index}-${line.slice(0, 24)}`} className="text-[12.5px] leading-relaxed text-ink-soft">
-                <span className="mr-2 font-semibold text-muted">{index + 1}.</span>
-                {line}
-              </li>
-            ))}
-          </ol>
-        )}
-        {briefing?.notice && <p className="mt-2 text-[10.5px] text-muted">{briefing.notice}</p>}
-        {briefingError && <p className="mt-2 text-[12px] text-red-600">{briefingError}</p>}
-      </Card>
 
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <SearchInput
