@@ -20,6 +20,7 @@ import {
   cn,
   useToast,
 } from "@/components/ui";
+import { StayRecommendation } from "@/features/bookings/stay-recommendation";
 import { availableRooms, quoteStay, type BookingDraft } from "@/lib/domain";
 import { addDays, daysBetween, formatMoney, toISODate } from "@/lib/format";
 import { createBooking, updateBooking, useDatabase, useStoreReady } from "@/lib/store";
@@ -173,6 +174,7 @@ export function BookingFormView({ booking }: { booking?: Booking }) {
 
           <Card className="space-y-4 p-4">
             <h2 className="text-[13px] font-semibold text-ink">Séjour</h2>
+            <StayRecommendation selectedId={hotelId} onPick={setHotelId} />
             <Field label="Hôtel" required>
               <Select value={hotelId} onChange={(event) => setHotelId(event.target.value)} required>
                 <option value="">Sélectionner un hôtel…</option>
