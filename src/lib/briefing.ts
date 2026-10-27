@@ -25,8 +25,6 @@ export interface BriefingFacts {
   unpaidSoon: BriefingStay[];
 }
 
-const DATE = /^\d{4}-\d{2}-\d{2}$/;
-
 function stayOf(db: Database, booking: Booking): BriefingStay {
   const client = db.clients.find((item) => item.id === booking.clientId);
   const hotel = db.hotels.find((item) => item.id === booking.hotelId);
@@ -73,58 +71,6 @@ export function buildBriefingFacts(db: Database, today = toISODate(new Date())):
     .slice(0, 5);
 
   return { date: today, arrivals, departures, pendingOptions, unpaidSoon };
-}
-
-function clip(value: string): string {
-  return value.trim().slice(0, 80);
-}
-
-function asStay(value: unknown): BriefingStay | null {
-  if (!value || typeof value !== "object") return null;
-  const stay = value as Record<string, unknown>;
-  if (typeof stay.reference !== "string" || typeof stay.client !== "string") return null;
-  if (typeof stay.hotel !== "string" || typeof stay.city !== "string") return null;
-  if (typeof stay.status !== "string" || typeof stay.checkIn !== "string" || typeof stay.checkOut !== "string") return null;
-  if (!DATE.test(stay.checkIn) || !DATE.test(stay.checkOut)) return null;
-  if (typeof stay.rooms !== "number" || typeof stay.balance !== "number") return null;
-  if (typeof stay.riskScore !== "number" || typeof stay.riskLabel !== "string") return null;
-  if (!Number.isFinite(stay.rooms) || !Number.isFinite(stay.balance) || !Number.isFinite(stay.riskScore)) return null;
-  return {
-    reference: clip(stay.reference),
-    client: clip(stay.client),
-    hotel: clip(stay.hotel),
-    city: clip(stay.city),
-    status: clip(stay.status),
-    checkIn: stay.checkIn,
-    checkOut: stay.checkOut,
-    rooms: Math.max(0, Math.min(99, Math.round(stay.rooms))),
-    balance: Math.max(0, Math.min(1_000_000, Math.round(stay.balance))),
-    riskScore: Math.max(0, Math.min(100, Math.round(stay.riskScore))),
-    riskLabel: clip(stay.riskLabel),
-  };
-}
-
-function asList(value: unknown): BriefingStay[] | null {
-  if (!Array.isArray(value) || value.length > 8) return null;
-  const stays: BriefingStay[] = [];
-  for (const item of value) {
-    const stay = asStay(item);
-    if (!stay) return null;
-    stays.push(stay);
-  }
-  return stays;
-}
-
-export function parseBriefingFacts(value: unknown): BriefingFacts | null {
-  if (!value || typeof value !== "object") return null;
-  const facts = value as Record<string, unknown>;
-  if (typeof facts.date !== "string" || !DATE.test(facts.date)) return null;
-  const arrivals = asList(facts.arrivals);
-  const departures = asList(facts.departures);
-  const pendingOptions = asList(facts.pendingOptions);
-  const unpaidSoon = asList(facts.unpaidSoon);
-  if (!arrivals || !departures || !pendingOptions || !unpaidSoon) return null;
-  return { date: facts.date, arrivals, departures, pendingOptions, unpaidSoon };
 }
 
 /** Five operational lines from the facts alone, used when the model is absent. */

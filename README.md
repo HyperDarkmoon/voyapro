@@ -440,6 +440,7 @@ All routes are **Next.js route handlers** under `src/app/api`. There is no separ
 | `PATCH` | `/api/{collection}/{id}` | session | Partial update + full re-validation |
 | `DELETE` | `/api/{collection}/{id}` | session | Delete one record |
 | `POST` | `/api/ai/ask` | session | Gemini answer from workspace aggregates |
+| `POST` | `/api/reservations/briefing` | session | Daily briefing rebuilt server-side, optionally rephrased |
 | `POST` | `/api/payments/checkout` | session | Create a Stripe Checkout Session |
 | `GET` | `/api/payments/checkout?sessionId=...` | session | Retrieve a Checkout Session |
 | `POST` | `/api/webhooks/stripe` | Stripe signature | Record paid Checkout Sessions idempotently |
@@ -855,7 +856,15 @@ There are **no other outbound calls at runtime**: no analytics, no telemetry, no
 - Failure handling: `503` not configured, `429` rate-limited, `502` upstream/blocked/empty; every error returns `fallback: "local"` and the UI keeps the heuristic answer.
 - Nothing is persisted server-side; the conversation lives in the browser.
 
-### 6.4 Not consumed yet
+### 6.4 Briefing du jour
+
+- `POST /api/reservations/briefing`, session required, 12 requests / 10 min / user.
+- The five actions are always computed locally from the caller's workspace (`buildBriefingFacts` + `localBriefingLines`). The request body is ignored: a client cannot inject stays or amounts, and the tenant comes from the session.
+- Optional rewrite by `GROQ_API_KEY` (default `openai/gpt-oss-20b`) or `OPENAI_API_KEY` (`gpt-4.1-mini`), 12 s timeout.
+- Before the call, client names, booking references, dates and amounts are replaced by `[[C1]]` / `[[R1]]` / `[[D1]]` / `[[N1]]` tokens (`src/lib/briefing-tokens.ts`). Hotel and city names stay, like for the copilot.
+- The answer is accepted only if every line carries back exactly the same tokens and digits, with no `transfert`/`virement` wording. Any drift, timeout or provider error returns the local lines with `source: "local"`.
+
+### 6.5 Not consumed yet
 
 Planned integrations from `docs/USER_STORIES.md` — Open-Meteo, Nager.Date/`date-holidays`, Frankfurter, REST Countries, Nominatim/OSM, OSRM, Brevo/Resend, Upstash Redis, Sentry, `pdf-lib`, `qrcode`, `ical-generator`/`node-ical`, `Recharts`, `fuse.js`, `papaparse`, `tesseract.js` — are **not** installed or called. They are roadmap items, not current dependencies.
 
@@ -910,7 +919,16 @@ Docker Compose overrides `MONGODB_URI` with the internal `mongo` hostname. If yo
 | `GEMINI_API_KEY` | empty | Enables the server copilot |
 | `GEMINI_MODEL` | `gemini-3.1-flash-lite` | Model id; Google retires ids regularly — prefer a `-lite` id so answers fit the 12 s timeout |
 
-### 7.5 Runtime
+### 7.5 Briefing
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `GROQ_API_KEY` | empty | Enables the briefing rewrite through Groq |
+| `OPENAI_API_KEY` | empty | Fallback rewrite provider when Groq is absent |
+
+Without either key the briefing still works: it is computed locally.
+
+### 7.6 Runtime
 
 | Variable | Default | Purpose |
 | --- | --- | --- |

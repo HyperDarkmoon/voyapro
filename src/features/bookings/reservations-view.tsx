@@ -101,11 +101,7 @@ export function ReservationsView() {
     setBriefingPending(true);
     setBriefingError(null);
     try {
-      const response = await fetch("/api/reservations/briefing", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(facts),
-      });
+      const response = await fetch("/api/reservations/briefing", { method: "POST" });
       const payload = (await response.json()) as { error?: string; source?: "model" | "local"; lines?: string[]; notice?: string };
       if (!response.ok || !payload.lines || !payload.source) {
         setBriefingError(payload.error ?? "Briefing indisponible.");
