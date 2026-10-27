@@ -80,6 +80,48 @@ docker compose up --build -d
 
 The production image uses `output: "standalone"` and a multi-stage build. The `app` service waits for MongoDB to become `healthy`. The first `GET /api/bootstrap` (the **Restore** button or `curl`) seeds the demo dataset when the database is empty.
 
+### One-command launch
+
+The helper scripts build and start MongoDB, Mongo Express and the Next.js app (UI + API in the same container). On first run they copy `.env.example` to `.env`, start Docker Desktop when possible, wait until `/api/health` answers, then print the URLs and optionally open the app.
+
+**Windows (PowerShell):**
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\start.ps1
+
+# reuse the image, skip the browser, follow the app logs
+powershell -ExecutionPolicy Bypass -File .\scripts\start.ps1 -NoBuild -NoBrowser -FollowLogs
+```
+
+**macOS / Linux:**
+
+```bash
+./scripts/start.sh
+
+# reuse the image, skip the browser, follow the app logs
+./scripts/start.sh --no-build --no-browser --logs
+```
+
+**Stop:**
+
+```powershell
+# Windows - keep the MongoDB data
+powershell -ExecutionPolicy Bypass -File .\scripts\stop.ps1
+
+# Windows - destructive reset (prompts for confirmation)
+powershell -ExecutionPolicy Bypass -File .\scripts\stop.ps1 -RemoveData
+```
+
+```bash
+# macOS / Linux - keep the MongoDB data
+./scripts/stop.sh
+
+# macOS / Linux - destructive reset (prompts for confirmation)
+./scripts/stop.sh --remove-data
+```
+
+Requirements: Docker Desktop (Windows/macOS) or Docker Engine with Compose v2 (Linux). The scripts honor `APP_PORT`, `MONGO_PORT`, `MONGO_EXPRESS_PORT` and the credential variables from your shell or `.env`.
+
 ### Scripts
 
 ```bash
