@@ -368,36 +368,77 @@ function InstallHelpSheet({
         },
       ]
     : android
-      ? [
-          {
-            title: "Ouvrez le menu du navigateur",
-            detail: "Les trois points ⋮ en haut à droite de Chrome.",
-          },
-          {
-            title: "Choisissez « Installer l’application »",
-            detail: "Sur certains appareils : « Ajouter à l’écran d’accueil ».",
-          },
-          {
-            title: "Confirmez l’installation",
-            detail: "VoyaPro s’ouvre alors en plein écran, sans barre d’adresse.",
-          },
-        ]
-      : [
-          {
-            title: "Ouvrez le menu du navigateur",
-            detail: "Les trois points ⋮ de Chrome ou Edge, ou le menu de Safari.",
-          },
-          {
-            title: "Choisissez « Installer VoyaPro »",
-            detail: "L’entrée peut aussi s’appeler « Installer la page en tant qu’application ».",
-          },
-          {
-            title: "Confirmez l’installation",
-            detail: "Un raccourci est ajouté au bureau et VoyaPro s’ouvre dans sa propre fenêtre.",
-          },
-        ];
+      ? firefox
+        ? [
+            {
+              title: "Ouvrez le menu de Firefox",
+              detail: "Les trois points ⋮, puis « Installer » (ou « Ajouter à l’écran d’accueil »).",
+            },
+            {
+              title: "Confirmez l’ajout",
+              detail: "Selon la version de Firefox, VoyaPro s’ouvre en plein écran ou dans un onglet Firefox.",
+            },
+            {
+              title: "Pour la version complète, utilisez Chrome",
+              detail: "Chrome sur Android installe VoyaPro dans sa propre fenêtre, avec le mode hors ligne.",
+            },
+          ]
+        : [
+            {
+              title: "Ouvrez le menu du navigateur",
+              detail: "Les trois points ⋮ en haut à droite de Chrome.",
+            },
+            {
+              title: "Choisissez « Installer l’application »",
+              detail: "Sur certains appareils : « Ajouter à l’écran d’accueil ».",
+            },
+            {
+              title: "Confirmez l’installation",
+              detail: "VoyaPro s’ouvre alors en plein écran, sans barre d’adresse.",
+            },
+          ]
+      : firefox
+        ? [
+            {
+              title: "Firefox n’affiche pas l’invite d’installation",
+              detail:
+                "L’API utilisée par ce bouton est propre à Chrome et Edge : Firefox ne peut pas ouvrir la même fenêtre d’installation.",
+            },
+            {
+              title: "Sur Windows, activez les applications web",
+              detail:
+                "Selon la version : about:preferences#experimental → « Add sites to your taskbar », puis redémarrez Firefox. Un bouton « Ajouter à la barre des tâches » apparaît dans la barre d’adresse.",
+            },
+            {
+              title: "Sinon, ouvrez VoyaPro dans Chrome, Edge ou Safari",
+              detail:
+                "Vous obtiendrez la vraie fenêtre autonome et le fonctionnement hors ligne complet.",
+            },
+          ]
+        : [
+            {
+              title: "Ouvrez le menu du navigateur",
+              detail: "Les trois points ⋮ de Chrome ou Edge, ou le menu de Safari.",
+            },
+            {
+              title: "Choisissez « Installer VoyaPro »",
+              detail: "L’entrée peut aussi s’appeler « Installer la page en tant qu’application ».",
+            },
+            {
+              title: "Confirmez l’installation",
+              detail: "Un raccourci est ajouté au bureau et VoyaPro s’ouvre dans sa propre fenêtre.",
+            },
+          ];
 
-  const targetLabel = ios ? "Sur iPhone / iPad" : android ? "Sur Android" : "Sur ordinateur";
+  const targetLabel = ios
+    ? "Sur iPhone / iPad"
+    : android
+      ? firefox
+        ? "Sur Firefox Android"
+        : "Sur Android"
+      : firefox
+        ? "Sur Firefox (ordinateur)"
+        : "Sur ordinateur";
 
   return (
     <Sheet
@@ -437,13 +478,6 @@ function InstallHelpSheet({
           <div className="flex items-center gap-2 rounded-2xl bg-brand-50 px-3.5 py-2.5 text-[11.5px] font-medium text-brand-800 ring-1 ring-brand-100">
             <Icon name="check-circle" size={15} />
             Votre navigateur est prêt : appuyez sur « Installer maintenant ».
-          </div>
-        )}
-
-        {firefox && !ios && !android && (
-          <div className="rounded-2xl bg-canvas px-3.5 py-3 text-[11.5px] leading-relaxed text-ink-soft">
-            Firefox sur ordinateur n’installe pas les applications web. Ouvrez VoyaPro dans Chrome, Edge ou Safari pour
-            l’ajouter à votre bureau.
           </div>
         )}
 

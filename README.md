@@ -927,6 +927,7 @@ Docker Compose overrides `MONGODB_URI` with the internal `mongo` hostname. If yo
 - The service worker **never intercepts `/api/*`**, so auth, sync, health, checkout and webhooks stay network-only.
 - **Installer VoyaPro** (dashboard card and Settings) opens the browser’s native install dialog. `beforeinstallprompt` is captured by an inline script in the root layout and kept on `window`, so an event fired before login or before React mounts is not lost.
 - When the browser has not offered the prompt (Firefox, unsupported platform, already-running dev server), the same button opens a French help sheet with step-by-step instructions per platform (Chrome/Edge/Safari desktop, Android, iOS Safari) and, in development, the command to run the production build.
+- Firefox desktop does not implement `beforeinstallprompt`; recent Windows builds can pin the site as an experimental taskbar app (`about:preferences#experimental` → “Add sites to your taskbar”), otherwise use Chrome/Edge/Safari for a true standalone window. Firefox on Android uses its own “Installer / Ajouter à l’écran d’accueil”.
 - Installing adds a home-screen/desktop shortcut and a standalone window; it does not download a store package or change data access.
 - Updates are surfaced in Settings; **Vider le cache** clears PWA caches.
 
