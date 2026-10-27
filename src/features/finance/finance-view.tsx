@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { Icon, type IconName } from "@/components/icons";
 import {
@@ -17,11 +17,13 @@ import {
   Tabs,
   asRoute,
   cn,
+  useToast,
 } from "@/components/ui";
 import { PaymentSheet } from "@/features/finance/payment-sheet";
+import { ApiError, fetchStripeCheckout } from "@/lib/api";
 import { INVOICE_STATUS, PAYMENT_METHODS, dashboardMetrics, resolveInvoiceStatus } from "@/lib/domain";
 import { formatDate, formatDateTime, formatMoney } from "@/lib/format";
-import { useDatabase, useStoreReady } from "@/lib/store";
+import { recordGatewayPayment, useDatabase, useStoreReady } from "@/lib/store";
 import type { PaymentMethod } from "@/lib/types";
 
 const METHOD_ICONS: Record<PaymentMethod, IconName> = {
@@ -37,10 +39,67 @@ export function FinanceView() {
   const db = useDatabase();
   const ready = useStoreReady();
   const params = useSearchParams();
+  const toast = useToast();
   const [tab, setTab] = useState<Tab>(params.get("tab") === "invoices" ? "invoices" : "payments");
   const [query, setQuery] = useState("");
   const [pickerOpen, setPickerOpen] = useState(false);
   const [paymentFor, setPaymentFor] = useState<string | null>(null);
+  const stripeHandled = useRef(false);
+
+  // Stripe Checkout sends the browser back here. Confirm the session with the
+  // server, then reconcile it into the local snapshot exactly once.
+  useEffect(() => {
+    const outcome = params.get("stripe");
+    if (!outcome || stripeHandled.current) return;
+
+    const sessionId = params.get("session_id");
+    if (outcome === "cancel") {
+      stripeHandled.current = true;
+      toast("Paiement en ligne annulé.", "info");
+      clearStripeParams();
+      return;
+    }
+    if (outcome !== "success" || !sessionId) return;
+
+    stripeHandled.current = true;
+
+    void (async () => {
+      try {
+        const status = await fetchStripeCheckout(sessionId);
+        if (status.paymentStatus !== "paid") {
+          toast("Paiement non confirmé par Stripe. Vérifiez avant d’encaisser à nouveau.", "warning");
+          return;
+        }
+        if (!status.bookingId) {
+          toast("Paiement Stripe sans réservation associée.", "danger");
+          return;
+        }
+        const result = recordGatewayPayment({
+          id: `p_stripe_${status.sessionId}`,
+          reference: `STRIPE-${status.sessionId.slice(-8).toUpperCase()}`,
+          bookingId: status.bookingId,
+          amount: status.amount,
+          note: `Paiement en ligne Stripe (${status.currency.toUpperCase()})`,
+          gateway: "stripe",
+          gatewaySessionId: status.sessionId,
+        });
+        if (!result.ok) {
+          toast(result.error, "danger");
+          return;
+        }
+        toast(
+          result.data.duplicate
+            ? "Ce paiement Stripe était déjà enregistré."
+            : `Paiement en ligne de ${formatMoney(status.amount)} enregistré.`,
+          result.data.duplicate ? "info" : "success",
+        );
+      } catch (error) {
+        toast(stripeReturnError(error), "danger");
+      } finally {
+        clearStripeParams();
+      }
+    })();
+  }, [params, toast]);
 
   const metrics = dashboardMetrics(db);
   const invoices = useMemo(
@@ -338,4 +397,28 @@ export function FinanceView() {
       />
     </div>
   );
+}
+
+/** Drops the Stripe return parameters without reloading the page. */
+function clearStripeParams() {
+  const url = new URL(window.location.href);
+  url.searchParams.delete("stripe");
+  url.searchParams.delete("session_id");
+  window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
+}
+
+/** Keeps the return flow honest when Stripe cannot be reached. */
+function stripeReturnError(error: unknown): string {
+  if (error instanceof ApiError) {
+    if (error.status === 503) {
+      return "Paiement reçu, mais le paiement en ligne est désactivé : encaissez-le manuellement.";
+    }
+    if (error.status === 401) return "Session expirée : reconnectez-vous pour confirmer le paiement.";
+    return error.message;
+  }
+  if (error instanceof TypeError) {
+    return "Confirmation impossible : serveur injoignable. Le paiement reste visible dans Stripe.";
+  }
+  if (error instanceof Error) return error.message;
+  return "La confirmation du paiement Stripe a échoué.";
 }
