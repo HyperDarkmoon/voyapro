@@ -4,7 +4,7 @@
 
 > **Status snapshot — 27 October 2026.** Everything described in [What works today](#1-what-works-today) is implemented and manually verified against the Docker stack. Optional Stripe and Gemini calls require API keys and were exercised with local mocks/signature tests, not live accounts.
 >
-> **The product is local-first by design.** Domain edits happen in the browser (`localStorage`); MongoDB receives an explicit snapshot through **Push**/**Restore**. The server also exposes per-collection CRUD, Stripe and Gemini routes, but the current UI does not call the CRUD or checkout routes yet. This distinction is called out everywhere it matters.
+> **The product is local-first by design.** Domain edits happen in the browser (`localStorage`); MongoDB receives an explicit snapshot through **Push**/**Restore**. Finance can start a server-side Stripe Checkout for a booking and reconciles the result locally. The other per-collection CRUD and seed routes are not called by the UI; they exist for automation, integrations and the next persistence phase.
 
 **Documentation**
 
@@ -48,11 +48,11 @@
 | **Hotels** | Catalogue CRUD, archive/reactivate, capacity guard, search/filter, live availability, occupancy forecast, revenue stats, price advice display | Browser |
 | **Clients** | CRUD, unique email, delete guard, stay history, nights/spend stats, search/filter | Browser |
 | **B2B agencies** | CRUD, 0–50 % commission guard, activation requires a contract date, suspend/reactivate, delete guard, volumes/revenue/commission stats, attached clients and bookings | Browser |
-| **Finance** | Payments list, invoice list, search, record payment, mark invoice paid/sent/cancelled, overdue status, printable invoice, VAT summary | Browser |
+| **Finance** | Payments list, invoice list, search, record payment (cash, transfer, agency credit or hosted Stripe Checkout), mark invoice paid/sent/cancelled, overdue status, printable invoice, VAT summary | Browser + optional Stripe |
 | **Copilot** | Offline heuristics (forecasts, pricing, cancellation risk, business insights, Q&A) plus optional Gemini enrichment with local fallback | Browser + optional Gemini |
 | **Accounts** | Register, login, logout, current user, 7-day JWT cookie, scrypt hashes, default admin seeding, admin/operations roles | MongoDB `users` |
 | **Backend persistence** | Health check, full snapshot read, admin snapshot push, admin/API-token seed reset, tenant-scoped CRUD | MongoDB |
-| **Payments** | Stripe Checkout session for a booking balance, status retrieval, signed webhook reconciliation | Stripe + MongoDB |
+| **Payments** | Stripe Checkout session for a booking balance, started from Finance → Encaisser; status retrieval and local reconciliation on return; optional signed webhook | Stripe + MongoDB + Browser |
 | **PWA** | Installable manifest, shortcuts, service worker, precached shell, full-screen offline page, update flow | Browser |
 | **Launch** | Docker Compose stack (app + MongoDB + Mongo Express), one-command Windows/macOS/Linux scripts, automatic first-run seed | Docker |
 
@@ -697,7 +697,7 @@ Status codes: `200`, `400`, `401`, `404` booking not found, `409` cancelled/no-s
 
 #### `GET /api/payments/checkout?sessionId=cs_test_...`
 
-Retrieves the session and checks that its `metadata.tenantId` matches the caller's workspace.
+Retrieves the session and checks that its `metadata.tenantId` matches the caller's workspace. When the session is paid, the route also records it idempotently (same logic as the webhook), so the return flow works without a public webhook endpoint.
 
 ```json
 {
@@ -767,7 +767,7 @@ There is no Stripe SDK: signature verification and REST calls use `node:crypto` 
 | `GET /api/auth/me` | Auth provider on startup |
 | `POST /api/ai/ask` | Copilot, when signed in and configured |
 
-**Implemented but not called by the UI:** `/api/seed`, all `/api/{collection}` CRUD routes, both `/api/payments/checkout` methods. `/api/webhooks/stripe` is called by Stripe, not the browser. The local app does not need them; they exist for automation, integrations and the next persistence phase.
+**Implemented but not called by the UI:** `/api/seed` and all `/api/{collection}` CRUD routes. They exist for automation, integrations and the next persistence phase. `/api/webhooks/stripe` is called by Stripe, not the browser, and is optional in development because the checkout return endpoint also records paid sessions.
 
 ### 5.13 Curl quickstart
 
@@ -831,6 +831,9 @@ There are **no other outbound calls at runtime**: no analytics, no telemetry, no
 ### 6.2 Stripe
 
 - Hosted **Checkout Sessions** only; card data never reaches VoyaPro.
+- **Where it lives:** Finance → **Encaisser** → choose a booking. The card method shows **Payer X en ligne** when `/api/health` reports `payments.enabled`; the amount defaults to the remaining balance.
+- **Local-first guard:** if Stripe replies `404` because the booking only exists in `localStorage`, the sheet pushes one snapshot and retries. A non-admin gets an explicit message that an administrator must sync first.
+- **Return flow:** `/finance?stripe=success&session_id=...` reads the session back, records `p_stripe_<sessionId>` locally (idempotent per session), and removes the return parameters. `stripe=cancel` only reports the cancellation.
 - `mode=payment`, one line item named `Solde de réservation VoyaPro`.
 - `success_url` → `${APP_URL}/finance?stripe=success&session_id={CHECKOUT_SESSION_ID}`; `cancel_url` → `${APP_URL}/finance?stripe=cancel`.
 - Metadata: `tenantId`, `bookingId` on the session and the PaymentIntent; `client_reference_id` is the booking id.
@@ -1052,6 +1055,7 @@ curl -i -b ops-cookies.txt -X PUT http://localhost:3000/api/sync \
 | `401` on `/api/bootstrap` | No/expired session | Log in again; cookie is 7 days and httpOnly |
 | Login says invalid credentials | Default admin was never seeded (database already had users) or wrong password | Inspect `users`; reset carefully or use an existing account |
 | `403` on sync/seed | Account is not `admin` | Use the seeded admin or an admin account |
+| No Stripe button in Finance | `/api/health` reports `payments.enabled: false` | Set `STRIPE_SECRET_KEY` and restart; manual payments remain available |
 | Checkout returns `503` | `STRIPE_SECRET_KEY` missing | Set it and restart the app |
 | Checkout returns `502` | Stripe rejected the request (currency, amount, key) | Read the app log; check `STRIPE_CURRENCY` and the booking balance |
 | Webhook returns `400` | Wrong `STRIPE_WEBHOOK_SECRET` or raw body changed by a proxy | Use `stripe listen --forward-to localhost:3000/api/webhooks/stripe`; do not reformat the body |
@@ -1123,8 +1127,7 @@ Then drop the test database in `mongosh`. `AUTO_SEED=false` must leave it empty;
 - [ ] **Stripe cannot onboard a Tunisian entity.** Real TND card collection needs a foreign legal entity with a Stripe account or a local PSP adapter (Konnect/Flouci/Paymee). `PAY-15`.
 - [ ] Checkout rounds the charge to **whole TND**; partial-dinar balances are not charged exactly.
 - [ ] Stripe refunds, disputes, PaymentIntent failures and the Customer Portal are not handled.
-- [ ] Checkout is not exposed in the UI. The finance screens still use manual payments.
-- [ ] Webhook idempotency relies on a pre-check plus a unique `_id`; MongoDB standalone has no multi-document transactions, so a concurrent duplicate delivery could race.
+- [ ] Webhook idempotency relies on a pre-check plus a unique `_id`; a concurrent duplicate insert is absorbed as a duplicate, but MongoDB standalone has no multi-document transactions, so the payment insert and balance updates are not atomic.
 - [ ] `webhook_events` has no TTL and grows indefinitely.
 - [ ] No subscription billing or multi-tenant billing.
 
