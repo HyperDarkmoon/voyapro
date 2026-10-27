@@ -404,6 +404,89 @@ export function recordPayment(
   return { ok: true, data: payment };
 }
 
+export interface GatewayPaymentInput {
+  id: string;
+  reference: string;
+  bookingId: string;
+  amount: number;
+  paidAt?: string;
+  note?: string;
+  gateway: "stripe";
+  gatewaySessionId?: string;
+  gatewayPaymentIntentId?: string;
+}
+
+export interface GatewayPaymentResult {
+  payment: Payment;
+  /** True when the same checkout session was already reconciled locally. */
+  duplicate: boolean;
+}
+
+/**
+ * Reconciles a payment collected by a payment provider into the local snapshot.
+ *
+ * Unlike `recordPayment`, the identifier and amount come from the provider, and
+ * the operation is idempotent: reconciling the same Checkout Session twice (two
+ * tabs, a reload after the redirect, a webhook plus a manual confirm) returns the
+ * existing payment and does not touch any balance.
+ */
+export function recordGatewayPayment(input: GatewayPaymentInput): Result<GatewayPaymentResult> {
+  const db = clone();
+  const existing = db.payments.find(
+    (item) =>
+      item.id === input.id ||
+      (input.gatewaySessionId !== undefined && item.gatewaySessionId === input.gatewaySessionId),
+  );
+  if (existing) return { ok: true, data: { payment: existing, duplicate: true } };
+
+  const booking = db.bookings.find((item) => item.id === input.bookingId);
+  if (!booking) return { ok: false, error: "Réservation introuvable localement." };
+  if (!Number.isFinite(input.amount) || input.amount <= 0) {
+    return { ok: false, error: "Montant Stripe invalide." };
+  }
+
+  const payment: Payment = {
+    id: input.id,
+    reference: input.reference,
+    bookingId: input.bookingId,
+    amount: input.amount,
+    method: "card",
+    status: "paid",
+    paidAt: input.paidAt ?? new Date().toISOString(),
+    note: input.note ?? "Paiement en ligne Stripe",
+    gateway: "stripe",
+    ...(input.gatewaySessionId ? { gatewaySessionId: input.gatewaySessionId } : {}),
+    ...(input.gatewayPaymentIntentId ? { gatewayPaymentIntentId: input.gatewayPaymentIntentId } : {}),
+  };
+
+  const paid = Math.min(booking.total, booking.paid + payment.amount);
+  db.payments = [payment, ...db.payments];
+  db.bookings = db.bookings.map((item) =>
+    item.id === booking.id
+      ? {
+          ...item,
+          paid,
+          status:
+            item.status === "pending" && item.total > 0 && paid >= item.total
+              ? "confirmed"
+              : item.status,
+        }
+      : item,
+  );
+  db.invoices = db.invoices.map((invoice) => {
+    if (invoice.bookingId !== booking.id || invoice.status === "cancelled") return invoice;
+    const invoicePaid = Math.min(invoice.total, invoice.paid + payment.amount);
+    return {
+      ...invoice,
+      paid: invoicePaid,
+      status: resolveInvoiceStatus({ ...invoice, paid: invoicePaid }),
+    };
+  });
+  log(db, "payment", "create", `Paiement Stripe ${payment.amount} TND · ${booking.reference}`);
+  commit(db);
+  return { ok: true, data: { payment, duplicate: false } };
+}
+
 export function generateInvoice(bookingId: string): Result<Invoice> {
   const db = clone();
   const booking = db.bookings.find((item) => item.id === bookingId);
