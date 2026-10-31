@@ -2,7 +2,7 @@
 
 **Travel operations, under control** — a mobile-first PWA for bookings, hotels, clients, B2B agencies, payments and invoices, with a local analytics copilot, an optional Gemini layer, an optional Stripe checkout, and full offline mode.
 
-> **Status snapshot — 27 October 2026.** Everything described in [What works today](#1-what-works-today) is implemented and manually verified against the Docker stack. Optional Stripe and Gemini calls require API keys and were exercised with local mocks/signature tests, not live accounts.
+> **Status snapshot — 31 October 2026.** Everything described in [What works today](#1-what-works-today) is implemented and manually verified against the Docker stack. Stripe Checkout was exercised with a real test-mode session (EUR; the French test account rejects TND). Gemini was verified live from the container with `gemini-3.1-flash-lite`. The optional daily-briefing rewrite was verified live through Groq; it needs no key to work locally.
 >
 > **The product is local-first by design.** Domain edits happen in the browser (`localStorage`); MongoDB receives an explicit snapshot through **Push**/**Restore**. Finance can start a server-side Stripe Checkout for a booking and reconciles the result locally. The other per-collection CRUD and seed routes are not called by the UI; they exist for automation, integrations and the next persistence phase.
 
@@ -10,9 +10,11 @@
 
 | Document | Contents |
 | --- | --- |
+| [`HANDOFF.md`](HANDOFF.md) | Current state, run book, verified behaviour, gotchas, next tasks |
 | [`docs/BLUEPRINT.md`](docs/BLUEPRINT.md) | French functional reference: personas, rules, CRUD matrix, ERD |
 | [`docs/USER_STORIES.md`](docs/USER_STORIES.md) | Epics, acceptance criteria, status, backlog, free APIs, delivery order |
 | [`docs/BACKEND_PLAN.md`](docs/BACKEND_PLAN.md) | Backend decisions: auth, workspaces, Stripe, Gemini |
+| [`docs/UMRAH.md`](docs/UMRAH.md) | Umrah module: APIs, data model, flows |
 
 ---
 
@@ -50,6 +52,7 @@
 | **B2B agencies** | CRUD, 0–50 % commission guard, activation requires a contract date, suspend/reactivate, delete guard, volumes/revenue/commission stats, attached clients and bookings | Browser |
 | **Finance** | Payments list, invoice list, search, record payment (cash, transfer, agency credit or hosted Stripe Checkout), mark invoice paid/sent/cancelled, overdue status, printable invoice, VAT summary | Browser + optional Stripe |
 | **Copilot** | Offline heuristics (forecasts, pricing, cancellation risk, business insights, Q&A) plus optional Gemini enrichment with local fallback | Browser + optional Gemini |
+| **Daily briefing** | Five priority actions rebuilt server-side from the workspace; local by default, optional anonymised rewrite through Groq/OpenAI | Browser + optional model |
 | **Accounts** | Register, login, logout, current user, 7-day JWT cookie, scrypt hashes, default admin seeding, admin/operations roles | MongoDB `users` |
 | **Backend persistence** | Health check, full snapshot read, admin snapshot push, admin/API-token seed reset, tenant-scoped CRUD | MongoDB |
 | **Payments** | Stripe Checkout session for a booking balance, started from Finance → Encaisser; status retrieval and local reconciliation on return; optional signed webhook | Stripe + MongoDB + Browser |
