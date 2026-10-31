@@ -45,6 +45,7 @@ export type IconName =
   | "info"
   | "plane"
   | "compass"
+  | "moon"
   | "shield"
   | "bell"
   | "user"
@@ -301,6 +302,11 @@ const paths: Record<IconName, ReactNode> = {
     </>
   ),
   menu: <path d="M4 7h16M4 12h16M4 17h16" />,
+  moon: (
+    <>
+      <path d="M20.5 14.6A8.5 8.5 0 1 1 9.4 3.5a7 7 0 0 0 11.1 11.1z" />
+    </>
+  ),
 };
 
 export interface IconProps extends SVGProps<SVGSVGElement> {

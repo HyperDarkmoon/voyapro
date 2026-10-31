@@ -175,7 +175,7 @@ function Sidebar({ pathname, user }: { pathname: string; user: AuthUser | null }
 
       <div className="mt-5 px-3 text-[10px] font-semibold tracking-[0.16em] text-muted uppercase">Business</div>
       <nav className="mt-2 space-y-0.5">
-        {MAIN_NAV.filter((item) => ["/agencies", "/finance"].includes(item.href)).map((item) => (
+        {MAIN_NAV.filter((item) => ["/agencies", "/finance", "/umrah"].includes(item.href)).map((item) => (
           <NavLink key={item.href} item={item} pathname={pathname} />
         ))}
       </nav>

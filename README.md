@@ -53,6 +53,7 @@
 | **Finance** | Payments list, invoice list, search, record payment (cash, transfer, agency credit or hosted Stripe Checkout), mark invoice paid/sent/cancelled, overdue status, printable invoice, VAT summary | Browser + optional Stripe |
 | **Copilot** | Offline heuristics (forecasts, pricing, cancellation risk, business insights, Q&A) plus optional Gemini enrichment with local fallback | Browser + optional Gemini |
 | **Daily briefing** | Five priority actions rebuilt server-side from the workspace; local by default, optional anonymised rewrite through Groq/OpenAI | Browser + optional model |
+| **Umrah** | Hijri date (Umm al-Qura), prayer times for Makkah and Madinah, qibla from the device or Tunis, persisted rites/documents checklist, cached for offline use | Browser + Aladhan |
 | **Accounts** | Register, login, logout, current user, 7-day JWT cookie, scrypt hashes, default admin seeding, admin/operations roles | MongoDB `users` |
 | **Backend persistence** | Health check, full snapshot read, admin snapshot push, admin/API-token seed reset, tenant-scoped CRUD | MongoDB |
 | **Payments** | Stripe Checkout session for a booking balance, started from Finance → Encaisser; status retrieval and local reconciliation on return; optional signed webhook | Stripe + MongoDB + Browser |
@@ -64,7 +65,8 @@
 - `/` renders **`LandingView`** for anonymous visitors and **`DashboardView`** once a session exists. The app sidebar, mobile header and navigation are hidden on the landing page.
 - `/register` creates an account (name, unique email, password ≥ 8 characters with a letter and a digit), starts a session and redirects into the app.
 - `/login` verifies credentials and starts a session.
-- `/settings` shows the account panel, session state, PWA controls, local data counters, JSON export, cache clearing, demo reset and the backend panel. **Logout is in Settings → Compte & session.**
+- `/settings` shows the account panel, session state, PWA controls, local data counters, JSON export, cache clearing, demo reset and the backend panel. **Logout is also available from the sidebar account row and the mobile “Plus” sheet.**
+- `/umrah` is the Omra preparation screen: Hijri date, prayer times for Makkah and Madinah, qibla and the pilgrim checklist. It is reachable from the **Omra** navigation entry.
 - No password change, password reset or email verification endpoint exists yet (see [TODOs](#12-known-limitations-and-todos)).
 
 ### 1.3 Dashboard
@@ -444,6 +446,7 @@ All routes are **Next.js route handlers** under `src/app/api`. There is no separ
 | `DELETE` | `/api/{collection}/{id}` | session | Delete one record |
 | `POST` | `/api/ai/ask` | session | Gemini answer from workspace aggregates |
 | `POST` | `/api/reservations/briefing` | session | Daily briefing rebuilt server-side, optionally rephrased |
+| `GET` | `/api/umrah/times` | public | Prayer times for Makkah and Madinah (Aladhan, 1 h in-memory cache) |
 | `POST` | `/api/payments/checkout` | session | Create a Stripe Checkout Session |
 | `GET` | `/api/payments/checkout?sessionId=...` | session | Retrieve a Checkout Session |
 | `POST` | `/api/webhooks/stripe` | Stripe signature | Record paid Checkout Sessions idempotently |
@@ -826,11 +829,12 @@ PowerShell 5.1 note: send JSON files with `curl.exe --data-binary "@payload.json
 | **Stripe API** | Outbound | `GET https://api.stripe.com/v1/checkout/sessions/{id}` | Bearer secret | 10 s | `GET /api/payments/checkout` |
 | **Stripe webhooks** | Inbound | `POST /api/webhooks/stripe` | `Stripe-Signature` HMAC-SHA256 | 300 s tolerance | Stripe → app |
 | **Gemini API** | Outbound | `POST https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent` | `x-goog-api-key` | 12 s | `POST /api/ai/ask` |
+| **Aladhan** | Outbound | `GET https://api.aladhan.com/v1/timingsByCity` | None | 8 s | `GET /api/umrah/times` |
 | **Google Fonts** | Build time | `next/font/google` fetch of Geist / Geist Mono | None | Next build | Typography; self-hosted after build |
 | **npm registry** | Install/build | Package downloads | None | npm defaults | Dependencies |
 | **Docker Hub** | Build/start | `node:24-alpine`, `mongo:7.0`, `mongo-express:1.0.2`, `docker/dockerfile:1` | None | Docker defaults | Images |
 
-There are **no other outbound calls at runtime**: no analytics, no telemetry, no CDN, no maps, no email provider. `NEXT_TELEMETRY_DISABLED=1` is set in the Docker image.
+Beyond the services above there are **no other outbound calls at runtime**: no analytics, no telemetry, no CDN, no maps, no email provider. `NEXT_TELEMETRY_DISABLED=1` is set in the Docker image.
 
 ### 6.2 Stripe
 
@@ -867,7 +871,14 @@ There are **no other outbound calls at runtime**: no analytics, no telemetry, no
 - Before the call, client names, booking references, dates and amounts are replaced by `[[C1]]` / `[[R1]]` / `[[D1]]` / `[[N1]]` tokens (`src/lib/briefing-tokens.ts`). Hotel and city names stay, like for the copilot.
 - The answer is accepted only if every line carries back exactly the same tokens and digits, with no `transfert`/`virement` wording. Any drift, timeout or provider error returns the local lines with `source: "local"`.
 
-### 6.5 Not consumed yet
+### 6.5 Aladhan (Omra)
+
+- `GET /api/umrah/times` is public and cached in memory for one hour.
+- It calls `timingsByCity?city=Makkah|Madinah&country=Saudi Arabia&method=4` (Umm al-Qura) with an 8 s timeout; both cities are fetched in parallel.
+- Prayer times are non-personal data. The client stores the last payload in `localStorage` (`voyapro.umrah.times.v1`), so the screen keeps showing times offline; the Hijri date and qibla are computed on the device, with no call.
+- Nusuk permits, Rawdah booking and the Saudi eVisa have **no public API**. They remain checklist items and are never automated.
+
+### 6.6 Not consumed yet
 
 Planned integrations from `docs/USER_STORIES.md` — Open-Meteo, Nager.Date/`date-holidays`, Frankfurter, REST Countries, Nominatim/OSM, OSRM, Brevo/Resend, Upstash Redis, Sentry, `pdf-lib`, `qrcode`, `ical-generator`/`node-ical`, `Recharts`, `fuse.js`, `papaparse`, `tesseract.js` — are **not** installed or called. They are roadmap items, not current dependencies.
 
@@ -1228,6 +1239,7 @@ src/
       payments/checkout/route.ts   Stripe Checkout (POST/GET)
       seed/route.ts                demo reset
       sync/route.ts                admin snapshot push
+      umrah/times/route.ts         cached Aladhan proxy
       webhooks/stripe/route.ts     signed webhook
     agencies/                      list, new, detail
     assistant/                     copilot
@@ -1238,6 +1250,7 @@ src/
     offline/                       full-screen offline experience
     reservations/                  list, new, detail, edit
     settings/                      account, PWA, backend, data
+    umrah/                         Omra preparation
     layout.tsx page.tsx manifest.ts
   components/                      shell, UI kit, icons, PWA, auth, backend panel
   features/                        domain views
@@ -1251,6 +1264,7 @@ src/
     auth.ts                        roles and public user types
     config.ts                      product identity, storage key, guest profile
     format.ts                      dates, money, labels
+    umrah.ts                       Hijri, qibla, prayer helpers, checklist
     server/
       auth/                        scrypt users, JWT session, guards, schemas
       ai/                          Gemini client, aggregates, rate limit

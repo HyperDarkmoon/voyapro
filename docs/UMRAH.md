@@ -1,7 +1,7 @@
 # Umrah module — research and design
 
-**Status:** first slice in progress. This document records the API research, the data model and the
-decisions, so the feature can grow without redoing the groundwork.
+**Status:** preparation screen shipped (`/umrah`). This document records the API research, the data
+model and the decisions, so the next slices can grow without redoing the groundwork.
 
 ---
 
@@ -124,7 +124,7 @@ rites/documents checklist. It is useful on its own and validates the API plumbin
 
 | Step | Scope |
 | --- | --- |
-| 1 | Préparation screen + Aladhan proxy (this slice) |
+| 1 | ✅ Préparation screen + cached Aladhan proxy (`/umrah`, `/api/umrah/times`) |
 | 2 | `UmrahDeparture` domain + CRUD + capacity, in the local store |
 | 3 | Pilgrim file (passport/visa/permit) + rooming list + document expiry alerts |
 | 4 | Pricing by room type, link to bookings/invoices, agency commission |

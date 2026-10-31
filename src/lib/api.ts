@@ -1,5 +1,6 @@
 import type { AuthUser, LoginInput, RegisterInput } from "./auth";
 import type { Database } from "./types";
+import type { UmrahTimesPayload } from "./umrah";
 
 export interface BackendFeatures {
   payments: { provider: "stripe"; enabled: boolean };
@@ -181,4 +182,9 @@ export async function logoutAccount(): Promise<void> {
 export async function fetchCurrentUser(): Promise<AuthUser | null> {
   const result = await request<{ user: AuthUser | null }>("/api/auth/me");
   return result.user;
+}
+
+/** Prayer times for Makkah and Madinah, served by the cached Umrah proxy. */
+export function fetchUmrahTimes(): Promise<UmrahTimesPayload> {
+  return request<UmrahTimesPayload>("/api/umrah/times");
 }

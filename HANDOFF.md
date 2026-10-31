@@ -1,7 +1,7 @@
 # VoyaPro — Handoff
 
 **Last updated:** 31 October 2026
-**Branch:** `dev` — in sync with `origin/dev` (`4864523`)
+**Branch:** `dev` — four commits ahead of `origin/dev` (`4864523`): docs, logout, landing, Umrah
 **Stack:** Next.js 16 (App Router, Turbopack) · TypeScript · Tailwind 4 · MongoDB 7 · Docker Compose
 
 This document is the short path for someone picking the project up. The long references are
@@ -16,23 +16,25 @@ spec), [`docs/BACKEND_PLAN.md`](docs/BACKEND_PLAN.md) (backend decisions) and
 | Area | State |
 | --- | --- |
 | Local-first domain (bookings, hotels, clients, agencies, finance) | ✅ Working, editable offline, persisted in `localStorage` |
-| Accounts (register / login / JWT cookie / roles / logout) | ✅ Working — logout exists on `/settings`, **not yet in the nav** |
+| Accounts (register / login / JWT cookie / roles / logout) | ✅ Working — `/settings`, sidebar account row and mobile “Plus” sheet |
 | Mongo persistence | ✅ Explicit snapshot push / restore from Settings |
 | Stripe Checkout | ✅ Hosted session from Finance → Encaisser, return-flow confirmation, server-side reconciliation, optional webhook |
 | Gemini copilot | ✅ `gemini-3.1-flash-lite`, anonymised aggregates, local fallback |
 | Daily briefing | ✅ Local by default, optional rewrite by Groq/OpenAI with tokenised PII |
 | MiniLM hotel recommendation | ✅ In-browser embeddings, filtered by real availability |
 | PWA / offline | ✅ Installable, service worker, offline page |
-| Umrah | 🚧 Design + research only — see `docs/UMRAH.md` |
+| Umrah | ✅ Preparation screen: Hijri, prayer times Makkah/Madinah, qibla, persisted checklist, offline cache. Departures/pilgrim files are still roadmap — see `docs/UMRAH.md` |
 
-Recent work (all pushed):
+Recent work (newest first):
 
 ```
+feat(umrah): add the preparation screen with cached prayer times
+b3a8e87 feat(landing): animate the landing page with local SVG destinations
+475972f feat(shell): add logout to the sidebar and mobile sheet
+d7b91c3 docs: add handoff run book and Umrah API research
 4864523 fix(bookings): only recommend hotels with free rooms for the dates
 a06ca5f fix(ai): authenticate and anonymise the daily briefing
 f356077 fix(ai): default to gemini-3.1-flash-lite, the id that answers in time
-2a9b0a1 fix(api): explain Stripe currency and key rejections in French
-… 7 Stripe/frontend commits (e4f0168 → c65e9ed, a9231f1, 0f7ae68, 2b11cee, e6d655c)
 ```
 
 ---
@@ -146,11 +148,10 @@ snapshot (`/api/sync`), Stripe and AI. Keep that boundary when adding features.
 
 ## 7. Next tasks (in order)
 
-1. **Logout in the navigation** — sidebar account block + mobile “Plus” sheet, redirect to `/`.
-2. **Landing page** — motion (fade/slide-in, floating cards, animated counters) and local pictures;
-   keep it lightweight, `prefers-reduced-motion` aware.
-3. **Umrah module** — start from `docs/UMRAH.md`: data model, package builder, prayer times/Hijri
-   via Aladhan, rites checklist, documents and visa reminders.
+1. **Umrah departures** — implement the `UmrahDeparture` / `Pilgrim` model from `docs/UMRAH.md`
+   in the local store (capacity, room types, passport expiry), then link each departure to bookings.
+2. **Pilgrim documents** — visa/Nusuk/permit status, expiry alerts, rooming list, printable dossier.
+3. **Umrah programme** — ziyarat stops, transport, pricing per room type, agency commission.
 4. **Backlog** — password reset/change, invoice PDF, per-user rate-limit store, Stripe webhook secret
    in production, E2E tests.
 
@@ -167,3 +168,4 @@ snapshot (`/api/sync`), Stripe and AI. Keep that boundary when adding features.
 | Webhook `503` | `STRIPE_WEBHOOK_SECRET` empty (expected locally) |
 | Briefing answers `source: "local"` | No `GROQ_API_KEY`/`OPENAI_API_KEY`, or the model drifted from the tokens |
 | MiniLM first run is slow | One-time model download from Hugging Face; cached afterwards |
+| Umrah times unavailable | Aladhan unreachable and no cached payload yet; Hijri and qibla still work offline |
