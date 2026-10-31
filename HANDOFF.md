@@ -111,6 +111,13 @@ Two practical notes:
 - MiniLM recommendation: browser download, three scored hotels, budget and availability respected.
 - Stripe: session creation tested with test keys; success-return confirmation tested with a mocked
   API and with the real session id; replay is idempotent.
+- Logout: sidebar icon and mobile “Plus” sheet both clear the session (`/api/auth/me` → `user: null`),
+  show the toast and land on `/`.
+- Landing: hero orbs, marquee, three SVG destination cards, scroll reveal opacity 0 → 1, reduced-motion
+  respected, zero console errors.
+- Umrah: `/api/umrah/times` → `source=aladhan` (Fajr 05:06, Hijri 20 Joumada al-oula 1448); checklist
+  toggles persist in `localStorage` and survive reload; the container serves `/umrah` with no console
+  errors, even with the service worker cache cleared first.
 
 ---
 

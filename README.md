@@ -1191,7 +1191,7 @@ Then drop the test database in `mongosh`. `AUTO_SEED=false` must leave it empty;
 
 | Phase | Scope | Why it matters |
 | --- | --- | --- |
-| **P0 — Shipped** | Local MVP, auth, tenant scoping, snapshot sync, auto-seed, default admin, landing page, Stripe Checkout + webhooks, Gemini copilot, PWA, one-command launch | A coherent, demoable product today |
+| **P0 — Shipped** | Local MVP, auth, tenant scoping, snapshot sync, auto-seed, default admin, landing page, Stripe Checkout + webhooks, Gemini copilot, PWA, Umrah preparation (prayer times, qibla, checklist), one-command launch | A coherent, demoable product today |
 | **P1 — Trust** | Wire bookings/payments/invoices to the server, optimistic concurrency (`version`/`If-Match`), workspace onboarding, invitations, per-action roles, audit log, tests + CI | Safe multi-user use without lost writes |
 | **P2 — Money** | Server-side PDF + QR, email delivery (Brevo/Resend), reminder ladder, aging/dunning, credit notes, payment allocation | Collect cash without manual work |
 | **P3 — Revenue** | Calendar + drag, holds with expiry, seasonal/date-range rates, room types, block-outs, min-stay/CTA/CTD, apply price advice everywhere | Sell the right room at the right price |
