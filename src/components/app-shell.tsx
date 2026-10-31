@@ -2,10 +2,10 @@
 
 import Link from "next/link";
 import type { Route } from "next";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
 import { Icon, type IconName } from "./icons";
-import { Avatar, Sheet, asRoute, cn } from "./ui";
+import { Avatar, Sheet, asRoute, cn, useToast } from "./ui";
 import { Bootstrap, OfflineBanner, SyncChip } from "./pwa";
 import { useAuth } from "./auth-provider";
 import { AUTH_ROLE_LABELS, type AuthUser } from "@/lib/auth";
@@ -25,6 +25,7 @@ const MAIN_NAV: NavItem[] = [
   { href: "/clients", label: "Clients", icon: "users", description: "Fiches & historique" },
   { href: "/agencies", label: "Agences", icon: "compass", description: "Partenaires B2B" },
   { href: "/finance", label: "Finances", icon: "wallet", description: "Paiements & factures" },
+  { href: "/umrah", label: "Omra", icon: "moon", description: "Préparation & rites" },
   { href: "/assistant", label: "Copilote IA", icon: "sparkles", description: "Analyses & prévisions" },
   { href: "/settings", label: "Réglages", icon: "settings", description: "PWA & données" },
 ];
@@ -104,6 +105,54 @@ function NavLink({
   );
 }
 
+function LogoutButton({ onDone, compact = false }: { onDone?: () => void; compact?: boolean }) {
+  const { logout } = useAuth();
+  const toast = useToast();
+  const router = useRouter();
+  const [pending, setPending] = useState(false);
+
+  async function handleLogout() {
+    setPending(true);
+    try {
+      await logout();
+      onDone?.();
+      toast("Vous êtes déconnecté.");
+      router.replace("/");
+    } catch (cause) {
+      toast(cause instanceof Error ? cause.message : "Déconnexion impossible.", "danger");
+    } finally {
+      setPending(false);
+    }
+  }
+
+  if (compact) {
+    return (
+      <button
+        type="button"
+        onClick={handleLogout}
+        disabled={pending}
+        aria-label="Se déconnecter"
+        title="Se déconnecter"
+        className="grid size-8 shrink-0 place-items-center rounded-lg text-muted ring-1 ring-line transition hover:bg-white hover:text-ink disabled:opacity-50"
+      >
+        <Icon name="logout" size={14} />
+      </button>
+    );
+  }
+
+  return (
+    <button
+      type="button"
+      onClick={handleLogout}
+      disabled={pending}
+      className="inline-flex h-8 w-full items-center justify-center gap-1.5 rounded-lg bg-white px-2.5 text-[11px] font-semibold text-ink-soft ring-1 ring-line transition hover:text-ink disabled:opacity-50"
+    >
+      <Icon name="logout" size={12} />
+      {pending ? "Déconnexion…" : "Se déconnecter"}
+    </button>
+  );
+}
+
 function Sidebar({ pathname, user }: { pathname: string; user: AuthUser | null }) {
   const displayName = user?.name ?? "Se connecter";
   const displayRole = user ? AUTH_ROLE_LABELS[user.role] : "Mode local · sans compte";
@@ -149,17 +198,20 @@ function Sidebar({ pathname, user }: { pathname: string; user: AuthUser | null }
       </div>
 
       <div className="mt-auto space-y-2 pt-4">
-        <Link
-          href={asRoute(accountHref)}
-          className="flex items-center gap-2.5 rounded-xl px-2 py-2 transition hover:bg-ink/[0.03]"
-        >
-          <Avatar name={user?.name ?? GUEST_PROFILE.name} tone={0} size="sm" />
-          <span className="min-w-0 flex-1">
-            <span className="block truncate text-[12px] font-semibold text-ink">{displayName}</span>
-            <span className="block truncate text-[10px] text-muted">{displayRole}</span>
-          </span>
-          <Icon name={user ? "settings" : "logout"} size={15} className="text-muted" />
-        </Link>
+        <div className="flex items-center gap-1.5">
+          <Link
+            href={asRoute(accountHref)}
+            className="flex min-w-0 flex-1 items-center gap-2.5 rounded-xl px-2 py-2 transition hover:bg-ink/[0.03]"
+          >
+            <Avatar name={user?.name ?? GUEST_PROFILE.name} tone={0} size="sm" />
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-[12px] font-semibold text-ink">{displayName}</span>
+              <span className="block truncate text-[10px] text-muted">{displayRole}</span>
+            </span>
+            <Icon name={user ? "settings" : "logout"} size={15} className="text-muted" />
+          </Link>
+          {user && <LogoutButton compact />}
+        </div>
         <div className="flex items-center justify-between px-2">
           <SyncChip />
           <span className="text-[9.5px] text-muted">v0.3 · comptes</span>
@@ -322,6 +374,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             {accountLabel}
           </Link>
         </div>
+        {user && (
+          <div className="mt-2">
+            <LogoutButton onDone={() => setMoreOpen(false)} />
+          </div>
+        )}
       </Sheet>
     </div>
   );
