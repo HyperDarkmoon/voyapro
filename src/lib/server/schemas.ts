@@ -146,6 +146,7 @@ export const outboxSchema = z
 
 export const databaseSchema: z.ZodType<Database> = z
   .object({
+    umrah: z.record(z.string(), z.string().max(20000)).optional(),
     version: z.number().int().nonnegative(),
     clients: z.array(clientSchema),
     agencies: z.array(agencySchema),

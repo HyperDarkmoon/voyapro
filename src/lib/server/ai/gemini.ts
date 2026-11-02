@@ -100,7 +100,7 @@ function parseAnswer(raw: string): CopilotAnswer {
   };
 }
 
-export async function askGemini(question: string, context: unknown): Promise<CopilotAnswer> {
+export async function askGemini(question: string, context: unknown, systemPrompt = SYSTEM_PROMPT): Promise<CopilotAnswer> {
   const apiKey = process.env.GEMINI_API_KEY?.trim();
   if (!apiKey) throw new Error("Le copilote Gemini n’est pas configuré.");
 
@@ -121,7 +121,7 @@ export async function askGemini(question: string, context: unknown): Promise<Cop
     cache: "no-store",
     signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     body: JSON.stringify({
-      system_instruction: { parts: [{ text: SYSTEM_PROMPT }] },
+      system_instruction: { parts: [{ text: systemPrompt }] },
       contents: [{ role: "user", parts: [{ text: prompt }] }],
       generationConfig: {
         temperature: 0.35,

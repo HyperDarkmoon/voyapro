@@ -1,4 +1,4 @@
-import { access, cp, mkdir } from "node:fs/promises";
+import { access, cp, mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 const root = process.cwd();
@@ -15,6 +15,10 @@ await cp(path.join(root, "public"), path.join(standalone, "public"), {
   recursive: true,
   force: true,
 });
+const buildId = (await readFile(path.join(root, ".next", "BUILD_ID"), "utf8")).trim();
+const workerPath = path.join(standalone, "public", "sw.js");
+const worker = await readFile(workerPath, "utf8");
+await writeFile(workerPath, worker.replace("__BUILD_ID__", buildId));
 await mkdir(path.join(standalone, ".next"), { recursive: true });
 await cp(path.join(root, ".next", "static"), path.join(standalone, ".next", "static"), {
   recursive: true,

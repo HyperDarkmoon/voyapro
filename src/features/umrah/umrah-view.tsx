@@ -1,6 +1,15 @@
 "use client";
 
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import Image from "next/image";
+import {
+  UmrahGuide,
+  UmrahResourcesPanel,
+  UmrahJournal,
+  UmrahDiscover,
+} from "./umrah-studio";
+import { offlineCityTimes } from "@/lib/prayer-offline";
+import { setUmrahValue, useDatabase } from "@/lib/store";
 import { Icon } from "@/components/icons";
 import {
   Badge,
@@ -24,8 +33,6 @@ import {
   parseChecklist,
   qiblaBearing,
   readChecklistSnapshot,
-  subscribeChecklist,
-  writeChecklist,
   type CityTimes,
   type UmrahTimesPayload,
 } from "@/lib/umrah";
@@ -37,7 +44,11 @@ const SERVER_SNAPSHOT = () => false;
 
 /** True after hydration, false during SSR and the hydration render. */
 function useMounted(): boolean {
-  return useSyncExternalStore(NO_SUBSCRIPTION, CLIENT_SNAPSHOT, SERVER_SNAPSHOT);
+  return useSyncExternalStore(
+    NO_SUBSCRIPTION,
+    CLIENT_SNAPSHOT,
+    SERVER_SNAPSHOT,
+  );
 }
 
 function readCache(): UmrahTimesPayload | null {
@@ -45,7 +56,8 @@ function readCache(): UmrahTimesPayload | null {
     const raw = window.localStorage.getItem(UMRAH_CACHE_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as UmrahTimesPayload;
-    if (!parsed?.cities?.makkah?.timings || !parsed?.cities?.madinah?.timings) return null;
+    if (!parsed?.cities?.makkah?.timings || !parsed?.cities?.madinah?.timings)
+      return null;
     return parsed;
   } catch {
     return null;
@@ -63,10 +75,19 @@ function writeCache(payload: UmrahTimesPayload) {
 function timeLabel(iso: string): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return "";
-  return new Intl.DateTimeFormat("fr-FR", { hour: "2-digit", minute: "2-digit" }).format(date);
+  return new Intl.DateTimeFormat("fr-FR", {
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(date);
 }
 
-function PrayerCard({ city }: { city: CityTimes }) {
+function PrayerCard({
+  city,
+  estimated = false,
+}: {
+  city: CityTimes;
+  estimated?: boolean;
+}) {
   const clock = clockInZone(city.timezone, new Date());
   const next = nextPrayer(city.timings, clock);
 
@@ -78,7 +99,7 @@ function PrayerCard({ city }: { city: CityTimes }) {
           <p className="mt-0.5 text-[10.5px] text-muted">{city.hijri.label}</p>
         </div>
         <Badge tone="brand" dot>
-          Heure locale
+          {estimated ? "Estimation locale" : "Heure locale"}
         </Badge>
       </div>
 
@@ -86,10 +107,20 @@ function PrayerCard({ city }: { city: CityTimes }) {
         {PRAYERS.map((prayer) => {
           const active = next?.key === prayer.key && !next.tomorrow;
           return (
-            <li key={prayer.key} className="flex items-center justify-between gap-2 py-1.5">
-              <span className={cn("text-[12.5px]", active ? "font-semibold text-brand-800" : "text-ink-soft")}>
+            <li
+              key={prayer.key}
+              className="flex items-center justify-between gap-2 py-1.5"
+            >
+              <span
+                className={cn(
+                  "text-[12.5px]",
+                  active ? "font-semibold text-brand-800" : "text-ink-soft",
+                )}
+              >
                 {prayer.label}
-                <span className="ml-1.5 text-[9.5px] font-normal text-muted">{prayer.note}</span>
+                <span className="ml-1.5 text-[9.5px] font-normal text-muted">
+                  {prayer.note}
+                </span>
               </span>
               <span className="flex items-center gap-1.5">
                 {active && (
@@ -114,7 +145,8 @@ function PrayerCard({ city }: { city: CityTimes }) {
       <p className="mt-2.5 flex items-center gap-1.5 border-t border-line/70 pt-2.5 text-[10px] text-muted">
         <Icon name="clock" size={11} />
         Lever {city.timings.sunrise}
-        {next && ` · ${next.label}${next.tomorrow ? " demain" : ""} à ${next.at}`}
+        {next &&
+          ` · ${next.label}${next.tomorrow ? " demain" : ""} à ${next.at}`}
       </p>
     </Card>
   );
@@ -134,11 +166,33 @@ function QiblaCard({
   const degrees = Math.round(bearing);
   return (
     <Card className="p-4">
-      <SectionHeading title="Qibla" hint={`${label} · ${degrees}° depuis le nord`} />
+      <SectionHeading
+        title="Qibla"
+        hint={`${label} · ${degrees}° depuis le nord`}
+      />
       <div className="flex items-center gap-4">
-        <svg viewBox="0 0 120 120" className="size-[108px] shrink-0" role="img" aria-label={`Qibla à ${degrees} degrés`}>
-          <circle cx="60" cy="60" r="54" fill="#f8faf8" stroke="#e3e8e3" strokeWidth="1.5" />
-          <circle cx="60" cy="60" r="42" fill="none" stroke="#eef1ec" strokeWidth="1" />
+        <svg
+          viewBox="0 0 120 120"
+          className="size-[108px] shrink-0"
+          role="img"
+          aria-label={`Qibla à ${degrees} degrés`}
+        >
+          <circle
+            cx="60"
+            cy="60"
+            r="54"
+            fill="#f8faf8"
+            stroke="#e3e8e3"
+            strokeWidth="1.5"
+          />
+          <circle
+            cx="60"
+            cy="60"
+            r="42"
+            fill="none"
+            stroke="#eef1ec"
+            strokeWidth="1"
+          />
           {Array.from({ length: 12 }).map((_, index) => {
             const angle = (index * 30 * Math.PI) / 180;
             const inner = index % 3 === 0 ? 48 : 50;
@@ -160,21 +214,40 @@ function QiblaCard({
               />
             );
           })}
-          <text x="60" y="12" textAnchor="middle" fontSize="8" fontWeight="700" fill="#0a6659">
+          <text
+            x="60"
+            y="12"
+            textAnchor="middle"
+            fontSize="8"
+            fontWeight="700"
+            fill="#0a6659"
+          >
             N
           </text>
           <g transform={`rotate(${bearing} 60 60)`}>
-            <path d="M60 64V30" stroke="#0a6659" strokeWidth="2.5" strokeLinecap="round" />
+            <path
+              d="M60 64V30"
+              stroke="#0a6659"
+              strokeWidth="2.5"
+              strokeLinecap="round"
+            />
             <path d="M60 22l-5.5 11h11z" fill="#0a6659" />
             <path d="M60 96l-4.5-9h9z" fill="#ef7059" opacity="0.75" />
-            <path d="M60 88V74" stroke="#ef7059" strokeWidth="2" strokeLinecap="round" opacity="0.75" />
+            <path
+              d="M60 88V74"
+              stroke="#ef7059"
+              strokeWidth="2"
+              strokeLinecap="round"
+              opacity="0.75"
+            />
           </g>
           <circle cx="60" cy="60" r="4" fill="#0a6659" />
           <circle cx="60" cy="60" r="1.6" fill="#ffffff" />
         </svg>
         <div className="min-w-0 flex-1 space-y-2">
           <p className="text-[11px] leading-relaxed text-muted">
-            Orientez le nord du téléphone vers le haut, puis alignez l’aiguille verte.
+            Orientez le nord du téléphone vers le haut, puis alignez l’aiguille
+            verte.
           </p>
           <Button
             size="sm"
@@ -203,7 +276,10 @@ function ChecklistCard({
   checks: Record<string, boolean>;
   onToggle: (id: string) => void;
 }) {
-  const total = CHECKLIST_GROUPS.reduce((sum, group) => sum + group.items.length, 0);
+  const total = CHECKLIST_GROUPS.reduce(
+    (sum, group) => sum + group.items.length,
+    0,
+  );
   const done = CHECKLIST_GROUPS.reduce(
     (sum, group) => sum + group.items.filter((item) => checks[item.id]).length,
     0,
@@ -213,8 +289,12 @@ function ChecklistCard({
     <Card className="p-4">
       <div className="flex items-end justify-between gap-2">
         <div>
-          <p className="text-[15px] font-semibold tracking-[-0.01em] text-ink">Checklist du pèlerin</p>
-          <p className="mt-0.5 text-xs text-muted">Enregistrée sur cet appareil.</p>
+          <p className="text-[15px] font-semibold tracking-[-0.01em] text-ink">
+            Checklist du pèlerin
+          </p>
+          <p className="mt-0.5 text-xs text-muted">
+            Enregistrée sur cet appareil.
+          </p>
         </div>
         <span className="mb-0.5 text-[11px] font-semibold text-brand-700">
           {done}/{total}
@@ -227,7 +307,9 @@ function ChecklistCard({
         return (
           <div key={group.id} className="mt-4 first-of-type:mt-4">
             <div className="flex items-center justify-between gap-2">
-              <p className="text-[12px] font-semibold text-ink">{group.title}</p>
+              <p className="text-[12px] font-semibold text-ink">
+                {group.title}
+              </p>
               <span className="text-[10px] text-muted">
                 {groupDone}/{group.items.length}
               </span>
@@ -263,7 +345,9 @@ function ChecklistCard({
                         >
                           {item.label}
                         </span>
-                        <span className="block text-[10px] leading-snug text-muted">{item.hint}</span>
+                        <span className="block text-[10px] leading-snug text-muted">
+                          {item.hint}
+                        </span>
                       </span>
                     </button>
                   </li>
@@ -279,6 +363,8 @@ function ChecklistCard({
 
 export function UmrahView() {
   const toast = useToast();
+  const db = useDatabase();
+  const [tab, setTab] = useState("guide");
   const mounted = useMounted();
   const [payload, setPayload] = useState<UmrahTimesPayload | null>(null);
   const [fromCache, setFromCache] = useState(false);
@@ -287,7 +373,12 @@ export function UmrahView() {
   const [position, setPosition] = useState(TUNIS);
   const [geo, setGeo] = useState<"idle" | "pending" | "error">("idle");
 
-  const checklistRaw = useSyncExternalStore(subscribeChecklist, readChecklistSnapshot, () => "{}");
+  const checklistRaw = db.umrah?.checklist ?? "{}";
+  useEffect(() => {
+    const legacy = readChecklistSnapshot();
+    if (!db.umrah?.checklist && legacy !== "{}")
+      setUmrahValue("checklist", legacy);
+  }, [db.umrah?.checklist]);
   const checks = useMemo(() => parseChecklist(checklistRaw), [checklistRaw]);
 
   useEffect(() => {
@@ -314,7 +405,9 @@ export function UmrahView() {
       .catch((cause: unknown) => {
         if (cancelled) return;
         setError(
-          cause instanceof Error ? cause.message : "Les horaires sont indisponibles hors ligne.",
+          cause instanceof Error
+            ? cause.message
+            : "Les horaires sont indisponibles hors ligne.",
         );
         setLoading(false);
       });
@@ -334,7 +427,9 @@ export function UmrahView() {
       })
       .catch((cause: unknown) => {
         setError(
-          cause instanceof Error ? cause.message : "Les horaires sont indisponibles hors ligne.",
+          cause instanceof Error
+            ? cause.message
+            : "Les horaires sont indisponibles hors ligne.",
         );
       })
       .finally(() => setLoading(false));
@@ -343,12 +438,18 @@ export function UmrahView() {
   const today = mounted ? new Date() : null;
 
   function toggle(id: string) {
-    writeChecklist({ ...checks, [id]: !checks[id] });
+    setUmrahValue(
+      "checklist",
+      JSON.stringify({ ...checks, [id]: !checks[id] }),
+    );
   }
 
   function locate() {
     if (typeof navigator === "undefined" || !navigator.geolocation) {
-      toast("La géolocalisation n’est pas disponible sur cet appareil.", "danger");
+      toast(
+        "La géolocalisation n’est pas disponible sur cet appareil.",
+        "danger",
+      );
       return;
     }
     setGeo("pending");
@@ -379,118 +480,247 @@ export function UmrahView() {
       }).format(today)
     : "Date du jour";
   const bearing = qiblaBearing(position.lat, position.lng);
+  const todayInSaudi = (date: Date) =>
+    date.toLocaleDateString("en-CA", { timeZone: "Asia/Riyadh" });
+  const freshTimes =
+    payload &&
+    today &&
+    todayInSaudi(new Date(payload.fetchedAt)) === todayInSaudi(today);
+  const displayCities = freshTimes
+    ? payload.cities
+    : today
+      ? {
+          makkah: offlineCityTimes("makkah", today),
+          madinah: offlineCityTimes("madinah", today),
+        }
+      : null;
 
   return (
     <div className="animate-rise space-y-5">
       <PageHeader
         eyebrow="Omra"
-        title="Préparation"
-        subtitle="Dates Hijri, horaires de prière à La Mecque et Médine, qibla et checklist du pèlerin. Tout fonctionne hors ligne après le premier chargement."
+        title="Voyager avec le cœur"
+        subtitle="Votre compagnon d’Omra. Préparez le départ, suivez les rites et retrouvez vos repères à chaque étape."
         action={<Badge tone="brand">Makkah · Médine</Badge>}
       />
 
-      <Card className="cover-sea relative overflow-hidden p-5 text-white">
-        <Icon
-          name="moon"
-          size={150}
-          className="pointer-events-none absolute -top-8 -right-6 text-white/10"
+      <div className="relative isolate overflow-hidden rounded-3xl bg-brand-950 p-6 text-white sm:p-8">
+        <Image
+          unoptimized
+          src="/images/makkah.jpg"
+          alt="La Kaaba et les pèlerins à La Mecque"
+          fill
+          priority
+          sizes="(max-width: 1024px) 100vw, 1100px"
+          className="-z-20 object-cover object-center"
         />
-        <div className="relative">
-          <p className="text-[9.5px] font-semibold tracking-[0.18em] text-white/55 uppercase">
-            Calendrier Umm al-Qura
-          </p>
-          <p className="mt-1.5 text-[24px] leading-tight font-semibold tracking-[-0.03em] sm:text-[28px]">
-            {hijri ?? "…"}
-          </p>
-          <p className="mt-1 text-[11.5px] text-white/65 capitalize">{gregorian}</p>
-          <div className="mt-4 flex flex-wrap items-center gap-2 text-[10px] text-white/70">
-            <span className="rounded-full bg-white/10 px-2.5 py-1 ring-1 ring-white/15">
-              Horaires locaux · UTC+3
-            </span>
-            <span className="rounded-full bg-white/10 px-2.5 py-1 ring-1 ring-white/15">
-              Méthode Umm al-Qura
-            </span>
-            {payload && (
-              <span>
-                {fromCache ? "Cache de" : "Actualisé à"} {timeLabel(payload.fetchedAt)}
-              </span>
-            )}
-          </div>
-        </div>
-      </Card>
-
-      {error && !payload && (
-        <Card className="flex items-start gap-3 p-4">
-          <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-red-50 text-red-600">
-            <Icon name="alert" size={17} />
+        <div className="absolute inset-0 -z-10 bg-gradient-to-r from-brand-950/95 via-brand-950/70 to-brand-950/10" />
+        <p className="text-[10px] font-semibold tracking-[.22em] text-sun uppercase">
+          Une intention. Un chemin.
+        </p>
+        <h2 className="mt-4 max-w-sm text-3xl leading-tight font-medium tracking-tight sm:text-4xl">
+          Chaque étape,
+          <br />
+          en toute sérénité.
+        </h2>
+        <p className="mt-4 max-w-sm text-xs leading-6 text-white/75">
+          Un guide dans votre poche, des repères à vos côtés. Votre progression
+          reste avec vous, même hors ligne.
+        </p>
+        <div className="mt-6 flex flex-wrap gap-2">
+          <Badge tone="brand">{hijri ?? "Calendrier Hijri"}</Badge>
+          <span className="rounded-full bg-white/15 px-3 py-1 text-[10px] text-white/80">
+            La Mecque · Médine
           </span>
-          <div className="min-w-0 flex-1">
-            <p className="text-[12.5px] font-semibold text-ink">Horaires indisponibles</p>
-            <p className="mt-0.5 text-[11px] leading-relaxed text-muted">
-              {error} Vérifiez la connexion, puis réessayez. La qibla et le calendrier Hijri
-              restent calculés sur l’appareil.
-            </p>
-            <Button
-              size="sm"
-              variant="outline"
-              icon="refresh"
-              className="mt-2.5"
-              onClick={() => refresh()}
-              disabled={loading}
-            >
-              Réessayer
-            </Button>
-          </div>
-        </Card>
-      )}
-
-      {!payload && loading && (
-        <div className="grid gap-3 sm:grid-cols-2">
-          <Skeleton className="h-56 rounded-2xl" />
-          <Skeleton className="h-56 rounded-2xl" />
         </div>
-      )}
-
-      {payload && (
-        <div className="grid gap-3 sm:grid-cols-2">
-          <PrayerCard city={payload.cities.makkah} />
-          <PrayerCard city={payload.cities.madinah} />
-        </div>
-      )}
-
-      <div className="grid gap-3 lg:grid-cols-[0.85fr_1.15fr]">
-        <div className="space-y-3">
-          <QiblaCard bearing={bearing} label={position.label} geo={geo} onLocate={locate} />
-          <Card className="flex items-start gap-2.5 p-3.5">
-            <Icon name="info" size={15} className="mt-0.5 shrink-0 text-brand-700" />
-            <p className="text-[10.5px] leading-relaxed text-muted">
-              Le visa saoudien et les permis Nusuk ne disposent pas d’API publique : ils restent à
-              demander sur les portails officiels. VoyaPro suit leur statut, sans les automatiser.
-            </p>
-          </Card>
-        </div>
-        <ChecklistCard checks={checks} onToggle={toggle} />
       </div>
+      <div
+        role="tablist"
+        aria-label="Espace Omra"
+        className="flex gap-1 overflow-x-auto rounded-2xl border border-line bg-white p-1.5"
+      >
+        {[
+          ["guide", "Guide virtuel"],
+          ["preparation", "Préparation"],
+          ["carnet", "Mon carnet"],
+          ["decouvrir", "Découvrir"],
+        ].map(([id, label]) => (
+          <button
+            type="button"
+            key={id}
+            role="tab"
+            aria-selected={tab === id}
+            aria-controls={`umrah-panel-${id}`}
+            id={`umrah-tab-${id}`}
+            tabIndex={tab === id ? 0 : -1}
+            onKeyDown={(event) => {
+              const ids = ["guide", "preparation", "carnet", "decouvrir"];
+              if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
+                event.preventDefault();
+                const next =
+                  ids[
+                    (ids.indexOf(id) + (event.key === "ArrowRight" ? 1 : 3)) % 4
+                  ];
+                setTab(next);
+                document.getElementById(`umrah-tab-${next}`)?.focus();
+              }
+            }}
+            onClick={() => setTab(id)}
+            className={`flex-1 whitespace-nowrap rounded-xl px-4 py-3 text-xs font-semibold transition ${tab === id ? "bg-brand-700 text-white shadow-sm" : "text-muted hover:bg-canvas"}`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      <div
+        role="tabpanel"
+        id={`umrah-panel-${tab}`}
+        aria-labelledby={`umrah-tab-${tab}`}
+      >
+        {tab === "guide" && <UmrahGuide />}
+        {tab === "carnet" && <UmrahJournal />}
+        {tab === "decouvrir" && <UmrahDiscover />}
+        {tab === "preparation" && (
+          <div className="space-y-4">
+            <Card className="cover-sea relative overflow-hidden p-5 text-white">
+              <Icon
+                name="moon"
+                size={150}
+                className="pointer-events-none absolute -top-8 -right-6 text-white/10"
+              />
+              <div className="relative">
+                <p className="text-[9.5px] font-semibold tracking-[0.18em] text-white/55 uppercase">
+                  Calendrier Umm al-Qura
+                </p>
+                <p className="mt-1.5 text-[24px] leading-tight font-semibold tracking-[-0.03em] sm:text-[28px]">
+                  {hijri ?? "…"}
+                </p>
+                <p className="mt-1 text-[11.5px] text-white/65 capitalize">
+                  {gregorian}
+                </p>
+                <div className="mt-4 flex flex-wrap items-center gap-2 text-[10px] text-white/70">
+                  <span className="rounded-full bg-white/10 px-2.5 py-1 ring-1 ring-white/15">
+                    Horaires locaux · UTC+3
+                  </span>
+                  <span className="rounded-full bg-white/10 px-2.5 py-1 ring-1 ring-white/15">
+                    Méthode Umm al-Qura
+                  </span>
+                  {payload && (
+                    <span>
+                      {fromCache ? "Cache du" : "Actualisé le"}{" "}
+                      {new Date(payload.fetchedAt).toLocaleDateString("fr-FR")}{" "}
+                      à {timeLabel(payload.fetchedAt)}
+                    </span>
+                  )}
+                </div>
+              </div>
+            </Card>
 
-      {error && payload && (
-        <p className="px-1 text-[10px] text-coral">
-          Actualisation impossible ({error}) : les horaires en cache restent affichés.
-        </p>
-      )}
+            {error && !payload && (
+              <Card className="flex items-start gap-3 p-4">
+                <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-red-50 text-red-600">
+                  <Icon name="alert" size={17} />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="text-[12.5px] font-semibold text-ink">
+                    Horaires indisponibles
+                  </p>
+                  <p className="mt-0.5 text-[11px] leading-relaxed text-muted">
+                    {error} Vérifiez la connexion, puis réessayez. La qibla et
+                    le calendrier Hijri restent calculés sur l’appareil.
+                  </p>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    icon="refresh"
+                    className="mt-2.5"
+                    onClick={() => refresh()}
+                    disabled={loading}
+                  >
+                    Réessayer
+                  </Button>
+                </div>
+              </Card>
+            )}
 
-      <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-[10px] text-muted">
-        <p>
-          Source : Aladhan (horaires de prière) · calculs Hijri et qibla effectués sur l’appareil.
-        </p>
-        <Button
-          size="sm"
-          variant="ghost"
-          icon="refresh"
-          onClick={() => refresh()}
-          disabled={loading}
-        >
-          {loading ? "Actualisation…" : "Actualiser"}
-        </Button>
+            {!displayCities && loading && (
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Skeleton className="h-56 rounded-2xl" />
+                <Skeleton className="h-56 rounded-2xl" />
+              </div>
+            )}
+
+            {displayCities && (
+              <div className="grid gap-3 sm:grid-cols-2">
+                <PrayerCard
+                  city={displayCities.makkah}
+                  estimated={!freshTimes}
+                />
+                <PrayerCard
+                  city={displayCities.madinah}
+                  estimated={!freshTimes}
+                />
+              </div>
+            )}
+
+            {!freshTimes && (
+              <p className="rounded-xl bg-amber-50 p-3 text-[11px] leading-6 text-amber-900">
+                Horaires indicatifs calculés sur cet appareil pour aujourd’hui
+                (Fajr 18,5°, Asr standard, Isha 90 min / 120 min en Ramadan).
+                Confirmez les horaires auprès de la mosquée locale. Les
+                anciennes données API ne sont pas présentées comme celles du
+                jour.
+              </p>
+            )}
+            <UmrahResourcesPanel />
+            <div className="grid gap-3 lg:grid-cols-[0.85fr_1.15fr]">
+              <div className="space-y-3">
+                <QiblaCard
+                  bearing={bearing}
+                  label={position.label}
+                  geo={geo}
+                  onLocate={locate}
+                />
+                <Card className="flex items-start gap-2.5 p-3.5">
+                  <Icon
+                    name="info"
+                    size={15}
+                    className="mt-0.5 shrink-0 text-brand-700"
+                  />
+                  <p className="text-[10.5px] leading-relaxed text-muted">
+                    Le visa saoudien et les permis Nusuk ne disposent pas d’API
+                    publique : ils restent à demander sur les portails
+                    officiels. VoyaPro suit leur statut, sans les automatiser.
+                  </p>
+                </Card>
+              </div>
+              <ChecklistCard checks={checks} onToggle={toggle} />
+            </div>
+
+            {error && payload && (
+              <p className="px-1 text-[10px] text-coral">
+                Actualisation impossible ({error}) : les horaires en cache
+                restent affichés.
+              </p>
+            )}
+
+            <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-[10px] text-muted">
+              <p>
+                Source : Aladhan (horaires de prière) · calculs Hijri et qibla
+                effectués sur l’appareil.
+              </p>
+              <Button
+                size="sm"
+                variant="ghost"
+                icon="refresh"
+                onClick={() => refresh()}
+                disabled={loading}
+              >
+                {loading ? "Actualisation…" : "Actualiser"}
+              </Button>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

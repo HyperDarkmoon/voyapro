@@ -5,7 +5,7 @@ import { Button, Field, Input, Textarea, cn } from "@/components/ui";
 import { availableRooms } from "@/lib/domain";
 import { formatMoney } from "@/lib/format";
 import { embedQueryAndHotels } from "@/lib/minilm";
-import { recommendHotels, requestText, type ScoredHotel } from "@/lib/recommend";
+import { recommendHotels, recommendHotelsLocally, requestText, type ScoredHotel } from "@/lib/recommend";
 import { useDatabase } from "@/lib/store";
 
 export function StayRecommendation({
@@ -57,6 +57,7 @@ export function StayRecommendation({
     setError(null);
     setStatus("Préparation…");
     try {
+      if (!navigator.onLine) throw new Error("offline");
       const embedded = await embedQueryAndHotels(hotels, text, setStatus);
       const ranked = recommendHotels(hotels, embedded.hotels, embedded.query, nightly);
       const above = ranked.matches.length === 0 && ranked.aboveBudget.length > 0;
@@ -66,9 +67,13 @@ export function StayRecommendation({
       setStatus(null);
       if (results[0]) onPick(results[0].hotel.id);
     } catch {
-      setMatches(null);
-      setStatus(null);
-      setError("Le modèle n’a pas pu être chargé. Vérifiez la connexion, puis relancez.");
+      const ranked = recommendHotelsLocally(hotels, { destination, preferences, budget: nightly });
+      const above = ranked.matches.length === 0;
+      const results = above ? ranked.aboveBudget : ranked.matches;
+      setMatches(results);
+      setOverBudget(above);
+      setStatus("Sélection locale par destination, équipements et budget · sans modèle téléchargé.");
+      if (results[0]) onPick(results[0].hotel.id);
     } finally {
       setPending(false);
     }
@@ -79,7 +84,7 @@ export function StayRecommendation({
       <div>
         <p className="text-[12.5px] font-semibold text-ink">Recommandation du séjour</p>
         <p className="mt-0.5 text-[11.5px] leading-relaxed text-muted">
-          MiniLM compare la demande aux hôtels ouverts qui ont encore des chambres sur ces dates. Le premier résultat remplit le champ Hôtel ; vous pouvez en choisir un autre. Le modèle se télécharge une fois, puis reste en cache sur l’appareil.
+          Comparez votre demande aux hôtels ouverts et disponibles. MiniLM enrichit la recherche en ligne ; une sélection par destination, équipements et budget reste disponible hors connexion. Le premier résultat remplit le champ Hôtel.
         </p>
       </div>
       <div className="grid grid-cols-2 gap-3">

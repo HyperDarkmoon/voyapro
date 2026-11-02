@@ -7,12 +7,11 @@ import {
   ApiError,
   createStripeCheckout,
   fetchBackendHealth,
-  pushDatabase,
   type StripeCheckoutSession,
 } from "@/lib/api";
 import { PAYMENT_METHODS } from "@/lib/domain";
 import { formatMoney } from "@/lib/format";
-import { recordPayment, useDatabase } from "@/lib/store";
+import { recordPayment, flushOutbox, getSyncError, useDatabase } from "@/lib/store";
 import type { Booking, PaymentMethod } from "@/lib/types";
 
 const METHOD_ICONS: Record<PaymentMethod, IconName> = {
@@ -42,7 +41,6 @@ export function PaymentSheet({
 
 function PaymentForm({ booking, onClose }: { booking: Booking; onClose: () => void }) {
   const toast = useToast();
-  const db = useDatabase();
   const remaining = Math.max(0, booking.total - booking.paid);
   const [amount, setAmount] = useState(String(remaining));
   const [method, setMethod] = useState<PaymentMethod>("card");
@@ -77,7 +75,8 @@ function PaymentForm({ booking, onClose }: { booking: Booking; onClose: () => vo
       } catch (error) {
         if (!(error instanceof ApiError) || error.status !== 404) throw error;
         // Local-first: the booking may live only in localStorage so far.
-        await pushDatabase(db);
+        await flushOutbox();
+        if (getSyncError()) throw new Error(getSyncError());
         session = await createStripeCheckout(booking.id, parsed);
       }
       if (!session.url) throw new Error("Stripe n’a pas renvoyé d’URL de paiement.");

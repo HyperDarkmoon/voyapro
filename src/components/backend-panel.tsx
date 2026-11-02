@@ -135,7 +135,7 @@ export function BackendPanel() {
           <div className="min-w-0">
             <h2 className="text-[13px] font-semibold text-ink">Backend MongoDB</h2>
             <p className="mt-0.5 text-[10.5px] leading-relaxed text-muted">
-              API Next.js + MongoDB. Le stockage local reste la référence ; la synchronisation est explicite.
+              Vos modifications locales se synchronisent automatiquement avec une session active. Les outils ci-dessous permettent aussi un transfert manuel.
             </p>
           </div>
         </div>
@@ -248,8 +248,8 @@ export function BackendPanel() {
       </div>
       <p className="mt-2 text-[10px] leading-relaxed text-muted">
         « Envoyer » remplace le snapshot serveur par la base locale (administrateurs uniquement). « Restaurer »
-        remplace la base locale par le dernier snapshot MongoDB de votre espace. Aucun échange automatique tant
-        que vous n’avez pas cliqué.
+        remplace la base locale par le dernier snapshot MongoDB de votre espace. Exportez les modifications
+        locales avant de restaurer en cas de conflit. La synchronisation automatique conserve les conflits en attente.
       </p>
     </Card>
   );

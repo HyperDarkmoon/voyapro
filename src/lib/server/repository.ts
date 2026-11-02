@@ -3,7 +3,11 @@ import type { Sort, WithId } from "mongodb";
 import { DB_VERSION } from "@/lib/config";
 import { createSeedDatabase } from "@/lib/seed";
 import type { Database } from "@/lib/types";
-import { COLLECTION_NAMES, ID_PREFIX, type CollectionName } from "./collections";
+import {
+  COLLECTION_NAMES,
+  ID_PREFIX,
+  type CollectionName,
+} from "./collections";
 import { getDb } from "./mongo";
 import { DEFAULT_TENANT_ID } from "./tenant";
 
@@ -28,7 +32,10 @@ const LEGACY_INDEXES: Array<{ collection: CollectionName; name: string }> = [
 
 let indexPromise: Promise<void> | undefined;
 
-async function dropIndexIfExists(collection: CollectionName, name: string): Promise<void> {
+async function dropIndexIfExists(
+  collection: CollectionName,
+  name: string,
+): Promise<void> {
   const db = await getDb();
   try {
     await db.collection(collection).dropIndex(name);
@@ -53,35 +60,110 @@ export async function ensureIndexes(): Promise<void> {
         COLLECTION_NAMES.map((name) =>
           db
             .collection<MongoRecord>(name)
-            .updateMany({ tenantId: { $exists: false } }, { $set: { tenantId: DEFAULT_TENANT_ID } }),
+            .updateMany(
+              { tenantId: { $exists: false } },
+              { $set: { tenantId: DEFAULT_TENANT_ID } },
+            ),
         ),
       );
 
-      await Promise.all(LEGACY_INDEXES.map(({ collection, name }) => dropIndexIfExists(collection, name)));
+      await Promise.all(
+        LEGACY_INDEXES.map(({ collection, name }) =>
+          dropIndexIfExists(collection, name),
+        ),
+      );
 
       await Promise.all([
         db
           .collection("clients")
-          .createIndex({ tenantId: 1, email: 1 }, { unique: true, name: "uniq_client_tenant_email" }),
-        db.collection("clients").createIndex({ tenantId: 1, createdAt: -1 }, { name: "client_tenant_created" }),
-        db.collection("agencies").createIndex({ tenantId: 1, status: 1 }, { name: "agency_tenant_status" }),
-        db.collection("hotels").createIndex({ tenantId: 1, status: 1 }, { name: "hotel_tenant_status" }),
+          .createIndex(
+            { tenantId: 1, email: 1 },
+            { unique: true, name: "uniq_client_tenant_email" },
+          ),
+        db
+          .collection("clients")
+          .createIndex(
+            { tenantId: 1, createdAt: -1 },
+            { name: "client_tenant_created" },
+          ),
+        db
+          .collection("agencies")
+          .createIndex(
+            { tenantId: 1, status: 1 },
+            { name: "agency_tenant_status" },
+          ),
+        db
+          .collection("hotels")
+          .createIndex(
+            { tenantId: 1, status: 1 },
+            { name: "hotel_tenant_status" },
+          ),
         db
           .collection("bookings")
-          .createIndex({ tenantId: 1, reference: 1 }, { unique: true, name: "uniq_booking_tenant_reference" }),
-        db.collection("bookings").createIndex({ tenantId: 1, status: 1 }, { name: "booking_tenant_status" }),
-        db.collection("bookings").createIndex({ tenantId: 1, clientId: 1 }, { name: "booking_tenant_client" }),
-        db.collection("bookings").createIndex({ tenantId: 1, hotelId: 1 }, { name: "booking_tenant_hotel" }),
-        db.collection("bookings").createIndex({ tenantId: 1, agencyId: 1 }, { name: "booking_tenant_agency" }),
-        db.collection("bookings").createIndex({ tenantId: 1, checkIn: 1 }, { name: "booking_tenant_checkin" }),
-        db.collection("payments").createIndex({ tenantId: 1, bookingId: 1 }, { name: "payment_tenant_booking" }),
+          .createIndex(
+            { tenantId: 1, reference: 1 },
+            { unique: true, name: "uniq_booking_tenant_reference" },
+          ),
+        db
+          .collection("bookings")
+          .createIndex(
+            { tenantId: 1, status: 1 },
+            { name: "booking_tenant_status" },
+          ),
+        db
+          .collection("bookings")
+          .createIndex(
+            { tenantId: 1, clientId: 1 },
+            { name: "booking_tenant_client" },
+          ),
+        db
+          .collection("bookings")
+          .createIndex(
+            { tenantId: 1, hotelId: 1 },
+            { name: "booking_tenant_hotel" },
+          ),
+        db
+          .collection("bookings")
+          .createIndex(
+            { tenantId: 1, agencyId: 1 },
+            { name: "booking_tenant_agency" },
+          ),
+        db
+          .collection("bookings")
+          .createIndex(
+            { tenantId: 1, checkIn: 1 },
+            { name: "booking_tenant_checkin" },
+          ),
+        db
+          .collection("payments")
+          .createIndex(
+            { tenantId: 1, bookingId: 1 },
+            { name: "payment_tenant_booking" },
+          ),
         db
           .collection("invoices")
-          .createIndex({ tenantId: 1, number: 1 }, { unique: true, name: "uniq_invoice_tenant_number" }),
-        db.collection("invoices").createIndex({ tenantId: 1, bookingId: 1 }, { name: "invoice_tenant_booking" }),
-        db.collection("invoices").createIndex({ tenantId: 1, clientId: 1 }, { name: "invoice_tenant_client" }),
-        db.collection("outbox").createIndex({ tenantId: 1, at: -1 }, { name: "outbox_tenant_at" }),
-        db.collection("webhook_events").createIndex({ at: -1 }, { name: "webhook_event_at" }),
+          .createIndex(
+            { tenantId: 1, number: 1 },
+            { unique: true, name: "uniq_invoice_tenant_number" },
+          ),
+        db
+          .collection("invoices")
+          .createIndex(
+            { tenantId: 1, bookingId: 1 },
+            { name: "invoice_tenant_booking" },
+          ),
+        db
+          .collection("invoices")
+          .createIndex(
+            { tenantId: 1, clientId: 1 },
+            { name: "invoice_tenant_client" },
+          ),
+        db
+          .collection("outbox")
+          .createIndex({ tenantId: 1, at: -1 }, { name: "outbox_tenant_at" }),
+        db
+          .collection("webhook_events")
+          .createIndex({ at: -1 }, { name: "webhook_event_at" }),
       ]);
     })().catch((error: unknown) => {
       indexPromise = undefined;
@@ -89,11 +171,6 @@ export async function ensureIndexes(): Promise<void> {
     });
   }
   return indexPromise;
-}
-
-function toMongo(tenantId: string, record: RecordWithId): MongoRecord {
-  const { id, ...rest } = record;
-  return { _id: id, ...rest, tenantId };
 }
 
 function fromMongo(doc: WithId<MongoRecord>): RecordWithId {
@@ -104,7 +181,10 @@ function fromMongo(doc: WithId<MongoRecord>): RecordWithId {
   return { ...record, id };
 }
 
-async function readCollection(tenantId: string, name: CollectionName): Promise<RecordWithId[]> {
+async function readCollection(
+  tenantId: string,
+  name: CollectionName,
+): Promise<RecordWithId[]> {
   const db = await getDb();
   const docs = await db
     .collection<MongoRecord>(name)
@@ -114,7 +194,9 @@ async function readCollection(tenantId: string, name: CollectionName): Promise<R
   return docs.map(fromMongo);
 }
 
-export function databaseCounts(database: Database): Record<CollectionName, number> {
+export function databaseCounts(
+  database: Database,
+): Record<CollectionName, number> {
   return {
     clients: database.clients.length,
     agencies: database.agencies.length,
@@ -126,27 +208,17 @@ export function databaseCounts(database: Database): Record<CollectionName, numbe
   };
 }
 
-export async function collectionCounts(tenantId: string): Promise<Record<CollectionName, number>> {
-  const db = await getDb();
-  const entries = await Promise.all(
-    COLLECTION_NAMES.map(async (name) => {
-      const count = await db.collection(name).countDocuments({ tenantId });
-      return [name, count] as const;
-    }),
-  );
-  return Object.fromEntries(entries) as Record<CollectionName, number>;
-}
-
-export async function readDatabase(tenantId: string): Promise<Database> {
-  const [clients, agencies, hotels, bookings, payments, invoices, outbox] = await Promise.all([
-    readCollection(tenantId, "clients"),
-    readCollection(tenantId, "agencies"),
-    readCollection(tenantId, "hotels"),
-    readCollection(tenantId, "bookings"),
-    readCollection(tenantId, "payments"),
-    readCollection(tenantId, "invoices"),
-    readCollection(tenantId, "outbox"),
-  ]);
+async function readLegacyDatabase(tenantId: string): Promise<Database> {
+  const [clients, agencies, hotels, bookings, payments, invoices, outbox] =
+    await Promise.all([
+      readCollection(tenantId, "clients"),
+      readCollection(tenantId, "agencies"),
+      readCollection(tenantId, "hotels"),
+      readCollection(tenantId, "bookings"),
+      readCollection(tenantId, "payments"),
+      readCollection(tenantId, "invoices"),
+      readCollection(tenantId, "outbox"),
+    ]);
 
   return {
     version: DB_VERSION,
@@ -160,39 +232,86 @@ export async function readDatabase(tenantId: string): Promise<Database> {
   } as unknown as Database;
 }
 
-/**
- * Replace each collection with the provided snapshot. MongoDB standalone does
- * not support multi-document transactions, so each collection is updated with
- * an upsert + prune pass scoped to the caller's workspace.
- */
+/** One atomic Mongo document per workspace, including on standalone MongoDB.
+ * Legacy collections are imported once and retained as a migration backup. */
+interface WorkspaceDocument {
+  _id: string;
+  revision: number;
+  database: Database;
+}
+
+export async function readWorkspace(
+  tenantId: string,
+): Promise<WorkspaceDocument> {
+  await ensureIndexes();
+  const db = await getDb();
+  const workspaces = db.collection<WorkspaceDocument>("workspace_snapshots");
+  const existing = await workspaces.findOne({ _id: tenantId });
+  if (existing) return existing;
+  const database = await readLegacyDatabase(tenantId);
+  await workspaces.updateOne(
+    { _id: tenantId },
+    { $setOnInsert: { revision: 0, database } },
+    { upsert: true },
+  );
+  return (await workspaces.findOne({ _id: tenantId }))!;
+}
+
+export async function readDatabase(tenantId: string): Promise<Database> {
+  return (await readWorkspace(tenantId)).database;
+}
+
+export async function collectionCounts(
+  tenantId: string,
+): Promise<Record<CollectionName, number>> {
+  return databaseCounts(await readDatabase(tenantId));
+}
+
+export async function compareAndSwapWorkspace(
+  tenantId: string,
+  revision: number,
+  database: Database,
+): Promise<boolean> {
+  // Preserve the uniqueness guarantees previously enforced by collection indexes.
+  for (const values of [
+    database.clients.map((row) => row.email.trim().toLowerCase()),
+    database.bookings.map((row) => row.reference),
+    database.invoices.map((row) => row.number),
+  ]) {
+    if (new Set(values).size !== values.length)
+      throw Object.assign(
+        new Error("Conflit : une valeur unique existe déjà."),
+        { code: 11000 },
+      );
+  }
+  const db = await getDb();
+  const result = await db
+    .collection<WorkspaceDocument>("workspace_snapshots")
+    .updateOne(
+      { _id: tenantId, revision },
+      { $set: { database }, $inc: { revision: 1 } },
+    );
+  return result.modifiedCount === 1;
+}
+
+export async function mutateWorkspace(
+  tenantId: string,
+  change: (database: Database) => Database,
+): Promise<Database> {
+  for (let attempt = 0; attempt < 8; attempt++) {
+    const snapshot = await readWorkspace(tenantId);
+    const database = change(snapshot.database);
+    if (await compareAndSwapWorkspace(tenantId, snapshot.revision, database))
+      return database;
+  }
+  throw new Error("Espace occupé, réessayez la modification.");
+}
+
 export async function replaceDatabase(
   tenantId: string,
   database: Database,
 ): Promise<Record<CollectionName, number>> {
-  await ensureIndexes();
-  const db = await getDb();
-
-  await Promise.all(
-    COLLECTION_NAMES.map(async (name) => {
-      const collection = db.collection<MongoRecord>(name);
-      const docs = (database[name] as unknown as RecordWithId[]).map((record) =>
-        toMongo(tenantId, record),
-      );
-
-      if (docs.length > 0) {
-        await Promise.all(
-          docs.map((doc) =>
-            collection.replaceOne({ _id: doc._id, tenantId }, doc, { upsert: true }),
-          ),
-        );
-      }
-
-      const ids = docs.map((doc) => doc._id);
-      await collection.deleteMany({ tenantId, _id: { $nin: ids } });
-    }),
-  );
-
-  return collectionCounts(tenantId);
+  return databaseCounts(await mutateWorkspace(tenantId, () => database));
 }
 
 export async function bootstrapDatabase(tenantId: string): Promise<Database> {
@@ -215,7 +334,9 @@ export interface SeedResult {
  * empty. Existing data is never overwritten. Called on server startup and by
  * `GET /api/bootstrap`.
  */
-export async function seedDatabaseIfEmpty(tenantId: string): Promise<SeedResult> {
+export async function seedDatabaseIfEmpty(
+  tenantId: string,
+): Promise<SeedResult> {
   await ensureIndexes();
   const before = await collectionCounts(tenantId);
   const isEmpty = Object.values(before).every((count) => count === 0);
@@ -224,11 +345,18 @@ export async function seedDatabaseIfEmpty(tenantId: string): Promise<SeedResult>
     return { seeded: false, counts: before };
   }
 
-  const counts = await replaceDatabase(tenantId, createSeedDatabase());
+  const seeded = await mutateWorkspace(tenantId, (database) =>
+    Object.values(databaseCounts(database)).every((count) => count === 0)
+      ? createSeedDatabase()
+      : database,
+  );
+  const counts = databaseCounts(seeded);
   return { seeded: true, counts };
 }
 
-export async function seedDatabase(tenantId: string): Promise<Record<CollectionName, number>> {
+export async function seedDatabase(
+  tenantId: string,
+): Promise<Record<CollectionName, number>> {
   await ensureIndexes();
   return replaceDatabase(tenantId, createSeedDatabase());
 }
@@ -237,8 +365,7 @@ export async function listRecords(
   tenantId: string,
   name: CollectionName,
 ): Promise<RecordWithId[]> {
-  await ensureIndexes();
-  return readCollection(tenantId, name);
+  return (await readDatabase(tenantId))[name] as unknown as RecordWithId[];
 }
 
 export async function getRecord(
@@ -246,10 +373,9 @@ export async function getRecord(
   name: CollectionName,
   id: string,
 ): Promise<RecordWithId | null> {
-  await ensureIndexes();
-  const db = await getDb();
-  const doc = await db.collection<MongoRecord>(name).findOne({ _id: id, tenantId });
-  return doc ? fromMongo(doc) : null;
+  return (
+    (await listRecords(tenantId, name)).find((row) => row.id === id) ?? null
+  );
 }
 
 export async function insertRecord(
@@ -257,9 +383,12 @@ export async function insertRecord(
   name: CollectionName,
   record: RecordWithId,
 ): Promise<RecordWithId> {
-  await ensureIndexes();
-  const db = await getDb();
-  await db.collection<MongoRecord>(name).insertOne(toMongo(tenantId, record));
+  await mutateWorkspace(tenantId, (database) => {
+    const rows = database[name] as unknown as RecordWithId[];
+    if (rows.some((row) => row.id === record.id))
+      throw new Error("Identifiant déjà utilisé.");
+    return { ...database, [name]: [record, ...rows] };
+  });
   return record;
 }
 
@@ -268,11 +397,10 @@ export async function putRecord(
   name: CollectionName,
   record: RecordWithId,
 ): Promise<RecordWithId> {
-  await ensureIndexes();
-  const db = await getDb();
-  await db
-    .collection<MongoRecord>(name)
-    .replaceOne({ _id: record.id, tenantId }, toMongo(tenantId, record), { upsert: true });
+  await mutateWorkspace(tenantId, (database) => ({
+    ...database,
+    [name]: [...database[name].filter((row) => row.id !== record.id), record],
+  }));
   return record;
 }
 
@@ -281,10 +409,15 @@ export async function deleteRecord(
   name: CollectionName,
   id: string,
 ): Promise<boolean> {
-  await ensureIndexes();
-  const db = await getDb();
-  const result = await db.collection<MongoRecord>(name).deleteOne({ _id: id, tenantId });
-  return result.deletedCount === 1;
+  let deleted = false;
+  await mutateWorkspace(tenantId, (database) => {
+    deleted = database[name].some((row) => row.id === id);
+    return {
+      ...database,
+      [name]: database[name].filter((row) => row.id !== id),
+    };
+  });
+  return deleted;
 }
 
 export function generateId(name: CollectionName): string {

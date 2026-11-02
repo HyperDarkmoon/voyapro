@@ -1,5 +1,7 @@
 # VoyaPro
 
+> **Update — 2 November 2026:** redesigned photographic landing page with animated aircraft; full precached offline workspace; real automatic sync with conflict detection; expanded Umrah guide, counters, itinerary, weather and Quran reading. Read [Offline workspace and Umrah companion](docs/OFFLINE_AND_UMRAH.md) for the current architecture, migration, verification and online-only boundaries. The 31 October snapshot below describes the preceding release; its explicit-only sync and per-collection storage descriptions are historical.
+
 **Travel operations, under control** — a mobile-first PWA for bookings, hotels, clients, B2B agencies, payments and invoices, with a local analytics copilot, an optional Gemini layer, an optional Stripe checkout, and full offline mode.
 
 > **Status snapshot — 31 October 2026.** Everything described in [What works today](#1-what-works-today) is implemented and manually verified against the Docker stack. Stripe Checkout was exercised with a real test-mode session (EUR; the French test account rejects TND). Gemini was verified live from the container with `gemini-3.1-flash-lite`. The optional daily-briefing rewrite was verified live through Groq; it needs no key to work locally.

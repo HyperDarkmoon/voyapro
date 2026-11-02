@@ -1,5 +1,7 @@
 # VoyaPro — Handoff
 
+> **2 November 2026 handoff:** see [Offline workspace and Umrah companion](docs/OFFLINE_AND_UMRAH.md). The new canonical Mongo collection is `workspace_snapshots`; include it in backups. Automatic sync replaces the simulated replay. The production offline client creation → reconnect → server persistence path was verified. The older snapshot below is retained for historical setup context.
+
 **Last updated:** 31 October 2026
 **Branch:** `dev` — four commits ahead of `origin/dev` (`4864523`): docs, logout, landing, Umrah
 **Stack:** Next.js 16 (App Router, Turbopack) · TypeScript · Tailwind 4 · MongoDB 7 · Docker Compose

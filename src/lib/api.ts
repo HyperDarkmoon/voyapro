@@ -52,6 +52,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   if (init?.body) headers.set("Content-Type", "application/json");
 
   const response = await fetch(path, {
+    signal: AbortSignal.timeout(15000),
     ...init,
     cache: "no-store",
     headers,

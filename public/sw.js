@@ -2,7 +2,9 @@
  * Plain JS on purpose: served from /sw.js, no build step.
  */
 
-const VERSION = "voyapro-v3";
+// The standalone packaging step stamps the Next build ID into this placeholder,
+// so every release installs a matching offline document and matching chunks.
+const VERSION = "voyapro-v4-__BUILD_ID__";
 const SHELL_CACHE = `${VERSION}-shell`;
 const STATIC_CACHE = `${VERSION}-static`;
 const RUNTIME_CACHE = `${VERSION}-runtime`;
@@ -10,6 +12,10 @@ const OFFLINE_URL = "/offline";
 
 const PRECACHE = [
   "/manifest.webmanifest",
+  "/images/flight.jpg",
+  "/images/makkah.jpg",
+  "/images/coast.jpg",
+  "/images/desert.jpg",
   "/icons/icon-192.png",
   "/icons/icon-512.png",
   "/icons/maskable-512.png",
@@ -20,7 +26,7 @@ const DOCUMENTS = ["/", OFFLINE_URL];
 const ASSET_PATTERN = /(?:src|href)="([^"]+)"/g;
 
 function collectAssets(html) {
-  const assets = new Set();
+  const assets = new Set(html.match(/\/_next\/static\/[^"\\\s<>]+\.(?:js|css|woff2)/g) || []);
   let match;
   while ((match = ASSET_PATTERN.exec(html))) {
     const value = match[1].replace(/&amp;/g, "&");
@@ -33,10 +39,10 @@ function collectAssets(html) {
  * screen is fully styled and hydrated even if it was never visited. */
 async function precacheDocument(shellCache, staticCache, url) {
   const response = await fetch(new Request(url, { cache: "reload" }));
-  if (!response || !response.ok) return;
+  if (!response || !response.ok) throw new Error(`Unable to prepare ${url}`);
   await shellCache.put(url, response.clone());
   const html = await response.text();
-  await Promise.allSettled(
+  await Promise.all(
     collectAssets(html).map((asset) =>
       staticCache.add(new Request(asset, { cache: "reload" })),
     ),
@@ -48,6 +54,7 @@ self.addEventListener("install", (event) => {
     (async () => {
       const shellCache = await caches.open(SHELL_CACHE);
       const staticCache = await caches.open(STATIC_CACHE);
+      await precacheDocument(shellCache, staticCache, "/offline-app");
       await Promise.allSettled([
         ...PRECACHE.map((url) => shellCache.add(new Request(url, { cache: "reload" }))),
         ...DOCUMENTS.map((url) => precacheDocument(shellCache, staticCache, url)),
@@ -119,17 +126,12 @@ async function handleNavigation(request) {
     const cached = await caches.match(request);
     if (cached) return cached;
 
-    // Redirect to the standalone offline screen so it is not wrapped in the app
-    // shell when a deep link was never cached.
-    if (new URL(request.url).pathname !== OFFLINE_URL) {
-      return Response.redirect(new URL(OFFLINE_URL, self.location.origin).href, 302);
-    }
-
-    return (
-      (await caches.match(OFFLINE_URL)) ||
-      (await caches.match("/")) ||
-      new Response("Hors ligne", { status: 503, headers: { "Content-Type": "text/plain; charset=utf-8" } })
-    );
+    // Keep the requested URL. This document bundles all local screens and
+    // resolves both static routes and newly-created record IDs in the browser.
+    return (await caches.match("/offline-app")) || (await caches.match(OFFLINE_URL)) ||
+      new Response("Ouvrez VoyaPro une fois en ligne pour préparer cet appareil.", {
+        status: 503, headers: { "Content-Type": "text/plain; charset=utf-8" },
+      });
   }
 }
 
@@ -157,7 +159,7 @@ self.addEventListener("fetch", (event) => {
 
   // RSC payloads power soft navigations: cache them so routes stay reachable offline.
   if (url.searchParams.has("_rsc")) {
-    event.respondWith(networkFirst(request, RUNTIME_CACHE).catch(() => caches.match(request)));
+    event.respondWith(networkFirst(request, RUNTIME_CACHE).catch(() => new Response("", { status: 503 })));
     return;
   }
 

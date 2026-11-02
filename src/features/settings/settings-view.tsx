@@ -22,7 +22,7 @@ const MODULES = [
   },
   {
     title: "Backend MongoDB",
-    description: "API Next.js, collections validées par Zod, snapshots explicites et Docker Compose.",
+    description: "Données validées, synchronisation automatique, détection des conflits et sauvegarde MongoDB atomique.",
     status: "Actif",
     tone: "success" as const,
   },
@@ -125,7 +125,7 @@ export function SettingsView() {
         <div className="divide-y divide-line px-4">
           <InfoRow label="Devise" value="Dinar tunisien (TND)" icon="wallet" />
           <InfoRow label="Langue & formats" value="Français · fr-FR" icon="globe" />
-          <InfoRow label="Données" value="Local + snapshot MongoDB optionnel" icon="database" />
+          <InfoRow label="Données" value="Local + synchronisation MongoDB avec compte" icon="database" />
           <InfoRow
             label="Mode"
             value={user ? "Compte connecté" : "Local, sans compte"}
@@ -226,7 +226,7 @@ export function SettingsView() {
         </div>
         <p className="mt-2 text-[10px] leading-relaxed text-muted">
           L’export contient l’intégralité des entités et le journal de synchronisation. Aucune donnée ne quitte
-          l’appareil sans cette action explicite.
+          l’appareil en mode local ; avec un compte, elles sont synchronisées automatiquement avec votre espace.
         </p>
       </Card>
 

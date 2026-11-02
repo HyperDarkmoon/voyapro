@@ -151,6 +151,8 @@ export interface OutboxItem {
 }
 
 export interface Database {
+  /** Saved preparation, guide counters and itinerary. Synced with the workspace. */
+  umrah?: Record<string, string>;
   version: number;
   clients: Client[];
   agencies: Agency[];

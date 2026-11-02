@@ -23,7 +23,8 @@ export function hotelText(hotel: Hotel): string {
 
 export function requestText(request: TravelRequest): string {
   const parts = [
-    request.destination.trim() && `Destination : ${request.destination.trim()}.`,
+    request.destination.trim() &&
+      `Destination : ${request.destination.trim()}.`,
     request.preferences.trim(),
   ].filter(Boolean);
   return parts.join(" ");
@@ -54,9 +55,60 @@ export function recommendHotels(
     score: cosine(vectors[index] ?? [], query),
     overBudget: budget != null && hotel.basePrice > budget,
   }));
-  const byScore = (left: ScoredHotel, right: ScoredHotel) => right.score - left.score;
-  const matches = scored.filter((item) => !item.overBudget).sort(byScore).slice(0, 3);
+  const byScore = (left: ScoredHotel, right: ScoredHotel) =>
+    right.score - left.score;
+  const matches = scored
+    .filter((item) => !item.overBudget)
+    .sort(byScore)
+    .slice(0, 3);
   const aboveBudget =
-    budget != null && matches.length === 0 ? scored.filter((item) => item.overBudget).sort(byScore).slice(0, 3) : [];
+    budget != null && matches.length === 0
+      ? scored
+          .filter((item) => item.overBudget)
+          .sort(byScore)
+          .slice(0, 3)
+      : [];
   return { matches, aboveBudget };
+}
+
+/** Small, deterministic fallback when the optional embedding model is absent. */
+export function recommendHotelsLocally(
+  hotels: Hotel[],
+  request: TravelRequest,
+) {
+  const normalize = (text: string) =>
+    text
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase();
+  const terms = normalize(`${request.destination} ${request.preferences}`)
+    .split(/[^a-z0-9]+/)
+    .filter((word) => word.length > 2);
+  const destination = normalize(request.destination.trim());
+  const ranked = hotels
+    .map((hotel) => {
+      const text = normalize(hotelText(hotel));
+      const overlap =
+        terms.filter((term) => text.includes(term)).length /
+        Math.max(1, terms.length);
+      const cityMatch =
+        destination &&
+        (normalize(hotel.city).includes(destination) ||
+          normalize(hotel.country) === destination)
+          ? 1
+          : 0;
+      return {
+        hotel,
+        score: (overlap + cityMatch) / 2,
+        overBudget: request.budget != null && hotel.basePrice > request.budget,
+      };
+    })
+    .sort((a, b) => b.score - a.score || a.hotel.basePrice - b.hotel.basePrice);
+  const matches = ranked.filter((row) => !row.overBudget).slice(0, 3);
+  return {
+    matches,
+    aboveBudget: matches.length
+      ? []
+      : ranked.filter((row) => row.overBudget).slice(0, 3),
+  };
 }

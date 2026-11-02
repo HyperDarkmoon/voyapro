@@ -1,5 +1,7 @@
 # Umrah module — research and design
 
+> **Updated implementation — 2 November 2026:** four tabs now provide the virtual guide, saved rite counters, preparation, a synced itinerary and place references. Open-Meteo weather and Al Quran Cloud readings are implemented, as is an optional authenticated Gemini guide. See [the current delivery notes](OFFLINE_AND_UMRAH.md). Departures, pilgrim passports and package pricing remain future work; the original proposal below is historical context.
+
 **Status:** preparation screen shipped (`/umrah`). This document records the API research, the data
 model and the decisions, so the next slices can grow without redoing the groundwork.
 

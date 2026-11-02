@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "
 import { Icon } from "./icons";
 import { Badge, Button, Card, InfoRow, Sheet, cn, useToast } from "./ui";
 import { asRoute } from "./ui";
-import { pendingSyncCount, resetDemoData, subscribeToConnectivity, useDatabase, hydrateStore } from "@/lib/store";
+import { pendingSyncCount, resetDemoData, subscribeToConnectivity, useDatabase, hydrateStore, getSyncError, subscribeStore } from "@/lib/store";
 
 /* ------------------------------------------------------------------ */
 /* Connectivity                                                        */
@@ -40,6 +40,20 @@ export function Bootstrap() {
 /** Registers the service worker once at app startup, on every route. */
 export function PwaRuntime() {
   useServiceWorker();
+  useEffect(() => {
+    const navigateOffline = (event: MouseEvent) => {
+      if (navigator.onLine || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      const link = (event.target as Element)?.closest?.("a");
+      if (!link || link.target === "_blank" || link.hasAttribute("download")) return;
+      const url = new URL(link.href, location.href);
+      if (url.origin !== location.origin || (url.pathname === location.pathname && url.hash)) return;
+      event.preventDefault();
+      event.stopPropagation();
+      location.assign(url.href);
+    };
+    document.addEventListener("click", navigateOffline, true);
+    return () => document.removeEventListener("click", navigateOffline, true);
+  }, []);
   return null;
 }
 
@@ -47,6 +61,7 @@ export function OfflineBanner() {
   const online = useOnline();
   const db = useDatabase();
   const pending = pendingSyncCount(db);
+  const syncError = useSyncExternalStore(subscribeStore, getSyncError, () => "");
 
   if (online && pending === 0) return null;
 
@@ -61,7 +76,7 @@ export function OfflineBanner() {
       <Icon name={online ? "cloud" : "wifi-off"} size={16} className="shrink-0" />
       <span className="min-w-0 flex-1 leading-snug">
         {online
-          ? `Synchronisation de ${pending} modification${pending > 1 ? "s" : ""} locale${pending > 1 ? "s" : ""}…`
+          ? (syncError || `${pending} modification(s) en attente · envoi automatique avec une session active.`)
           : "Mode hors ligne : l’application reste utilisable, vos modifications sont stockées sur cet appareil."}
       </span>
       {!online && (
@@ -123,12 +138,14 @@ export function useServiceWorker() {
         if (cancelled) return;
         registrationRef.current = reg;
         setRegistration(reg);
-        setState(reg.waiting ? "update" : "ready");
+        setState(reg.waiting ? "update" : reg.active ? "ready" : "registering");
         reg.addEventListener("updatefound", () => {
           const worker = reg.installing;
           if (!worker) return;
           worker.addEventListener("statechange", () => {
             if (worker.state === "installed" && navigator.serviceWorker.controller) setState("update");
+            if (worker.state === "activated") setState("ready");
+            if (worker.state === "redundant" && !reg.active) setState("unsupported");
           });
         });
         if (navigator.serviceWorker.controller) void reg.update();
@@ -710,7 +727,7 @@ export function PwaPanel() {
       <Card className="p-4">
         <p className="text-[13px] font-semibold text-ink">Journal de synchronisation</p>
         <p className="mt-0.5 mb-3 text-[11px] text-muted">
-          Chaque écriture est journalisée localement, puis marquée synchronisée au retour du réseau.
+          Chaque écriture reste en attente jusqu’à confirmation du serveur. Les tentatives reprennent au retour du réseau et pendant l’utilisation de l’application.
         </p>
         {db.outbox.length === 0 ? (
           <p className="rounded-xl bg-canvas px-3 py-3 text-[11.5px] text-muted">Aucune opération pour le moment.</p>

@@ -4,6 +4,8 @@ import { useSyncExternalStore } from "react";
 import { addDays, toISODate, uid } from "./format";
 import { DB_VERSION, STORAGE_KEY } from "./config";
 import { createSeedDatabase } from "./seed";
+import { mergeDatabases } from "./sync-merge";
+import type { AuthUser } from "./auth";
 import {
   invoiceTotals,
   isBookingActive,
@@ -37,6 +39,67 @@ const SERVER_SNAPSHOT = createSeedDatabase();
 
 let state: Database = SERVER_SNAPSHOT;
 let hydrated = false;
+let activeStorageKey = STORAGE_KEY;
+let syncUser: AuthUser | null = null;
+let syncing = false;
+let syncError = "";
+let baseline: Database = SERVER_SNAPSHOT;
+
+export function getSyncError() {
+  return syncError;
+}
+export function subscribeStore(listener: () => void) {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+export function configureSync(user: AuthUser | null) {
+  syncUser = user;
+  if (!user || typeof window === "undefined") return;
+  const key = `${STORAGE_KEY}:${user.tenantId}`;
+  if (activeStorageKey !== key) {
+    try {
+      const owner = localStorage.getItem(`${STORAGE_KEY}:owner`);
+      const existing = localStorage.getItem(key);
+      const canMigrate = !owner || owner === user.tenantId;
+      const nextState = existing
+        ? (JSON.parse(existing) as Database)
+        : canMigrate
+          ? state
+          : createSeedDatabase();
+      if (nextState.version !== DB_VERSION || !Array.isArray(nextState.bookings)) throw new Error("Snapshot invalide");
+      localStorage.setItem(`${STORAGE_KEY}:owner`, user.tenantId);
+      activeStorageKey = key;
+      state = nextState;
+      try {
+        baseline =
+          (JSON.parse(
+            localStorage.getItem(`${key}:base`) ?? "null",
+          ) as Database) ?? SERVER_SNAPSHOT;
+      } catch {
+        baseline = SERVER_SNAPSHOT;
+      }
+      persist(state);
+      emit();
+    } catch {
+      syncUser = null;
+      syncError =
+        "Le stockage de cet espace est inaccessible. Exportez vos données et vérifiez le stockage du navigateur avant de synchroniser.";
+      emit();
+      return;
+    }
+  }
+  void flushOutbox();
+}
+
+export function setUmrahValue(key: string, value: string) {
+  const db = clone();
+  db.umrah = { ...db.umrah, [key]: value };
+  log(db, "booking", "update", "Préparation Omra enregistrée");
+  commit(db);
+}
 const listeners = new Set<() => void>();
 
 function emit() {
@@ -50,7 +113,7 @@ function isOnline(): boolean {
 function persist(next: Database) {
   if (typeof window === "undefined") return;
   try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+    window.localStorage.setItem(activeStorageKey, JSON.stringify(next));
   } catch {
     // Quota exceeded or storage disabled: the app keeps working in memory.
   }
@@ -60,7 +123,7 @@ export function hydrateStore() {
   if (hydrated || typeof window === "undefined") return;
   hydrated = true;
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
+    const raw = window.localStorage.getItem(activeStorageKey);
     if (raw) {
       const parsed = JSON.parse(raw) as Database;
       if (parsed.version === DB_VERSION && Array.isArray(parsed.bookings)) {
@@ -93,6 +156,7 @@ export function replaceDatabase(next: Database) {
     payments: next.payments ?? [],
     invoices: next.invoices ?? [],
     outbox: next.outbox ?? [],
+    umrah: next.umrah ?? {},
   };
   hydrated = true;
   persist(state);
@@ -154,22 +218,62 @@ function log(
       action,
       label,
       at: new Date().toISOString(),
-      synced: isOnline(),
+      synced: false,
     },
     ...db.outbox,
-  ].slice(0, 40);
+  ];
 }
 
 export function pendingSyncCount(db: Database): number {
   return db.outbox.filter((item) => !item.synced).length;
 }
 
-export function flushOutbox() {
-  if (!isOnline()) return;
-  const db = clone();
-  if (!db.outbox.some((item) => !item.synced)) return;
-  db.outbox = db.outbox.map((item) => (item.synced ? item : { ...item, synced: true }));
-  commit(db);
+/** Acknowledgements are applied only after the server commits the snapshot.
+ * A three-way merge preserves edits made while the request was in flight. */
+export async function flushOutbox() {
+  if (!isOnline() || !syncUser || syncing) return;
+  syncing = true;
+  const sent = clone();
+  const storageKey = activeStorageKey;
+  const userId = syncUser.id;
+  try {
+    const response = await fetch("/api/sync/auto", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ base: baseline, database: sent }),
+      signal: AbortSignal.timeout(15000),
+    });
+    const result = await response.json();
+    if (!response.ok)
+      throw new Error(result.error ?? "Synchronisation indisponible.");
+    if (activeStorageKey !== storageKey || syncUser?.id !== userId) return;
+    const remote = result.database as Database;
+    const merged = mergeDatabases(sent, state, remote);
+    if (merged.conflicts.length)
+      throw new Error(
+        "Une modification reçue pendant l’envoi entre en conflit avec votre travail. Exportez les données locales avant de restaurer dans Réglages.",
+      );
+    const next = merged.database;
+    const acknowledged = new Set(sent.outbox.map((row) => row.id));
+    next.outbox = state.outbox.map((row) =>
+      acknowledged.has(row.id) ? { ...row, synced: true } : row,
+    );
+    // Keep the audit log bounded only after acknowledgement; pending edits are never dropped.
+    next.outbox = [
+      ...next.outbox.filter((row) => !row.synced),
+      ...next.outbox.filter((row) => row.synced).slice(0, 100),
+    ];
+    baseline = remote;
+    localStorage.setItem(`${storageKey}:base`, JSON.stringify(remote));
+    syncError = "";
+    commit(next);
+  } catch (cause) {
+    syncError =
+      cause instanceof Error ? cause.message : "Synchronisation indisponible.";
+    emit();
+  } finally {
+    syncing = false;
+  }
 }
 
 export function subscribeToConnectivity() {
@@ -179,18 +283,33 @@ export function subscribeToConnectivity() {
     timer = setTimeout(() => flushOutbox(), 900);
   };
   const reload = (event: StorageEvent) => {
-    if (event.key !== STORAGE_KEY || !event.newValue) return;
+    if (event.key !== activeStorageKey || !event.newValue) return;
     try {
-      state = { ...createSeedDatabase(), ...(JSON.parse(event.newValue) as Database) };
+      state = {
+        ...createSeedDatabase(),
+        ...(JSON.parse(event.newValue) as Database),
+      };
       emit();
     } catch {
       // Ignore malformed cross-tab payloads.
     }
   };
+  const interval = setInterval(() => {
+    void flushOutbox();
+  }, 30000);
+  const unsubscribe = subscribeStore(() => {
+    if (syncing || !pendingSyncCount(state)) return;
+    if (timer) clearTimeout(timer);
+    timer = setTimeout(() => {
+      void flushOutbox();
+    }, 1200);
+  });
   window.addEventListener("online", online);
   window.addEventListener("storage", reload);
   return () => {
     if (timer) clearTimeout(timer);
+    clearInterval(interval);
+    unsubscribe();
     window.removeEventListener("online", online);
     window.removeEventListener("storage", reload);
   };
@@ -212,7 +331,10 @@ function bookingReference(db: Database): string {
   return `${prefix}${highest + 1}`;
 }
 
-export function createBooking(draft: BookingDraft, confirm = false): Result<Booking> {
+export function createBooking(
+  draft: BookingDraft,
+  confirm = false,
+): Result<Booking> {
   const db = clone();
   const validation = validateBooking(db, draft);
   if (!validation.ok) return validation;
@@ -241,17 +363,29 @@ export function createBooking(draft: BookingDraft, confirm = false): Result<Book
   };
 
   db.bookings = [booking, ...db.bookings];
-  log(db, "booking", "create", `Réservation ${booking.reference} · ${hotel.name}`);
+  log(
+    db,
+    "booking",
+    "create",
+    `Réservation ${booking.reference} · ${hotel.name}`,
+  );
   commit(db);
   return { ok: true, data: booking };
 }
 
-export function updateBooking(id: string, draft: BookingDraft): Result<Booking> {
+export function updateBooking(
+  id: string,
+  draft: BookingDraft,
+): Result<Booking> {
   const db = clone();
   const booking = db.bookings.find((item) => item.id === id);
   if (!booking) return { ok: false, error: "Réservation introuvable." };
   if (!["pending", "confirmed"].includes(booking.status)) {
-    return { ok: false, error: "Seules les réservations en attente ou confirmées peuvent être modifiées." };
+    return {
+      ok: false,
+      error:
+        "Seules les réservations en attente ou confirmées peuvent être modifiées.",
+    };
   }
 
   const validation = validateBooking(db, draft, id);
@@ -276,11 +410,17 @@ export function updateBooking(id: string, draft: BookingDraft): Result<Booking> 
   };
 
   db.bookings = db.bookings.map((item) => (item.id === id ? updated : item));
-  const invoice = db.invoices.find((item) => item.bookingId === id && item.status !== "cancelled");
+  const invoice = db.invoices.find(
+    (item) => item.bookingId === id && item.status !== "cancelled",
+  );
   if (invoice) {
     const lines = invoice.lines.map((line, index) =>
       index === 0
-        ? { ...line, quantity: quote.nights * draft.rooms, unitPrice: quote.nightlyRate }
+        ? {
+            ...line,
+            quantity: quote.nights * draft.rooms,
+            unitPrice: quote.nightlyRate,
+          }
         : line,
     );
     const totals = invoiceTotals(lines);
@@ -295,7 +435,10 @@ export function updateBooking(id: string, draft: BookingDraft): Result<Booking> 
   return { ok: true, data: updated };
 }
 
-export function setBookingStatus(id: string, status: BookingStatus): Result<Booking> {
+export function setBookingStatus(
+  id: string,
+  status: BookingStatus,
+): Result<Booking> {
   const db = clone();
   const booking = db.bookings.find((item) => item.id === id);
   if (!booking) return { ok: false, error: "Réservation introuvable." };
@@ -308,7 +451,10 @@ export function setBookingStatus(id: string, status: BookingStatus): Result<Book
   return { ok: true, data: updated };
 }
 
-export function cancelBooking(id: string, reason: string): Result<{ booking: Booking; refund: number }> {
+export function cancelBooking(
+  id: string,
+  reason: string,
+): Result<{ booking: Booking; refund: number }> {
   const db = clone();
   const booking = db.bookings.find((item) => item.id === id);
   if (!booking) return { ok: false, error: "Réservation introuvable." };
@@ -345,9 +491,16 @@ export function cancelBooking(id: string, reason: string): Result<{ booking: Boo
 
   db.bookings = db.bookings.map((item) => (item.id === id ? updated : item));
   db.invoices = db.invoices.map((invoice) =>
-    invoice.bookingId === id ? { ...invoice, status: "cancelled", paid: 0 } : invoice,
+    invoice.bookingId === id
+      ? { ...invoice, status: "cancelled", paid: 0 }
+      : invoice,
   );
-  log(db, "booking", "update", `Annulation ${booking.reference} · remboursement ${refund}`);
+  log(
+    db,
+    "booking",
+    "update",
+    `Annulation ${booking.reference} · remboursement ${refund}`,
+  );
   commit(db);
   return { ok: true, data: { booking: updated, refund } };
 }
@@ -365,11 +518,19 @@ export function recordPayment(
   const db = clone();
   const booking = db.bookings.find((item) => item.id === bookingId);
   if (!booking) return { ok: false, error: "Réservation introuvable." };
-  if (booking.status === "cancelled") return { ok: false, error: "Impossible d’encaisser une réservation annulée." };
+  if (booking.status === "cancelled")
+    return {
+      ok: false,
+      error: "Impossible d’encaisser une réservation annulée.",
+    };
   const remaining = booking.total - booking.paid;
-  if (!Number.isFinite(amount) || amount <= 0) return { ok: false, error: "Saisissez un montant valide." };
+  if (!Number.isFinite(amount) || amount <= 0)
+    return { ok: false, error: "Saisissez un montant valide." };
   if (amount > remaining) {
-    return { ok: false, error: "Le montant dépasse le solde restant de la réservation." };
+    return {
+      ok: false,
+      error: "Le montant dépasse le solde restant de la réservation.",
+    };
   }
 
   const payment: Payment = {
@@ -387,7 +548,14 @@ export function recordPayment(
   db.payments = [payment, ...db.payments];
   db.bookings = db.bookings.map((item) =>
     item.id === bookingId
-      ? { ...item, paid, status: item.status === "pending" && paid >= item.total ? "confirmed" : item.status }
+      ? {
+          ...item,
+          paid,
+          status:
+            item.status === "pending" && paid >= item.total
+              ? "confirmed"
+              : item.status,
+        }
       : item,
   );
   db.invoices = db.invoices.map((invoice) =>
@@ -395,11 +563,19 @@ export function recordPayment(
       ? {
           ...invoice,
           paid: invoice.paid + payment.amount,
-          status: resolveInvoiceStatus({ ...invoice, paid: invoice.paid + payment.amount }),
+          status: resolveInvoiceStatus({
+            ...invoice,
+            paid: invoice.paid + payment.amount,
+          }),
         }
       : invoice,
   );
-  log(db, "payment", "create", `Paiement ${payment.amount} TND · ${booking.reference}`);
+  log(
+    db,
+    "payment",
+    "create",
+    `Paiement ${payment.amount} TND · ${booking.reference}`,
+  );
   commit(db);
   return { ok: true, data: payment };
 }
@@ -430,17 +606,22 @@ export interface GatewayPaymentResult {
  * tabs, a reload after the redirect, a webhook plus a manual confirm) returns the
  * existing payment and does not touch any balance.
  */
-export function recordGatewayPayment(input: GatewayPaymentInput): Result<GatewayPaymentResult> {
+export function recordGatewayPayment(
+  input: GatewayPaymentInput,
+): Result<GatewayPaymentResult> {
   const db = clone();
   const existing = db.payments.find(
     (item) =>
       item.id === input.id ||
-      (input.gatewaySessionId !== undefined && item.gatewaySessionId === input.gatewaySessionId),
+      (input.gatewaySessionId !== undefined &&
+        item.gatewaySessionId === input.gatewaySessionId),
   );
-  if (existing) return { ok: true, data: { payment: existing, duplicate: true } };
+  if (existing)
+    return { ok: true, data: { payment: existing, duplicate: true } };
 
   const booking = db.bookings.find((item) => item.id === input.bookingId);
-  if (!booking) return { ok: false, error: "Réservation introuvable localement." };
+  if (!booking)
+    return { ok: false, error: "Réservation introuvable localement." };
   if (!Number.isFinite(input.amount) || input.amount <= 0) {
     return { ok: false, error: "Montant Stripe invalide." };
   }
@@ -455,8 +636,12 @@ export function recordGatewayPayment(input: GatewayPaymentInput): Result<Gateway
     paidAt: input.paidAt ?? new Date().toISOString(),
     note: input.note ?? "Paiement en ligne Stripe",
     gateway: "stripe",
-    ...(input.gatewaySessionId ? { gatewaySessionId: input.gatewaySessionId } : {}),
-    ...(input.gatewayPaymentIntentId ? { gatewayPaymentIntentId: input.gatewayPaymentIntentId } : {}),
+    ...(input.gatewaySessionId
+      ? { gatewaySessionId: input.gatewaySessionId }
+      : {}),
+    ...(input.gatewayPaymentIntentId
+      ? { gatewayPaymentIntentId: input.gatewayPaymentIntentId }
+      : {}),
   };
 
   const paid = Math.min(booking.total, booking.paid + payment.amount);
@@ -474,7 +659,8 @@ export function recordGatewayPayment(input: GatewayPaymentInput): Result<Gateway
       : item,
   );
   db.invoices = db.invoices.map((invoice) => {
-    if (invoice.bookingId !== booking.id || invoice.status === "cancelled") return invoice;
+    if (invoice.bookingId !== booking.id || invoice.status === "cancelled")
+      return invoice;
     const invoicePaid = Math.min(invoice.total, invoice.paid + payment.amount);
     return {
       ...invoice,
@@ -482,7 +668,12 @@ export function recordGatewayPayment(input: GatewayPaymentInput): Result<Gateway
       status: resolveInvoiceStatus({ ...invoice, paid: invoicePaid }),
     };
   });
-  log(db, "payment", "create", `Paiement Stripe ${payment.amount} TND · ${booking.reference}`);
+  log(
+    db,
+    "payment",
+    "create",
+    `Paiement Stripe ${payment.amount} TND · ${booking.reference}`,
+  );
   commit(db);
   return { ok: true, data: { payment, duplicate: false } };
 }
@@ -491,16 +682,30 @@ export function generateInvoice(bookingId: string): Result<Invoice> {
   const db = clone();
   const booking = db.bookings.find((item) => item.id === bookingId);
   if (!booking) return { ok: false, error: "Réservation introuvable." };
-  if (booking.status === "cancelled") return { ok: false, error: "Impossible de facturer une réservation annulée." };
-  if (db.invoices.some((invoice) => invoice.bookingId === bookingId && invoice.status !== "cancelled")) {
-    return { ok: false, error: "Une facture existe déjà pour cette réservation." };
+  if (booking.status === "cancelled")
+    return {
+      ok: false,
+      error: "Impossible de facturer une réservation annulée.",
+    };
+  if (
+    db.invoices.some(
+      (invoice) =>
+        invoice.bookingId === bookingId && invoice.status !== "cancelled",
+    )
+  ) {
+    return {
+      ok: false,
+      error: "Une facture existe déjà pour cette réservation.",
+    };
   }
 
   const hotel = db.hotels.find((item) => item.id === booking.hotelId);
   const nights = Math.max(
     1,
     Math.round(
-      (new Date(booking.checkOut).getTime() - new Date(booking.checkIn).getTime()) / 86_400_000,
+      (new Date(booking.checkOut).getTime() -
+        new Date(booking.checkIn).getTime()) /
+        86_400_000,
     ),
   );
   const lines = [
@@ -536,18 +741,32 @@ export function markInvoicePaid(invoiceId: string): Result<Payment> {
   const db = clone();
   const invoice = db.invoices.find((item) => item.id === invoiceId);
   if (!invoice) return { ok: false, error: "Facture introuvable." };
-  if (invoice.status === "cancelled") return { ok: false, error: "Facture annulée." };
+  if (invoice.status === "cancelled")
+    return { ok: false, error: "Facture annulée." };
   const remaining = invoice.total - invoice.paid;
-  if (remaining <= 0) return { ok: false, error: "Cette facture est déjà soldée." };
-  const result = recordPayment(invoice.bookingId, remaining, "transfer", `Solde facture ${invoice.number}`);
+  if (remaining <= 0)
+    return { ok: false, error: "Cette facture est déjà soldée." };
+  const result = recordPayment(
+    invoice.bookingId,
+    remaining,
+    "transfer",
+    `Solde facture ${invoice.number}`,
+  );
   return result;
 }
 
-export function setInvoiceStatus(id: string, status: Invoice["status"]): Result<Invoice> {
+export function setInvoiceStatus(
+  id: string,
+  status: Invoice["status"],
+): Result<Invoice> {
   const db = clone();
   const invoice = db.invoices.find((item) => item.id === id);
   if (!invoice) return { ok: false, error: "Facture introuvable." };
-  if (invoice.status === "paid") return { ok: false, error: "Une facture payée ne peut plus être modifiée." };
+  if (invoice.status === "paid")
+    return {
+      ok: false,
+      error: "Une facture payée ne peut plus être modifiée.",
+    };
   const updated = { ...invoice, status };
   db.invoices = db.invoices.map((item) => (item.id === id ? updated : item));
   log(db, "invoice", "update", `Facture ${invoice.number} → ${status}`);
@@ -569,7 +788,13 @@ export function saveClient(input: ClientInput, id?: string): Result<Client> {
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(input.email)) {
     return { ok: false, error: "Adresse e-mail invalide." };
   }
-  if (db.clients.some((client) => client.email.toLowerCase() === input.email.toLowerCase() && client.id !== id)) {
+  if (
+    db.clients.some(
+      (client) =>
+        client.email.toLowerCase() === input.email.toLowerCase() &&
+        client.id !== id,
+    )
+  ) {
     return { ok: false, error: "Un client utilise déjà cette adresse e-mail." };
   }
 
@@ -580,8 +805,15 @@ export function saveClient(input: ClientInput, id?: string): Result<Client> {
     ? { ...existing, ...input }
     : { ...input, id: uid("c"), createdAt: new Date().toISOString() };
 
-  db.clients = id ? db.clients.map((item) => (item.id === id ? client : item)) : [client, ...db.clients];
-  log(db, "client", id ? "update" : "create", `${client.firstName} ${client.lastName}`);
+  db.clients = id
+    ? db.clients.map((item) => (item.id === id ? client : item))
+    : [client, ...db.clients];
+  log(
+    db,
+    "client",
+    id ? "update" : "create",
+    `${client.firstName} ${client.lastName}`,
+  );
   commit(db);
   return { ok: true, data: client };
 }
@@ -589,7 +821,11 @@ export function saveClient(input: ClientInput, id?: string): Result<Client> {
 export function deleteClient(id: string): Result<null> {
   const db = clone();
   if (db.bookings.some((booking) => booking.clientId === id)) {
-    return { ok: false, error: "Ce client a un historique de réservations : archivez-le plutôt que de le supprimer." };
+    return {
+      ok: false,
+      error:
+        "Ce client a un historique de réservations : archivez-le plutôt que de le supprimer.",
+    };
   }
   db.clients = db.clients.filter((client) => client.id !== id);
   log(db, "client", "delete", `Client supprimé (${id})`);
@@ -605,29 +841,43 @@ export type AgencyInput = Omit<Agency, "id" | "createdAt">;
 
 export function saveAgency(input: AgencyInput, id?: string): Result<Agency> {
   const db = clone();
-  if (!input.name.trim()) return { ok: false, error: "Le nom de l’agence est obligatoire." };
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(input.email)) return { ok: false, error: "Adresse e-mail invalide." };
+  if (!input.name.trim())
+    return { ok: false, error: "Le nom de l’agence est obligatoire." };
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(input.email))
+    return { ok: false, error: "Adresse e-mail invalide." };
   if (input.commissionRate < 0 || input.commissionRate > 0.5) {
-    return { ok: false, error: "La commission doit être comprise entre 0 % et 50 %." };
+    return {
+      ok: false,
+      error: "La commission doit être comprise entre 0 % et 50 %.",
+    };
   }
 
   const agency: Agency = id
     ? { ...db.agencies.find((item) => item.id === id)!, ...input }
     : { ...input, id: uid("a"), createdAt: new Date().toISOString() };
 
-  if (id && !db.agencies.some((item) => item.id === id)) return { ok: false, error: "Agence introuvable." };
-  db.agencies = id ? db.agencies.map((item) => (item.id === id ? agency : item)) : [agency, ...db.agencies];
+  if (id && !db.agencies.some((item) => item.id === id))
+    return { ok: false, error: "Agence introuvable." };
+  db.agencies = id
+    ? db.agencies.map((item) => (item.id === id ? agency : item))
+    : [agency, ...db.agencies];
   log(db, "agency", id ? "update" : "create", agency.name);
   commit(db);
   return { ok: true, data: agency };
 }
 
-export function setAgencyStatus(id: string, status: AgencyStatus): Result<Agency> {
+export function setAgencyStatus(
+  id: string,
+  status: AgencyStatus,
+): Result<Agency> {
   const db = clone();
   const agency = db.agencies.find((item) => item.id === id);
   if (!agency) return { ok: false, error: "Agence introuvable." };
   if (status === "active" && !agency.contractStart) {
-    return { ok: false, error: "Renseignez la date de début de contrat avant activation." };
+    return {
+      ok: false,
+      error: "Renseignez la date de début de contrat avant activation.",
+    };
   }
   const updated = { ...agency, status };
   db.agencies = db.agencies.map((item) => (item.id === id ? updated : item));
@@ -641,7 +891,11 @@ export function deleteAgency(id: string): Result<null> {
   const hasBookings = db.bookings.some((booking) => booking.agencyId === id);
   const hasClients = db.clients.some((client) => client.agencyId === id);
   if (hasBookings || hasClients) {
-    return { ok: false, error: "Des réservations ou clients sont rattachés à cette agence : suspendez-la plutôt." };
+    return {
+      ok: false,
+      error:
+        "Des réservations ou clients sont rattachés à cette agence : suspendez-la plutôt.",
+    };
   }
   db.agencies = db.agencies.filter((agency) => agency.id !== id);
   log(db, "agency", "delete", `Agence supprimée (${id})`);
@@ -657,18 +911,31 @@ export type HotelInput = Omit<Hotel, "id" | "createdAt">;
 
 export function saveHotel(input: HotelInput, id?: string): Result<Hotel> {
   const db = clone();
-  if (!input.name.trim()) return { ok: false, error: "Le nom de l’hôtel est obligatoire." };
-  if (input.roomsTotal < 1) return { ok: false, error: "Le nombre de chambres doit être supérieur à 0." };
-  if (input.basePrice < 0) return { ok: false, error: "Le tarif ne peut pas être négatif." };
+  if (!input.name.trim())
+    return { ok: false, error: "Le nom de l’hôtel est obligatoire." };
+  if (input.roomsTotal < 1)
+    return {
+      ok: false,
+      error: "Le nombre de chambres doit être supérieur à 0.",
+    };
+  if (input.basePrice < 0)
+    return { ok: false, error: "Le tarif ne peut pas être négatif." };
 
   if (id) {
     const existing = db.hotels.find((item) => item.id === id);
     if (!existing) return { ok: false, error: "Hôtel introuvable." };
     const occupied = db.bookings.some(
-      (booking) => booking.hotelId === id && isBookingActive(booking) && booking.checkOut >= toISODate(new Date()),
+      (booking) =>
+        booking.hotelId === id &&
+        isBookingActive(booking) &&
+        booking.checkOut >= toISODate(new Date()),
     );
     if (occupied && input.roomsTotal < existing.roomsTotal) {
-      return { ok: false, error: "Impossible de réduire la capacité : des séjours sont en cours ou à venir." };
+      return {
+        ok: false,
+        error:
+          "Impossible de réduire la capacité : des séjours sont en cours ou à venir.",
+      };
     }
   }
 
@@ -676,7 +943,9 @@ export function saveHotel(input: HotelInput, id?: string): Result<Hotel> {
     ? { ...db.hotels.find((item) => item.id === id)!, ...input }
     : { ...input, id: uid("h"), createdAt: new Date().toISOString() };
 
-  db.hotels = id ? db.hotels.map((item) => (item.id === id ? hotel : item)) : [hotel, ...db.hotels];
+  db.hotels = id
+    ? db.hotels.map((item) => (item.id === id ? hotel : item))
+    : [hotel, ...db.hotels];
   log(db, "hotel", id ? "update" : "create", hotel.name);
   commit(db);
   return { ok: true, data: hotel };
@@ -685,7 +954,11 @@ export function saveHotel(input: HotelInput, id?: string): Result<Hotel> {
 export function deleteHotel(id: string): Result<null> {
   const db = clone();
   if (db.bookings.some((booking) => booking.hotelId === id)) {
-    return { ok: false, error: "Cet hôtel a des réservations : archivez-le pour préserver l’historique." };
+    return {
+      ok: false,
+      error:
+        "Cet hôtel a des réservations : archivez-le pour préserver l’historique.",
+    };
   }
   db.hotels = db.hotels.filter((hotel) => hotel.id !== id);
   log(db, "hotel", "delete", `Hôtel supprimé (${id})`);
