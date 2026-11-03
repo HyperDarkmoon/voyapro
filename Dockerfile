@@ -1,5 +1,3 @@
-# syntax=docker/dockerfile:1
-
 FROM node:24-alpine AS deps
 WORKDIR /app
 ENV NEXT_TELEMETRY_DISABLED=1
@@ -11,10 +9,20 @@ RUN npm ci --no-audit --no-fund \
 
 FROM node:24-alpine AS builder
 WORKDIR /app
-ENV NEXT_TELEMETRY_DISABLED=1
+ENV NEXT_TELEMETRY_DISABLED=1 \
+    NODE_OPTIONS=--max-old-space-size=768 \
+    RAYON_NUM_THREADS=2
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
-RUN npm run build
+RUN node node_modules/next/dist/bin/next typegen \
+    && npm run typecheck \
+    && npm run lint \
+    && node scripts/verify-business.cjs \
+    && node scripts/verify-umrah-copilot.cjs \
+    && node scripts/verify-finance-charts.cjs \
+    && node scripts/verify-localization.cjs \
+    && npm run test:offline \
+    && VOYAPRO_TYPES_CHECKED=1 npm run build
 
 FROM node:24-alpine AS runner
 WORKDIR /app

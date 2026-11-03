@@ -19,8 +19,9 @@ import {
   useToast,
 } from "@/components/ui";
 import { Icon } from "@/components/icons";
+import { FinanceCharts } from "./finance-charts";
 import { financeSummary, auditDatabase, csvDocument } from "@/lib/finance";
-import { PAYMENT_METHODS, clientName } from "@/lib/domain";
+import { clientName } from "@/lib/domain";
 import { addDays, formatDate, formatMoney, toISODate } from "@/lib/format";
 import {
   deleteExpense,
@@ -46,23 +47,6 @@ export function FinanceInsights({
   const invalid = !from || !to || from > to;
   const data = financeSummary(db, from, to);
   const issues = useMemo(() => auditDatabase(db), [db]);
-  const maxAge = Math.max(1, ...data.buckets.map((row) => row.amount));
-  const months = Array.from({ length: 6 }, (_, i) => {
-    const start = new Date(
-      new Date().getFullYear(),
-      new Date().getMonth() - 5 + i,
-      1,
-    );
-    const end = new Date(start.getFullYear(), start.getMonth() + 1, 0);
-    return {
-      month: toISODate(start).slice(0, 7),
-      ...financeSummary(db, toISODate(start), toISODate(end)),
-    };
-  });
-  const maxCash = Math.max(
-    1,
-    ...months.map((row) => Math.max(row.collected, row.refunded, row.spent)),
-  );
   function download(kind: "payments" | "invoices" | "expenses") {
     const headings =
       kind === "payments"
@@ -158,6 +142,19 @@ export function FinanceInsights({
               }}
             >
               {t("30 jours")}
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                const now = new Date();
+                setFrom(
+                  toISODate(new Date(now.getFullYear(), now.getMonth() - 5, 1)),
+                );
+                setTo(today);
+              }}
+            >
+              {t("6 mois")}
             </Button>
           </div>
         </div>
@@ -266,92 +263,8 @@ export function FinanceInsights({
       {t(
         section === "overview" ? (
           <>
-            <div className="grid items-start gap-4 lg:grid-cols-2">
-              <Card className="p-4">
-                <div className="flex items-center justify-between gap-2">
-                  <h3 className="font-semibold">
-                    {t("Créances clients actuelles")}
-                  </h3>
-                  <Badge tone="warning">{formatMoney(data.outstanding)}</Badge>
-                </div>
-                <p className="mt-1 text-[10px] leading-5 text-muted">
-                  {t(
-                    "Factures envoyées et échues, tous séjours. Les brouillons et annulations sont exclus.",
-                  )}
-                </p>
-                <div className="mt-4 space-y-3">
-                  {data.buckets.map((bucket) => (
-                    <div key={bucket.label}>
-                      <div className="mb-1 flex justify-between gap-3 text-xs">
-                        <span>
-                          {t(bucket.label)} · {t(bucket.count)}
-                        </span>
-                        <Money value={bucket.amount} />
-                      </div>
-                      <div className="h-2 overflow-hidden rounded-full bg-canvas">
-                        <div
-                          className="h-full rounded-full bg-brand-600"
-                          style={{
-                            width: `${(bucket.amount / maxAge) * 100}%`,
-                          }}
-                        />
-                      </div>
-                    </div>
-                  ))}
-                </div>
-                <p className="mt-4 text-xs text-muted">
-                  {t("En retard : ")}
-                  {formatMoney(data.overdue)}
-                </p>
-              </Card>
-              <Card className="p-4">
-                <h3 className="font-semibold">{t("Six mois de trésorerie")}</h3>
-                <p className="mt-1 text-[10px] leading-5 text-muted">
-                  {t("Montants réels enregistrés, sans prévision.")}
-                </p>
-                <div className="mt-5 flex h-36 items-end justify-between gap-3">
-                  {months.map((month) => (
-                    <div key={month.month} className="min-w-0 flex-1">
-                      <div className="flex h-28 items-end justify-center gap-1">
-                        {[
-                          [month.collected, "bg-brand-600"],
-                          [month.refunded, "bg-coral"],
-                          [month.spent, "bg-sun"],
-                        ].map(([value, color], i) => (
-                          <div
-                            key={i}
-                            title={formatMoney(Number(value))}
-                            className={`w-1/4 rounded-t ${color}`}
-                            style={{
-                              height: `${(Number(value) / maxCash) * 100}%`,
-                            }}
-                          />
-                        ))}
-                      </div>
-                      <p className="mt-2 text-center text-[9px] text-muted">
-                        {month.month.slice(5)}/{month.month.slice(2, 4)}
-                      </p>
-                    </div>
-                  ))}
-                </div>
-                <div className="mt-4 flex flex-wrap gap-3 text-[10px] text-muted">
-                  <span>{t("● Encaissements")}</span>
-                  <span>{t("● Remboursements")}</span>
-                  <span>{t("● Dépenses")}</span>
-                </div>
-                <div className="mt-4 space-y-2 border-t border-line pt-4">
-                  {data.methodTotals.map((row) => (
-                    <div
-                      key={row.method}
-                      className="flex justify-between text-xs"
-                    >
-                      <span>{t(PAYMENT_METHODS[row.method].label)}</span>
-                      <Money value={row.amount} />
-                    </div>
-                  ))}
-                </div>
-              </Card>
-            </div>
+            <FinanceCharts db={db} from={from} to={to} />
+
             <Card className="p-4">
               <div className="flex items-center justify-between">
                 <h3 className="font-semibold">{t("Dossiers à recouvrer")}</h3>

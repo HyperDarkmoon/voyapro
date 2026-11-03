@@ -1,4 +1,5 @@
 import { getLocale } from "./locale";
+import { umrahWorkspaceAnswer } from "./umrah-copilot";
 import {
   addDays,
   daysBetween,
@@ -399,6 +400,8 @@ export function assistantAnswer(
   db: Database,
   question: string,
 ): AssistantAnswer {
+  const workspace = umrahWorkspaceAnswer(db, question);
+  if (workspace) return workspace;
   const metrics = dashboardMetrics(db);
   const query = normalize(question);
   const has = (...words: string[]) =>

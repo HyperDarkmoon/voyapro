@@ -31,6 +31,10 @@ import {
 import { getLanguage } from "@/lib/locale";
 import { useAuth } from "@/components/auth-provider";
 import { askCopilot } from "@/lib/api";
+import {
+  umrahWorkspaceAnswer,
+  type UmrahConversation,
+} from "@/lib/umrah-copilot";
 import { useOnline } from "@/components/pwa";
 import { clientName, isBookingActive } from "@/lib/domain";
 import { formatMoney, formatPercent } from "@/lib/format";
@@ -41,7 +45,8 @@ interface Message {
   role: "user" | "assistant";
   text: string;
   bullets: string[];
-  source?: "gemini" | "local";
+  source?: "gemini" | "local" | "workspace";
+  links?: { href: string; label: string }[];
 }
 
 const WELCOME: Message = {
@@ -85,6 +90,7 @@ export function AssistantView() {
   const [input, setInput] = useState("");
   const [pending, setPending] = useState(false);
   const [suggestions, setSuggestions] = useState<string[]>([
+    "Qui sont nos clients Omra et leurs statuts ?",
     "Chiffre d’affaires du mois",
     "Taux d’occupation",
     "Réservations à confirmer",
@@ -93,6 +99,7 @@ export function AssistantView() {
   ]);
   const [hotelId, setHotelId] = useState("");
   const scrollRef = useRef<HTMLDivElement>(null);
+  const umrahConversation = useRef<UmrahConversation | null>(null);
 
   const activeHotels = useMemo(
     () => db.hotels.filter((hotel) => hotel.status === "active"),
@@ -135,10 +142,19 @@ export function AssistantView() {
     setPending(true);
 
     let answer: AssistantAnswer;
-    let source: "gemini" | "local" = "local";
+    let source: "gemini" | "local" | "workspace" = "local";
+    const workspace = umrahWorkspaceAnswer(
+      db,
+      trimmed,
+      umrahConversation.current,
+    );
+    umrahConversation.current = workspace?.context ?? null;
 
     setFallbackReason("");
-    if (online && user) {
+    if (workspace) {
+      answer = workspace;
+      source = "workspace";
+    } else if (online && user) {
       try {
         answer = await askCopilot(trimmed, db, getLanguage());
         source = "gemini";
@@ -167,6 +183,7 @@ export function AssistantView() {
         text: answer.text,
         bullets: answer.bullets,
         source,
+        links: workspace?.links,
       },
     ]);
     setSuggestions(answer.chips);
@@ -342,12 +359,27 @@ export function AssistantView() {
                     message.role === "assistant" && message.source && (
                       <p className="mt-2 text-[8.5px] font-medium tracking-wide text-muted/70 uppercase">
                         {t(
-                          message.source === "gemini"
-                            ? "Gemini · agrégats"
-                            : "Local · hors ligne",
+                          message.source === "workspace"
+                            ? "Dossiers de cet espace · données actuelles"
+                            : message.source === "gemini"
+                              ? "Gemini · agrégats"
+                              : "Local · hors ligne",
                         )}
                       </p>
                     ),
+                  )}
+                  {message.links && (
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      {message.links.map((link) => (
+                        <Link
+                          key={link.href}
+                          href={asRoute(link.href)}
+                          className="rounded-lg border border-brand-200 px-2 py-1 text-[11px] font-semibold text-brand-700 hover:bg-brand-50"
+                        >
+                          {link.label}
+                        </Link>
+                      ))}
+                    </div>
                   )}
                 </div>
               </div>

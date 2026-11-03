@@ -1,5 +1,17 @@
 # Finance, staff Umrah and English audit - 3 November 2026
 
+## Follow-up: operational copilot and Finance charts
+
+After restarting the PC and starting Docker Desktop, run `.\scripts\rebuild.ps1` from PowerShell. It builds the images, updates the complete Compose stack and waits for healthy services while preserving MongoDB volumes and `.env`. Optional flags: `-NoCache` and `-WaitTimeout 300`. It exits with a failure code if a Docker step fails.
+
+Docker builds limit Node's heap and Rust build threads and use two Next build workers. Generated route types, TypeScript, lint and regression checks run sequentially before compilation; the Docker-only `VOYAPRO_TYPES_CHECKED=1` flag then avoids repeating the same type check while the compiler graph is resident. A normal `npm run build` still checks types. The basic Dockerfile uses the built-in frontend rather than downloading an external frontend.
+
+- The assistant now looks up Umrah dossiers and linked clients directly in the current browser workspace before calling Gemini. It returns client identity, dossier/package, status, visa/permit tracking, travel dates, and optional linked payment balances. It handles named clients, multiple matches, active/pending filters and follow-up questions such as “What about his visa?”. No matching records are invented. Links open the agency dossiers and client profiles.
+- These identity lookups work offline and do not send client names to Gemini. Gemini receives only additional anonymous Umrah counts for general analytics. Visa and permit values remain staff-recorded statuses, not government verification.
+- Finance replaces the small unlabeled trend bars with a date-filtered cash-flow chart: receipts, stacked refunds/expenses, and net cash flow with a zero baseline. Hover, tap and keyboard focus show exact TND values. An expandable data table provides the same values. Empty periods are explicit; a six-month shortcut makes older activity easy to inspect.
+- Expense categories and current invoice-aging charts show amounts and proportions, with clear separation between period flows and current receivables. No chart invents a bank balance or treats agency credit as cash.
+- Regression commands: `node scripts/verify-umrah-copilot.cjs`, `node scripts/verify-finance-charts.cjs`, and `node scripts/verify-localization.cjs` (including Finance chart server rendering). Chart buckets reconcile exactly with Finance totals across daily, weekly and monthly ranges, including negative amounts and Tunis calendar dates.
+
 ## Delivered behaviour
 
 - Amounts keep TND millimes (three decimals), including quotes, invoices and manual payments.

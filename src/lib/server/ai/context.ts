@@ -1,7 +1,11 @@
 import "server-only";
 
 import type { Database } from "@/lib/types";
-import { dashboardMetrics, isBookingActive, resolveInvoiceStatus } from "@/lib/domain";
+import {
+  dashboardMetrics,
+  isBookingActive,
+  resolveInvoiceStatus,
+} from "@/lib/domain";
 import { revenueForecast } from "@/lib/ai";
 
 /**
@@ -19,11 +23,17 @@ export function copilotContext(db: Database) {
   const revenueByHotel = new Map<string, number>();
   for (const booking of db.bookings) {
     if (!isBookingActive(booking)) continue;
-    revenueByHotel.set(booking.hotelId, (revenueByHotel.get(booking.hotelId) ?? 0) + booking.total);
+    revenueByHotel.set(
+      booking.hotelId,
+      (revenueByHotel.get(booking.hotelId) ?? 0) + booking.total,
+    );
   }
 
   const hotels = [...db.hotels]
-    .sort((a, b) => (revenueByHotel.get(b.id) ?? 0) - (revenueByHotel.get(a.id) ?? 0))
+    .sort(
+      (a, b) =>
+        (revenueByHotel.get(b.id) ?? 0) - (revenueByHotel.get(a.id) ?? 0),
+    )
     .slice(0, 6)
     .map((hotel) => ({
       nom: hotel.name,
@@ -38,18 +48,48 @@ export function copilotContext(db: Database) {
 
   const overdueAmount = db.invoices
     .filter((invoice) => resolveInvoiceStatus(invoice) === "overdue")
-    .reduce((sum, invoice) => sum + Math.max(0, invoice.total - invoice.paid), 0);
+    .reduce(
+      (sum, invoice) => sum + Math.max(0, invoice.total - invoice.paid),
+      0,
+    );
 
   return {
     devise: "TND",
+    umrah: {
+      dossiers: (db.umrahRegistrations ?? []).length,
+      clients: new Set((db.umrahRegistrations ?? []).map((row) => row.clientId))
+        .size,
+      statuts: Object.fromEntries(
+        ["draft", "confirmed", "travelling", "completed", "cancelled"].map(
+          (status) => [
+            status,
+            (db.umrahRegistrations ?? []).filter((row) => row.status === status)
+              .length,
+          ],
+        ),
+      ),
+      visasEnAttente: (db.umrahRegistrations ?? []).filter(
+        (row) =>
+          !["completed", "cancelled"].includes(row.status) &&
+          row.visaStatus === "pending",
+      ).length,
+      permisEnAttente: (db.umrahRegistrations ?? []).filter(
+        (row) =>
+          !["completed", "cancelled"].includes(row.status) &&
+          row.permitStatus === "pending",
+      ).length,
+    },
     date: today,
     activite: {
       clients: metrics.totalClients,
       hotels: db.hotels.length,
-      hotelsActifs: db.hotels.filter((hotel) => hotel.status === "active").length,
+      hotelsActifs: db.hotels.filter((hotel) => hotel.status === "active")
+        .length,
       agencesActives: metrics.activeAgencies,
       reservationsActives: metrics.activeBookings,
-      reservationsEnAttente: db.bookings.filter((booking) => booking.status === "pending").length,
+      reservationsEnAttente: db.bookings.filter(
+        (booking) => booking.status === "pending",
+      ).length,
       arriveesAujourdhui: metrics.arrivalsToday,
       departsAujourdhui: metrics.departuresToday,
     },
