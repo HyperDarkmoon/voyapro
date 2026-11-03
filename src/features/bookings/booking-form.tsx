@@ -20,10 +20,14 @@ import {
   cn,
   useToast,
 } from "@/components/ui";
+import { NightlyBreakdown } from "@/features/bookings/nightly-breakdown";
+import { RoomTypePicker } from "@/features/bookings/room-type-picker";
 import { StayRecommendation } from "@/features/bookings/stay-recommendation";
-import { availableRooms, quoteStay, type BookingDraft } from "@/lib/domain";
+import { DEPOSIT_RATE, availableRooms, quoteStay, type BookingDraft } from "@/lib/domain";
 import { addDays, daysBetween, formatMoney, toISODate } from "@/lib/format";
-import { createBooking, updateBooking, useDatabase, useStoreReady } from "@/lib/store";
+import { DEFAULT_MAX_GUESTS, findRoomType, hasRoomTypes, hotelFromPrice, maxBookableRooms } from "@/lib/hotel-inventory";
+import { stayRestrictions } from "@/lib/hotel-pricing";
+import { createBooking, joinWaitlist, updateBooking, useDatabase, useStoreReady } from "@/lib/store";
 import type { Booking } from "@/lib/types";
 
 export function BookingFormView({ booking }: { booking?: Booking }) {
@@ -35,6 +39,7 @@ export function BookingFormView({ booking }: { booking?: Booking }) {
 
   const [clientId, setClientId] = useState(booking?.clientId ?? "");
   const [hotelId, setHotelId] = useState(booking?.hotelId ?? "");
+  const [roomTypeId, setRoomTypeId] = useState(booking?.roomTypeId ?? "");
   const [agencyId, setAgencyId] = useState(booking?.agencyId ?? "");
   const [checkIn, setCheckIn] = useState(booking?.checkIn ?? toISODate(addDays(new Date(), 1)));
   const [checkOut, setCheckOut] = useState(booking?.checkOut ?? toISODate(addDays(new Date(), 3)));
@@ -49,10 +54,42 @@ export function BookingFormView({ booking }: { booking?: Booking }) {
   const hotel = db.hotels.find((item) => item.id === hotelId);
   const agencies = db.agencies.filter((agency) => agency.status === "active" || agency.id === booking?.agencyId);
 
+  const typed = !!hotel && hasRoomTypes(hotel);
+  const roomType = hotel ? findRoomType(hotel, roomTypeId) : null;
+  const typeKey = roomType?.id ?? null;
+  const historical = !!booking && typed && booking.hotelId === hotelId && !findRoomType(hotel, booking.roomTypeId);
+  const needsType = typed && !roomType && !historical;
+  const maxGuests = roomType?.maxGuests ?? DEFAULT_MAX_GUESTS;
+
   const nights = Math.max(0, daysBetween(checkIn, checkOut));
-  const quote = hotel && nights > 0 ? quoteStay(hotel, checkIn, checkOut, rooms) : null;
-  const free = hotel && nights > 0 ? availableRooms(db, hotel.id, checkIn, checkOut, booking?.id) : 0;
-  const enoughRooms = quote ? rooms <= free : false;
+  const freshQuote = hotel && nights > 0 && !needsType ? quoteStay(hotel, checkIn, checkOut, rooms, typeKey) : null;
+  const free = hotel && nights > 0 && !needsType ? availableRooms(db, hotel.id, checkIn, checkOut, booking?.id, typeKey) : 0;
+  const maxRooms = hotel && nights > 0 ? Math.max(1, needsType ? maxBookableRooms(db, hotel, checkIn, checkOut, booking?.id) : free) : 9;
+  const enoughRooms = freshQuote ? rooms <= free : false;
+  const restrictions = hotel && nights > 0 && !needsType ? stayRestrictions(hotel, checkIn, checkOut, typeKey) : [];
+  const unchangedStay =
+    !!booking &&
+    booking.hotelId === hotelId &&
+    booking.checkIn === checkIn &&
+    booking.checkOut === checkOut &&
+    (booking.roomTypeId ?? null) === typeKey;
+  // Mirrors updateBooking: the agreed price is kept while hotel, dates, rooms and category are unchanged.
+  const keepsPrice = unchangedStay && booking?.rooms === rooms;
+  const quote =
+    freshQuote && keepsPrice && booking
+      ? {
+          ...freshQuote,
+          nightlyRate: booking.nightlyRate,
+          subtotal: booking.subtotal,
+          taxes: booking.taxes,
+          total: booking.total,
+          deposit: Math.round(booking.total * DEPOSIT_RATE),
+        }
+      : freshQuote;
+  const breakdown =
+    keepsPrice && booking?.nightlyRates?.length === nights
+      ? booking.nightlyRates.map((rate, index) => ({ date: freshQuote?.breakdown[index]?.date ?? "", rate }))
+      : (freshQuote?.breakdown ?? []);
 
   const editable = !booking || ["pending", "confirmed"].includes(booking.status);
 
@@ -67,9 +104,15 @@ export function BookingFormView({ booking }: { booking?: Booking }) {
       rooms,
       channel,
       notes,
+      roomTypeId: roomTypeId || null,
     }),
-    [clientId, hotelId, agencyId, checkIn, checkOut, guests, rooms, channel, notes],
+    [clientId, hotelId, agencyId, checkIn, checkOut, guests, rooms, channel, notes, roomTypeId],
   );
+
+  const pickHotel = (id: string) => {
+    setHotelId(id);
+    setRoomTypeId(booking && id === booking.hotelId ? (booking.roomTypeId ?? "") : "");
+  };
 
   if (!ready) return <PageSkeleton />;
 
@@ -180,14 +223,15 @@ export function BookingFormView({ booking }: { booking?: Booking }) {
               checkOut={checkOut}
               rooms={rooms}
               bookingId={booking?.id}
-              onPick={setHotelId}
+              onPick={pickHotel}
             />
             <Field label="Hôtel" required>
-              <Select value={hotelId} onChange={(event) => setHotelId(event.target.value)} required>
+              <Select value={hotelId} onChange={(event) => pickHotel(event.target.value)} required>
                 <option value="">Sélectionner un hôtel…</option>
                 {db.hotels.map((item) => (
                   <option key={item.id} value={item.id} disabled={item.status !== "active"}>
-                    {item.name} · {item.city} · {formatMoney(item.basePrice)} / nuit
+                    {item.name} · {item.city} · {hasRoomTypes(item) ? "dès " : ""}
+                    {formatMoney(hotelFromPrice(item))} / nuit
                     {item.status !== "active" ? " (indisponible)" : ""}
                   </option>
                 ))}
@@ -220,8 +264,25 @@ export function BookingFormView({ booking }: { booking?: Booking }) {
               </Field>
             </div>
 
+            {hotel && typed && (
+              <Field label="Type de chambre" required hint={nights > 0 ? "Prix moyen / nuit HT" : undefined}>
+                <RoomTypePicker
+                  db={db}
+                  hotel={hotel}
+                  value={roomType ? roomType.id : ""}
+                  onChange={setRoomTypeId}
+                  checkIn={checkIn}
+                  checkOut={checkOut}
+                  rooms={rooms}
+                  guests={guests}
+                  bookingId={booking?.id}
+                  allowUnassigned={historical}
+                />
+              </Field>
+            )}
+
             <div className="grid grid-cols-2 gap-3">
-              <Field label="Chambres" hint="max 4 pers./ch.">
+              <Field label="Chambres" hint={`max ${maxGuests} pers./ch.`}>
                 <div className="flex items-center gap-2">
                   <Button
                     type="button"
@@ -235,7 +296,7 @@ export function BookingFormView({ booking }: { booking?: Booking }) {
                   <Input
                     type="number"
                     min={1}
-                    max={hotel?.roomsTotal ?? 1}
+                    max={maxRooms}
                     value={rooms}
                     onChange={(event) => setRooms(Math.max(1, Number(event.target.value) || 1))}
                     className="text-center"
@@ -245,7 +306,7 @@ export function BookingFormView({ booking }: { booking?: Booking }) {
                     variant="outline"
                     size="icon-sm"
                     aria-label="Ajouter une chambre"
-                    onClick={() => setRooms((value) => Math.min(hotel?.roomsTotal ?? 9, value + 1))}
+                    onClick={() => setRooms((value) => Math.min(maxRooms, value + 1))}
                   >
                     +
                   </Button>
@@ -255,7 +316,7 @@ export function BookingFormView({ booking }: { booking?: Booking }) {
                 <Input
                   type="number"
                   min={1}
-                  max={rooms * 4}
+                  max={rooms * maxGuests}
                   value={guests}
                   onChange={(event) => setGuests(Math.max(1, Number(event.target.value) || 1))}
                 />
@@ -294,6 +355,7 @@ export function BookingFormView({ booking }: { booking?: Booking }) {
                 <div className="mt-2 flex items-center gap-1 text-[11px]">
                   <Icon name="star" size={11} filled />
                   {hotel.rating} · {hotel.stars} étoiles
+                  {roomType ? ` · ${roomType.name}` : ""}
                 </div>
               )}
             </div>
@@ -303,9 +365,14 @@ export function BookingFormView({ booking }: { booking?: Booking }) {
                   <div className="flex items-center justify-between text-[12px] text-muted">
                     <span>
                       {formatMoney(quote.nightlyRate)} × {nights} nuit{nights > 1 ? "s" : ""} × {rooms}
+                      {quote.breakdown.some((night) => night.rate !== quote.breakdown[0]?.rate) ? " (moyenne)" : ""}
                     </span>
                     <Money value={quote.subtotal} className="text-ink" />
                   </div>
+                  <NightlyBreakdown nights={breakdown} rooms={rooms} />
+                  {keepsPrice && (
+                    <p className="text-[10.5px] text-muted">Prix convenu à la réservation conservé (séjour inchangé).</p>
+                  )}
                   <div className="flex items-center justify-between text-[12px] text-muted">
                     <span>TVA (10 %)</span>
                     <Money value={quote.taxes} className="text-ink" />
@@ -322,11 +389,22 @@ export function BookingFormView({ booking }: { booking?: Booking }) {
                 </>
               ) : (
                 <p className="rounded-xl bg-canvas px-3 py-3 text-center text-[11.5px] text-muted">
-                  Renseignez l’hôtel et les dates pour calculer le tarif.
+                  {needsType ? "Choisissez un type de chambre pour calculer le tarif." : "Renseignez l’hôtel et les dates pour calculer le tarif."}
                 </p>
               )}
 
-              {hotel && nights > 0 && (
+              {!unchangedStay &&
+                restrictions.map((restriction) => (
+                  <div
+                    key={`${restriction.kind}-${restriction.ruleId}`}
+                    className="flex items-start gap-2 rounded-xl bg-amber-50 px-3 py-2 text-[11px] font-medium text-amber-800"
+                  >
+                    <Icon name="alert" size={14} className="mt-0.5 shrink-0" />
+                    {restriction.message}
+                  </div>
+                ))}
+
+              {hotel && nights > 0 && !needsType && (
                 <div
                   className={cn(
                     "mt-1 flex items-start gap-2 rounded-xl px-3 py-2 text-[11px] font-medium",
@@ -336,8 +414,28 @@ export function BookingFormView({ booking }: { booking?: Booking }) {
                   <Icon name={enoughRooms ? "check-circle" : "alert"} size={14} className="mt-0.5 shrink-0" />
                   {enoughRooms
                     ? `${free} chambre${free > 1 ? "s" : ""} libre${free > 1 ? "s" : ""} sur ces dates.`
-                    : `Seulement ${free} chambre${free > 1 ? "s" : ""} libre${free > 1 ? "s" : ""} — réduisez la quantité.`}
+                    : `Seulement ${free} chambre${free > 1 ? "s" : ""} libre${free > 1 ? "s" : ""} — réduisez la quantité ou inscrivez le client.`}
                 </div>
+              )}
+
+              {mode === "create" && hotel && quote && clientId && !enoughRooms && restrictions.length === 0 && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="w-full"
+                  onClick={() => {
+                    const result = joinWaitlist(draft);
+                    if (!result.ok) {
+                      setError(result.error);
+                      toast(result.error, "danger");
+                      return;
+                    }
+                    toast("Client ajouté à la liste d’attente. Le prix de ce devis est figé.");
+                    router.push(asRoute(`/hotels/${hotel.id}`));
+                  }}
+                >
+                  Mettre en liste d’attente
+                </Button>
               )}
             </div>
           </Card>

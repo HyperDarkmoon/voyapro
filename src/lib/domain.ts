@@ -1,4 +1,14 @@
 import { addDays, daysBetween, parseDate, toISODate } from "./format";
+import {
+  DEFAULT_MAX_GUESTS,
+  availableRoomsForRoomType,
+  dayInventory,
+  findRoomType,
+  hasRoomTypes,
+  isBookingActive,
+  resolveRoomTypeId,
+} from "./hotel-inventory";
+import { resolveStayRates, roomTypeBaseRate, stayRestrictions, type NightlyRate } from "./hotel-pricing";
 import type {
   Agency,
   AgencyStatus,
@@ -7,11 +17,14 @@ import type {
   Client,
   Database,
   Hotel,
+  HotelRoomType,
   Invoice,
   InvoiceLine,
   InvoiceStatus,
   Result,
 } from "./types";
+
+export { isBookingActive };
 
 /* ------------------------------------------------------------------ */
 /* Business constants                                                  */
@@ -67,36 +80,49 @@ export const ACTIVE_BOOKING_STATUSES: BookingStatus[] = ["pending", "confirmed",
 
 export interface Quote {
   nights: number;
+  /** Average price of one room night. Kept unrounded so `nightlyRate × room nights` equals the subtotal. */
   nightlyRate: number;
   subtotal: number;
   taxes: number;
   total: number;
   deposit: number;
+  /** Price of each night for one room, with the rate rule that set it. */
+  breakdown: NightlyRate[];
+  roomTypeId: string | null;
 }
 
-export function quoteStay(hotel: Hotel, checkIn: string, checkOut: string, rooms: number): Quote {
-  const nights = Math.max(0, daysBetween(checkIn, checkOut));
-  const nightlyRate = hotel.basePrice;
-  const subtotal = Math.round(nightlyRate * nights * rooms);
+/** Prices every night of the stay with the rate plans, then applies VAT. */
+export function quoteStay(
+  hotel: Hotel,
+  checkIn: string,
+  checkOut: string,
+  rooms: number,
+  roomTypeId: string | null = null,
+): Quote {
+  const key = resolveRoomTypeId(hotel, roomTypeId);
+  const breakdown = resolveStayRates(hotel, checkIn, checkOut, key);
+  const nights = breakdown.length;
+  const roomCount = Number.isFinite(rooms) && rooms > 0 ? rooms : 0;
+  const perRoom = breakdown.reduce((sum, night) => sum + night.rate, 0);
+  const subtotal = Math.round(perRoom * roomCount);
   const taxes = Math.round(subtotal * VAT_RATE);
   const total = subtotal + taxes;
+  const roomNights = nights * roomCount;
   return {
     nights,
-    nightlyRate,
+    nightlyRate: roomNights > 0 ? Math.round((subtotal / roomNights) * 10_000) / 10_000 : roomTypeBaseRate(hotel, key),
     subtotal,
     taxes,
     total,
     deposit: Math.round(total * DEPOSIT_RATE),
+    breakdown,
+    roomTypeId: key,
   };
 }
 
 /* ------------------------------------------------------------------ */
 /* Availability                                                        */
 /* ------------------------------------------------------------------ */
-
-export function isBookingActive(booking: Booking): boolean {
-  return booking.status !== "cancelled" && booking.status !== "no_show";
-}
 
 export function roomsOccupiedOn(db: Database, hotelId: string, date: string): number {
   return db.bookings
@@ -110,41 +136,34 @@ export function roomsOccupiedOn(db: Database, hotelId: string, date: string): nu
     .reduce((sum, booking) => sum + booking.rooms, 0);
 }
 
-/** Smallest number of free rooms over the requested range. */
+/**
+ * Smallest number of free rooms over the requested range, net of block-outs.
+ * With `roomTypeId`, the category inventory applies; without it, the hotel-wide
+ * capacity applies (historical bookings).
+ */
 export function availableRooms(
   db: Database,
   hotelId: string,
   checkIn: string,
   checkOut: string,
   excludeBookingId?: string,
+  roomTypeId: string | null = null,
 ): number {
   const hotel = db.hotels.find((item) => item.id === hotelId);
   if (!hotel) return 0;
-  const nights = Math.max(0, daysBetween(checkIn, checkOut));
-  let available = hotel.roomsTotal;
-  for (let index = 0; index < nights; index += 1) {
-    const day = toISODate(addDays(parseDate(checkIn), index));
-    const occupied = db.bookings
-      .filter(
-        (booking) =>
-          booking.id !== excludeBookingId &&
-          booking.hotelId === hotelId &&
-          isBookingActive(booking) &&
-          booking.checkIn <= day &&
-          booking.checkOut > day,
-      )
-      .reduce((sum, booking) => sum + booking.rooms, 0);
-    available = Math.min(available, hotel.roomsTotal - occupied);
-  }
-  return Math.max(0, available);
+  return availableRoomsForRoomType(db, hotel, roomTypeId, checkIn, checkOut, { excludeBookingId });
 }
 
 export function occupancyRate(db: Database, date = toISODate(new Date())): number {
-  const hotels = db.hotels.filter((hotel) => hotel.status === "active");
-  const capacity = hotels.reduce((sum, hotel) => sum + hotel.roomsTotal, 0);
-  if (!capacity) return 0;
-  const occupied = hotels.reduce((sum, hotel) => sum + roomsOccupiedOn(db, hotel.id, date), 0);
-  return Math.min(1, occupied / capacity);
+  let sellable = 0;
+  let occupied = 0;
+  for (const hotel of db.hotels.filter((item) => item.status === "active")) {
+    const day = dayInventory(db, hotel, date);
+    sellable += Math.max(0, day.capacity - day.blocked);
+    occupied += day.sold;
+  }
+  if (!sellable) return 0;
+  return Math.min(1, occupied / sellable);
 }
 
 /* ------------------------------------------------------------------ */
@@ -161,13 +180,15 @@ export interface BookingDraft {
   rooms: number;
   channel: Booking["channel"];
   notes: string;
+  /** Required on hotels with room types, except to keep a historical booking unassigned. */
+  roomTypeId?: string | null;
 }
 
 export function validateBooking(
   db: Database,
   draft: BookingDraft,
   excludeBookingId?: string,
-): Result<{ hotel: Hotel; quote: Quote; agency: Agency | null }> {
+): Result<{ hotel: Hotel; quote: Quote; agency: Agency | null; roomType: HotelRoomType | null }> {
   const client = db.clients.find((item) => item.id === draft.clientId);
   if (!client) return { ok: false, error: "Sélectionnez un client." };
 
@@ -188,19 +209,58 @@ export function validateBooking(
   if (!Number.isFinite(draft.guests) || draft.guests < 1) {
     return { ok: false, error: "Indiquez au moins un voyageur." };
   }
-  if (draft.guests > draft.rooms * 4) {
-    return { ok: false, error: "Capacité dépassée : 4 personnes maximum par chambre." };
+
+  const existing = excludeBookingId ? db.bookings.find((item) => item.id === excludeBookingId) : undefined;
+  const sameHotel = existing?.hotelId === hotel.id;
+  const roomType = findRoomType(hotel, draft.roomTypeId);
+  const roomTypeId = roomType?.id ?? null;
+  if (draft.roomTypeId && hasRoomTypes(hotel) && !roomType) {
+    return { ok: false, error: "Ce type de chambre n’existe pas dans cet hôtel." };
+  }
+  // An edit that keeps the dates, hotel and category and does not add rooms cannot overbook.
+  const unchangedStay =
+    !!existing &&
+    sameHotel &&
+    existing.checkIn === draft.checkIn &&
+    existing.checkOut === draft.checkOut &&
+    resolveRoomTypeId(hotel, existing.roomTypeId) === roomTypeId;
+  const holdsInventory = unchangedStay && !!existing && isBookingActive(existing) && draft.rooms <= existing.rooms;
+
+  if (hasRoomTypes(hotel) && !roomType) {
+    const historical = sameHotel && !!existing && !resolveRoomTypeId(hotel, existing.roomTypeId);
+    if (!historical) return { ok: false, error: "Choisissez un type de chambre." };
+  }
+  if (roomType && !roomType.active && !holdsInventory) {
+    return { ok: false, error: `La catégorie « ${roomType.name} » est fermée à la vente.` };
   }
 
-  const free = availableRooms(db, hotel.id, draft.checkIn, draft.checkOut, excludeBookingId);
-  if (draft.rooms > free) {
+  const maxGuests = roomType?.maxGuests ?? DEFAULT_MAX_GUESTS;
+  if (draft.guests > draft.rooms * maxGuests) {
     return {
       ok: false,
-      error:
-        free === 0
-          ? "Complet sur ces dates. Choisissez un autre hôtel ou modifiez le séjour."
-          : `Il ne reste que ${free} chambre${free > 1 ? "s" : ""} disponible${free > 1 ? "s" : ""} sur ces dates.`,
+      error: roomType
+        ? `Capacité dépassée : ${maxGuests} personne${maxGuests > 1 ? "s" : ""} maximum par chambre « ${roomType.name} ».`
+        : "Capacité dépassée : 4 personnes maximum par chambre.",
     };
+  }
+
+  if (!unchangedStay) {
+    const restriction = stayRestrictions(hotel, draft.checkIn, draft.checkOut, roomTypeId)[0];
+    if (restriction) return { ok: false, error: restriction.message };
+  }
+
+  if (!holdsInventory) {
+    const free = availableRooms(db, hotel.id, draft.checkIn, draft.checkOut, excludeBookingId, roomTypeId);
+    if (draft.rooms > free) {
+      const label = roomType ? ` « ${roomType.name} »` : "";
+      return {
+        ok: false,
+        error:
+          free === 0
+            ? `Complet${roomType ? ` en${label}` : ""} sur ces dates. Choisissez un autre ${roomType ? "type de chambre" : "hôtel"} ou modifiez le séjour.`
+            : `Il ne reste que ${free} chambre${free > 1 ? "s" : ""}${label} disponible${free > 1 ? "s" : ""} sur ces dates.`,
+      };
+    }
   }
 
   const agency = draft.agencyId ? db.agencies.find((item) => item.id === draft.agencyId) ?? null : null;
@@ -209,7 +269,15 @@ export function validateBooking(
     return { ok: false, error: "Cette agence n’est pas active : impossible de poser une réservation." };
   }
 
-  return { ok: true, data: { hotel, quote: quoteStay(hotel, draft.checkIn, draft.checkOut, draft.rooms), agency } };
+  return {
+    ok: true,
+    data: {
+      hotel,
+      quote: quoteStay(hotel, draft.checkIn, draft.checkOut, draft.rooms, roomTypeId),
+      agency,
+      roomType,
+    },
+  };
 }
 
 export function allowedTransitions(status: BookingStatus): BookingStatus[] {
@@ -344,14 +412,12 @@ export function agencyStats(db: Database, agencyId: string) {
 export function hotelStats(db: Database, hotelId: string) {
   const bookings = db.bookings.filter((booking) => booking.hotelId === hotelId && isBookingActive(booking));
   const revenue = bookings.reduce((sum, booking) => sum + booking.total, 0);
+  const hotel = db.hotels.find((item) => item.id === hotelId);
   return {
     bookings,
     count: bookings.length,
     revenue,
-    freeToday: Math.max(
-      0,
-      (db.hotels.find((hotel) => hotel.id === hotelId)?.roomsTotal ?? 0) - roomsOccupiedOn(db, hotelId, toISODate(new Date())),
-    ),
+    freeToday: hotel ? dayInventory(db, hotel, toISODate(new Date())).free : 0,
   };
 }
 

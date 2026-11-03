@@ -1,11 +1,14 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Icon } from "@/components/icons";
 import { Button, Field, Input, Select, Textarea, asRoute, useToast } from "@/components/ui";
-import { saveHotel } from "@/lib/store";
-import type { Hotel, HotelStatus, HotelTone } from "@/lib/types";
+import { RoomTypesEditor } from "@/features/hotels/hotel-room-types-editor";
+import { ApiError, geocodeHotelAddress } from "@/lib/api";
+import { isValidCoordinate } from "@/lib/hotel-geo";
+import { saveHotel, useDatabase } from "@/lib/store";
+import type { Hotel, HotelCostProfile, HotelLocation, HotelRoomType, HotelStatus, HotelTone } from "@/lib/types";
 
 const TONES: { value: HotelTone; label: string }[] = [
   { value: "sea", label: "Bord de mer" },
@@ -16,9 +19,27 @@ const TONES: { value: HotelTone; label: string }[] = [
   { value: "rose", label: "Rose / marina" },
 ];
 
+type GeoMeta = Pick<HotelLocation, "displayName" | "countryCode" | "geocodedAt">;
+type GeoState = { tone: "info" | "warning" | "danger"; message: string } | null;
+
+const costField = (value: number | undefined) => (value === undefined ? "" : String(value));
+
+function FormSection({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
+  return (
+    <section className="space-y-3 border-t border-line pt-4">
+      <div>
+        <h3 className="text-[13px] font-semibold text-ink">{title}</h3>
+        {hint && <p className="mt-0.5 text-[11px] leading-snug text-muted">{hint}</p>}
+      </div>
+      {children}
+    </section>
+  );
+}
+
 export function HotelForm({ hotel, onDone }: { hotel?: Hotel; onDone?: (hotel: Hotel) => void }) {
   const router = useRouter();
   const toast = useToast();
+  const db = useDatabase();
   const [name, setName] = useState(hotel?.name ?? "");
   const [city, setCity] = useState(hotel?.city ?? "");
   const [country, setCountry] = useState(hotel?.country ?? "Tunisie");
@@ -31,10 +52,92 @@ export function HotelForm({ hotel, onDone }: { hotel?: Hotel; onDone?: (hotel: H
   const [rating, setRating] = useState(hotel?.rating ?? 4.3);
   const [status, setStatus] = useState<HotelStatus>(hotel?.status ?? "active");
   const [tone, setTone] = useState<HotelTone>(hotel?.tone ?? "sea");
+  const [roomTypes, setRoomTypes] = useState<HotelRoomType[]>(hotel?.roomTypes ?? []);
+  const [latitude, setLatitude] = useState(hotel?.location ? String(hotel.location.latitude) : "");
+  const [longitude, setLongitude] = useState(hotel?.location ? String(hotel.location.longitude) : "");
+  const [geoMeta, setGeoMeta] = useState<GeoMeta>({
+    displayName: hotel?.location?.displayName,
+    countryCode: hotel?.location?.countryCode,
+    geocodedAt: hotel?.location?.geocodedAt,
+  });
+  const [geoState, setGeoState] = useState<GeoState>(null);
+  const [locating, setLocating] = useState(false);
+  const [variableCost, setVariableCost] = useState(costField(hotel?.costProfile?.variableCostPerOccupiedRoom));
+  const [housekeepingCost, setHousekeepingCost] = useState(costField(hotel?.costProfile?.housekeepingCostPerStay));
+  const [fixedCost, setFixedCost] = useState(costField(hotel?.costProfile?.fixedMonthlyCost));
   const [error, setError] = useState<string | null>(null);
+
+  const lockedIds = new Set(
+    hotel
+      ? db.bookings.flatMap((booking) => (booking.hotelId === hotel.id && booking.roomTypeId ? [booking.roomTypeId] : []))
+      : [],
+  );
+
+  const locate = async () => {
+    if (!city.trim()) {
+      setGeoState({ tone: "warning", message: "Renseignez au moins la ville avant de localiser l’hôtel." });
+      return;
+    }
+    if (typeof navigator !== "undefined" && !navigator.onLine) {
+      setGeoState({ tone: "warning", message: "Hors ligne : saisissez la latitude et la longitude manuellement." });
+      return;
+    }
+    setLocating(true);
+    setGeoState(null);
+    try {
+      const result = await geocodeHotelAddress({ address, city, country });
+      setLatitude(String(result.latitude));
+      setLongitude(String(result.longitude));
+      setGeoMeta({
+        displayName: result.displayName,
+        countryCode: result.countryCode ?? undefined,
+        geocodedAt: new Date().toISOString(),
+      });
+      setGeoState(
+        result.approximate
+          ? { tone: "warning", message: `Adresse exacte introuvable : position approximative de la ville (${result.displayName}).` }
+          : { tone: "info", message: result.displayName },
+      );
+    } catch (cause) {
+      setGeoState({
+        tone: "danger",
+        message:
+          cause instanceof ApiError
+            ? cause.message
+            : "Géocodage indisponible. Saisissez les coordonnées manuellement.",
+      });
+    } finally {
+      setLocating(false);
+    }
+  };
+
+  const buildLocation = (): { ok: true; value: HotelLocation | undefined } | { ok: false; error: string } => {
+    if (!latitude.trim() && !longitude.trim()) return { ok: true, value: undefined };
+    const lat = Number(latitude);
+    const lon = Number(longitude);
+    if (!latitude.trim() || !longitude.trim() || !isValidCoordinate(lat, lon)) {
+      return { ok: false, error: "Coordonnées invalides : latitude entre −90 et 90, longitude entre −180 et 180." };
+    }
+    return { ok: true, value: { latitude: lat, longitude: lon, ...geoMeta } };
+  };
+
+  const buildCostProfile = (): HotelCostProfile | undefined => {
+    if (![variableCost, housekeepingCost, fixedCost].some((value) => value.trim())) return undefined;
+    return {
+      variableCostPerOccupiedRoom: Number(variableCost || 0),
+      housekeepingCostPerStay: Number(housekeepingCost || 0),
+      fixedMonthlyCost: Number(fixedCost || 0),
+    };
+  };
 
   const submit = (event: React.FormEvent) => {
     event.preventDefault();
+    const location = buildLocation();
+    if (!location.ok) {
+      setError(location.error);
+      toast(location.error, "danger");
+      return;
+    }
     const result = saveHotel(
       {
         name,
@@ -52,6 +155,9 @@ export function HotelForm({ hotel, onDone }: { hotel?: Hotel; onDone?: (hotel: H
         rating,
         status,
         tone,
+        roomTypes: roomTypes.length ? roomTypes : undefined,
+        location: location.value,
+        costProfile: buildCostProfile(),
       },
       hotel?.id,
     );
@@ -63,6 +169,11 @@ export function HotelForm({ hotel, onDone }: { hotel?: Hotel; onDone?: (hotel: H
     toast(hotel ? "Hôtel mis à jour." : "Hôtel créé.");
     if (onDone) onDone(result.data);
     else router.push(asRoute(`/hotels/${result.data.id}`));
+  };
+
+  const editCoordinate = (setter: (value: string) => void) => (event: React.ChangeEvent<HTMLInputElement>) => {
+    setter(event.target.value);
+    setGeoMeta({});
   };
 
   return (
@@ -90,7 +201,7 @@ export function HotelForm({ hotel, onDone }: { hotel?: Hotel; onDone?: (hotel: H
       <div className="grid grid-cols-2 gap-3">
         <Field label="Catégorie" hint="Étoiles">
           <Select value={stars} onChange={(event) => setStars(Number(event.target.value))}>
-            {[3, 4, 5].map((value) => (
+            {Array.from(new Set([3, 4, 5, stars])).sort((a, b) => a - b).map((value) => (
               <option key={value} value={value}>
                 {value} étoiles
               </option>
@@ -109,7 +220,7 @@ export function HotelForm({ hotel, onDone }: { hotel?: Hotel; onDone?: (hotel: H
         </Field>
       </div>
       <div className="grid grid-cols-2 gap-3">
-        <Field label="Tarif / nuit" hint="TND, hors taxes" required>
+        <Field label={roomTypes.length ? "Tarif de référence" : "Tarif / nuit"} hint="TND, hors taxes" required>
           <Input
             type="number"
             min={0}
@@ -118,16 +229,80 @@ export function HotelForm({ hotel, onDone }: { hotel?: Hotel; onDone?: (hotel: H
             required
           />
         </Field>
-        <Field label="Chambres" required>
-          <Input
-            type="number"
-            min={1}
-            value={roomsTotal}
-            onChange={(event) => setRoomsTotal(Number(event.target.value))}
-            required
-          />
-        </Field>
+        {roomTypes.length ? (
+          <Field label="Chambres" hint="Somme des types">
+            <Input value={roomTypes.reduce((sum, type) => sum + (Number.isFinite(type.inventory) ? type.inventory : 0), 0)} readOnly disabled />
+          </Field>
+        ) : (
+          <Field label="Chambres" required>
+            <Input
+              type="number"
+              min={1}
+              value={roomsTotal}
+              onChange={(event) => setRoomsTotal(Number(event.target.value))}
+              required
+            />
+          </Field>
+        )}
       </div>
+
+      <FormSection
+        title="Types de chambres"
+        hint="Inventaire, capacité et prix par catégorie. Une réservation porte sur une seule catégorie."
+      >
+        <RoomTypesEditor
+          value={roomTypes}
+          onChange={setRoomTypes}
+          lockedIds={lockedIds}
+          legacyRooms={roomsTotal}
+          basePrice={basePrice}
+        />
+      </FormSection>
+
+      <FormSection title="Localisation" hint="Facultatif. Sert à la carte et à la météo ; l’hôtel reste utilisable sans coordonnées.">
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="Latitude">
+            <Input inputMode="decimal" value={latitude} onChange={editCoordinate(setLatitude)} placeholder="36.8008" />
+          </Field>
+          <Field label="Longitude">
+            <Input inputMode="decimal" value={longitude} onChange={editCoordinate(setLongitude)} placeholder="10.1800" />
+          </Field>
+        </div>
+        <Button type="button" size="sm" variant="outline" icon="map-pin" onClick={locate} disabled={locating}>
+          {locating ? "Recherche de l’adresse…" : "Localiser automatiquement"}
+        </Button>
+        {geoState && (
+          <p
+            className={
+              geoState.tone === "danger"
+                ? "text-[11px] text-red-600"
+                : geoState.tone === "warning"
+                  ? "text-[11px] text-amber-700"
+                  : "text-[11px] text-muted"
+            }
+          >
+            {geoState.message}
+          </p>
+        )}
+        <p className="text-[10px] text-muted">Adresses : © OpenStreetMap contributors, service Nominatim.</p>
+      </FormSection>
+
+      <FormSection
+        title="Rentabilité (estimation)"
+        hint="Coûts opérationnels moyens en TND, utilisés pour estimer la marge. Laissez vide si inconnus."
+      >
+        <div className="grid grid-cols-3 gap-2">
+          <Field label="Coût / chambre occupée">
+            <Input type="number" min={0} value={variableCost} onChange={(event) => setVariableCost(event.target.value)} placeholder="0" />
+          </Field>
+          <Field label="Ménage / séjour">
+            <Input type="number" min={0} value={housekeepingCost} onChange={(event) => setHousekeepingCost(event.target.value)} placeholder="0" />
+          </Field>
+          <Field label="Fixes / mois">
+            <Input type="number" min={0} value={fixedCost} onChange={(event) => setFixedCost(event.target.value)} placeholder="0" />
+          </Field>
+        </div>
+      </FormSection>
 
       <Field label="Description" hint="Affichée sur la fiche">
         <Textarea

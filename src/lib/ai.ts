@@ -5,10 +5,13 @@ import {
   dashboardMetrics,
   isBookingActive,
   resolveInvoiceStatus,
-  roomsOccupiedOn,
   type Tone,
 } from "./domain";
+import { dayInventory, stayNights } from "./hotel-inventory";
+import { getHotelRateRules, ruleCoversDate } from "./hotel-pricing";
 import type { Booking, Database, Hotel } from "./types";
+import type { HolidaySignal } from "./holidays";
+import type { WeatherSignal } from "./weather";
 
 /* ------------------------------------------------------------------ */
 /* Local heuristic intelligence                                        */
@@ -30,12 +33,18 @@ export interface OccupancyPoint {
 export function occupancyForecast(db: Database, hotelId?: string, days = 7): OccupancyPoint[] {
   const today = new Date();
   const hotels = db.hotels.filter((hotel) => (hotelId ? hotel.id === hotelId : hotel.status === "active"));
-  const capacity = hotels.reduce((sum, hotel) => sum + hotel.roomsTotal, 0) || 1;
 
   return Array.from({ length: days }, (_, index) => {
     const date = addDays(today, index);
     const iso = toISODate(date);
-    const rooms = hotels.reduce((sum, hotel) => sum + roomsOccupiedOn(db, hotel.id, iso), 0);
+    let rooms = 0;
+    let sellable = 0;
+    for (const hotel of hotels) {
+      const day = dayInventory(db, hotel, iso);
+      rooms += day.sold;
+      sellable += Math.max(0, day.capacity - day.blocked);
+    }
+    const capacity = sellable || 1;
     const occupancy = Math.min(1, rooms / capacity);
     const weekday = date.getDay();
     const weekendLift = weekday === 5 || weekday === 6 ? 0.06 : 0;
@@ -61,8 +70,22 @@ export interface PriceAdvice {
   high: number;
   confidence: number;
   occupancy: number;
+  /** Impact in percent, sorted by absolute weight. */
   factors: { label: string; impact: number }[];
+  /** `null` when no forecast was available: the weather impact is then 0. */
+  weather: WeatherSignal | null;
+  /** `null` when the holiday calendar was not loaded: the holiday impact is then 0. */
+  holidays: HolidaySignal | null;
 }
+
+export interface PriceAdviceOptions {
+  weather?: WeatherSignal | null;
+  holidays?: HolidaySignal | null;
+}
+
+/** Overall bounds of the advised change, so stacked signals stay plausible. */
+const MAX_PRICE_DROP = -0.25;
+const MAX_PRICE_RISE = 0.35;
 
 const SEASON_FACTOR: Record<number, { label: string; value: number }> = {
   0: { label: "Basse saison (janvier)", value: -0.12 },
@@ -79,46 +102,122 @@ const SEASON_FACTOR: Record<number, { label: string; value: number }> = {
   11: { label: "Fêtes (décembre)", value: 0.04 },
 };
 
-export function recommendPrice(db: Database, hotelId: string, date = new Date()): PriceAdvice | null {
+const clampLift = (value: number, limit: number) => Math.max(-limit, Math.min(limit, value));
+
+/**
+ * Explainable local price advice for the hotel reference rate. Every factor is
+ * a bounded percentage; occupancy, season, availability and booking pace carry
+ * the weight, weather and public holidays only nudge. Seasons and weekends already priced by an
+ * active rate plan are not counted twice. No network call is needed.
+ */
+export function recommendPrice(
+  db: Database,
+  hotelId: string,
+  date = new Date(),
+  options: PriceAdviceOptions = {},
+): PriceAdvice | null {
   const hotel = db.hotels.find((item) => item.id === hotelId);
   if (!hotel) return null;
+  const today = toISODate(date);
+  const rules = getHotelRateRules(hotel).filter((rule) => !rule.roomTypeId && ruleCoversDate(rule, today));
 
   const nextWeek = occupancyForecast(db, hotel.id, 7);
   const occupancy = nextWeek.reduce((sum, point) => sum + point.projected, 0) / Math.max(1, nextWeek.length);
-  const season = SEASON_FACTOR[date.getMonth()];
-  const weekend = [5, 6].includes(date.getDay()) ? 0.08 : 0;
-  const ratingLift = (hotel.rating - 4) * 0.12;
   const occupancyLift = occupancy > 0.8 ? 0.16 : occupancy > 0.6 ? 0.08 : occupancy < 0.3 ? -0.1 : 0;
+
+  const seasonalRule = rules.find((rule) => rule.daysOfWeek.length === 0);
+  const season = SEASON_FACTOR[date.getMonth()];
+  const seasonLift = seasonalRule ? 0 : season.value;
+  const seasonLabel = seasonalRule ? `Saison tarifée par le plan « ${seasonalRule.name} »` : season.label;
+
+  const isWeekend = [5, 6].includes(date.getDay());
+  const weekendRule = rules.find((rule) => rule.daysOfWeek.length > 0);
+  const weekend = isWeekend && !weekendRule ? 0.08 : 0;
+  const weekendLabel = !isWeekend
+    ? "Jour de semaine"
+    : weekendRule
+      ? `Week-end tarifé par le plan « ${weekendRule.name} »`
+      : "Week-end (ven./sam.)";
+
+  const ratingLift = clampLift((hotel.rating - 4) * 0.12, 0.12);
+
   const sameCity = db.hotels.filter(
     (item) => item.city === hotel.city && item.status === "active" && item.id !== hotel.id,
   );
   const marketPrice = sameCity.length
     ? sameCity.reduce((sum, item) => sum + item.basePrice, 0) / sameCity.length
     : hotel.basePrice;
-  const marketLift = sameCity.length ? (marketPrice - hotel.basePrice) / hotel.basePrice : 0;
+  const marketLift = sameCity.length && hotel.basePrice > 0 ? clampLift(((marketPrice - hotel.basePrice) / hotel.basePrice) * 0.35, 0.1) : 0;
 
-  const total = season.value + weekend + ratingLift + occupancyLift + marketLift * 0.35;
-  const recommended = Math.round((hotel.basePrice * (1 + total)) / 5) * 5;
-  const confidence = Math.min(0.94, 0.62 + Math.min(0.2, db.bookings.length / 200) + Math.min(0.12, nextWeek.length / 60));
+  const week = Array.from({ length: 7 }, (_, index) => dayInventory(db, hotel, toISODate(addDays(date, index))));
+  const capacity = Math.max(1, ...week.map((day) => day.capacity));
+  const minFree = Math.min(...week.map((day) => day.free));
+  const freeRatio = minFree / capacity;
+  const availabilityLift = freeRatio < 0.1 ? 0.06 : freeRatio < 0.25 ? 0.03 : freeRatio > 0.7 ? -0.03 : 0;
 
+  const horizon = toISODate(addDays(date, 30));
+  const recentCutoff = toISODate(addDays(date, -14));
+  const hotelBookings = db.bookings.filter((booking) => booking.hotelId === hotel.id && isBookingActive(booking));
+  const pickupNights = hotelBookings
+    .filter((booking) => booking.createdAt.slice(0, 10) >= recentCutoff)
+    .reduce(
+      (sum, booking) =>
+        sum + stayNights(booking.checkIn, booking.checkOut).filter((night) => night >= today && night < horizon).length * booking.rooms,
+      0,
+    );
+  const pace = pickupNights / Math.max(1, capacity * 30);
+  const paceLift = pace > 0.08 ? 0.04 : pace < 0.01 ? -0.03 : 0;
+
+  const leadTimes = hotelBookings
+    .filter((booking) => booking.createdAt.slice(0, 10) >= toISODate(addDays(date, -60)))
+    .map((booking) => Math.max(0, daysBetween(booking.createdAt.slice(0, 10), booking.checkIn)));
+  const leadTime = leadTimes.length ? Math.round(leadTimes.reduce((sum, value) => sum + value, 0) / leadTimes.length) : null;
+  const leadLift = leadTime === null ? 0 : leadTime >= 21 ? 0.02 : leadTime <= 3 && occupancy < 0.5 ? -0.02 : 0;
+
+  const weather = options.weather ?? null;
+  const weatherLift = weather ? clampLift(weather.impact, 0.03) : 0;
+  const holidays = options.holidays ?? null;
+  const holidayLift = holidays ? clampLift(holidays.impact, 0.02) : 0;
+
+  const raw =
+    occupancyLift + seasonLift + weekend + ratingLift + marketLift + availabilityLift + paceLift + leadLift + weatherLift + holidayLift;
+  const total = Math.max(MAX_PRICE_DROP, Math.min(MAX_PRICE_RISE, raw));
+  const recommended = Math.max(Math.min(50, hotel.basePrice), Math.round((hotel.basePrice * (1 + total)) / 5) * 5);
+  const confidence = Math.min(
+    0.94,
+    0.62 + Math.min(0.2, db.bookings.length / 200) + Math.min(0.12, nextWeek.length / 60) + (weather ? 0.02 : 0),
+  );
+
+  // One decimal so a bounded weather nudge (for example −0.3 %) stays visible.
+  const percent = (value: number) => Math.round(value * 1000) / 10;
   const factors = [
-    { label: season.label, impact: Math.round(season.value * 100) },
-    { label: "Taux d’occupation projeté 7 jours", impact: Math.round(occupancyLift * 100) },
-    { label: weekend ? "Week-end (ven./sam.)" : "Jour de semaine", impact: Math.round(weekend * 100) },
-    { label: `Note client ${hotel.rating.toFixed(1)}/5`, impact: Math.round(ratingLift * 100) },
-    { label: sameCity.length ? `Positionnement vs ${sameCity.length} hôtel(s) de ${hotel.city}` : "Pas de comparatif local", impact: Math.round(marketLift * 35) },
+    { label: "Taux d’occupation projeté 7 jours", impact: percent(occupancyLift) },
+    { label: seasonLabel, impact: percent(seasonLift) },
+    { label: weekendLabel, impact: percent(weekend) },
+    { label: `Disponibilité minimale 7 j : ${minFree} chambre${minFree > 1 ? "s" : ""}`, impact: percent(availabilityLift) },
+    { label: `Rythme de réservation 14 j (${pickupNights} nuitée${pickupNights > 1 ? "s" : ""})`, impact: percent(paceLift) },
+    ...(leadTime === null ? [] : [{ label: `Délai moyen de réservation ${leadTime} j`, impact: percent(leadLift) }]),
+    { label: `Note client ${hotel.rating.toFixed(1)}/5`, impact: percent(ratingLift) },
+    {
+      label: sameCity.length ? `Positionnement vs ${sameCity.length} hôtel(s) de ${hotel.city}` : "Pas de comparatif local",
+      impact: percent(marketLift),
+    },
+    { label: weather ? weather.label : "Météo non disponible (sans impact)", impact: percent(weatherLift) },
+    { label: holidays ? holidays.label : "Jours fériés non disponibles (sans impact)", impact: percent(holidayLift) },
   ].sort((a, b) => Math.abs(b.impact) - Math.abs(a.impact));
 
   return {
     hotelId: hotel.id,
     hotelName: hotel.name,
     currentPrice: hotel.basePrice,
-    recommendedPrice: Math.max(50, recommended),
+    recommendedPrice: recommended,
     low: Math.round(recommended * 0.92),
     high: Math.round(recommended * 1.12),
     confidence,
     occupancy,
     factors,
+    weather,
+    holidays,
   };
 }
 
@@ -231,7 +330,7 @@ export function businessInsights(db: Database): Insight[] {
     .filter((hotel) => hotel.status === "active")
     .map((hotel) => ({
       hotel,
-      free: hotel.roomsTotal - roomsOccupiedOn(db, hotel.id, today),
+      free: dayInventory(db, hotel, today).free,
     }))
     .filter((item) => item.free <= 3)
     .sort((a, b) => a.free - b.free);

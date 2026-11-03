@@ -1,3 +1,4 @@
+import { hotelFromPrice } from "./hotel-inventory";
 import type { Hotel } from "./types";
 
 export interface TravelRequest {
@@ -53,7 +54,7 @@ export function recommendHotels(
   const scored = hotels.map((hotel, index) => ({
     hotel,
     score: cosine(vectors[index] ?? [], query),
-    overBudget: budget != null && hotel.basePrice > budget,
+    overBudget: budget != null && hotelFromPrice(hotel) > budget,
   }));
   const byScore = (left: ScoredHotel, right: ScoredHotel) =>
     right.score - left.score;
@@ -100,10 +101,10 @@ export function recommendHotelsLocally(
       return {
         hotel,
         score: (overlap + cityMatch) / 2,
-        overBudget: request.budget != null && hotel.basePrice > request.budget,
+        overBudget: request.budget != null && hotelFromPrice(hotel) > request.budget,
       };
     })
-    .sort((a, b) => b.score - a.score || a.hotel.basePrice - b.hotel.basePrice);
+    .sort((a, b) => b.score - a.score || hotelFromPrice(a.hotel) - hotelFromPrice(b.hotel));
   const matches = ranked.filter((row) => !row.overBudget).slice(0, 3);
   return {
     matches,

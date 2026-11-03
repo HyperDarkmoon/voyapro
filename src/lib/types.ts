@@ -43,6 +43,76 @@ export interface Agency {
 export type HotelStatus = "active" | "draft" | "archived";
 export type HotelTone = "sea" | "sand" | "sunset" | "olive" | "night" | "rose";
 
+/** Sellable room category with its own inventory and rack rate. */
+export interface HotelRoomType {
+  id: ID;
+  name: string;
+  /** Short code, unique within the hotel (STD, DLX, STE…). */
+  code: string;
+  /** Physical rooms of this category. */
+  inventory: number;
+  maxGuests: number;
+  /** Nightly rate for one room, before taxes. */
+  basePrice: number;
+  description: string;
+  amenities: string[];
+  /** Inactive categories keep their existing bookings but are closed to new sales. */
+  active: boolean;
+}
+
+export type HotelRateMode = "fixed" | "percentage";
+
+/** Rate plan / restriction rule applied night by night. */
+export interface HotelRateRule {
+  id: ID;
+  name: string;
+  startDate: ISODate;
+  /** Inclusive: the rule applies to the night starting on `endDate`. */
+  endDate: ISODate;
+  active: boolean;
+  priority: number;
+  /** 0 = Sunday … 6 = Saturday. Empty means every day. */
+  daysOfWeek: number[];
+  /** `fixed`: nightly price in TND. `percentage`: adjustment of the base rate (25 = +25 %). */
+  mode: HotelRateMode;
+  value: number;
+  /** Restricts the rule to one room type; `null` applies to every category. */
+  roomTypeId?: ID | null;
+  minStay: number | null;
+  closedToArrival: boolean;
+  closedToDeparture: boolean;
+}
+
+export type HotelBlockoutType = "maintenance" | "renovation" | "out_of_order" | "owner_use" | "other";
+
+/** Rooms temporarily removed from sale. */
+export interface HotelBlockout {
+  id: ID;
+  /** `null` blocks rooms of the hotel without a specific category. */
+  roomTypeId?: ID | null;
+  startDate: ISODate;
+  /** Exclusive, like a check-out: rooms are back in service on this date. */
+  endDate: ISODate;
+  rooms: number;
+  type: HotelBlockoutType;
+  reason: string;
+  notes: string;
+}
+
+export interface HotelCostProfile {
+  variableCostPerOccupiedRoom: number;
+  housekeepingCostPerStay: number;
+  fixedMonthlyCost: number;
+}
+
+export interface HotelLocation {
+  latitude: number;
+  longitude: number;
+  displayName?: string;
+  countryCode?: string;
+  geocodedAt?: ISODateTime;
+}
+
 export interface Hotel {
   id: ID;
   name: string;
@@ -59,6 +129,12 @@ export interface Hotel {
   status: HotelStatus;
   tone: HotelTone;
   createdAt: ISODateTime;
+  /** Absent on historical hotels: a virtual "Standard" category is derived. */
+  roomTypes?: HotelRoomType[];
+  rateRules?: HotelRateRule[];
+  blockouts?: HotelBlockout[];
+  costProfile?: HotelCostProfile;
+  location?: HotelLocation;
 }
 
 export type BookingStatus =
@@ -70,6 +146,31 @@ export type BookingStatus =
   | "no_show";
 
 export type BookingChannel = "direct" | "agency" | "online";
+export type WaitlistStatus = "waiting" | "booked" | "cancelled";
+
+/** A stay requested while the room type was full. The price is the quote at signup. */
+export interface WaitlistEntry {
+  id: ID;
+  hotelId: ID;
+  clientId: ID;
+  agencyId: ID | null;
+  roomTypeId: ID | null;
+  roomTypeName?: string;
+  checkIn: ISODate;
+  checkOut: ISODate;
+  guests: number;
+  rooms: number;
+  channel: BookingChannel;
+  notes: string;
+  nightlyRate: number;
+  nightlyRates: number[];
+  subtotal: number;
+  taxes: number;
+  total: number;
+  status: WaitlistStatus;
+  createdAt: ISODateTime;
+  bookingId: ID | null;
+}
 
 export interface Booking {
   id: ID;
@@ -82,8 +183,14 @@ export interface Booking {
   guests: number;
   rooms: number;
   status: BookingStatus;
-  /** Rate snapshot at booking time. */
+  /** Absent or `null` on historical bookings, which use the hotel-wide capacity. */
+  roomTypeId?: ID | null;
+  /** Category name snapshot, kept if the category is later renamed. */
+  roomTypeName?: string;
+  /** Rate snapshot at booking time (average per room night when rates vary). */
   nightlyRate: number;
+  /** Per-night rate snapshot for one room, in stay order. */
+  nightlyRates?: number[];
   subtotal: number;
   taxes: number;
   total: number;
@@ -143,7 +250,7 @@ export interface Invoice {
 /** Local write log, mirrored to the server once connectivity returns. */
 export interface OutboxItem {
   id: ID;
-  entity: "booking" | "client" | "agency" | "hotel" | "payment" | "invoice";
+  entity: "booking" | "client" | "agency" | "hotel" | "payment" | "invoice" | "waitlist";
   action: "create" | "update" | "delete";
   label: string;
   at: ISODateTime;
@@ -160,6 +267,8 @@ export interface Database {
   bookings: Booking[];
   payments: Payment[];
   invoices: Invoice[];
+  /** Absent on snapshots saved before the waitlist. Treated as an empty list. */
+  waitlist?: WaitlistEntry[];
   outbox: OutboxItem[];
 }
 

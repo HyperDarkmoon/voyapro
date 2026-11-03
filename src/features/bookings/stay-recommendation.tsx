@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Button, Field, Input, Textarea, cn } from "@/components/ui";
-import { availableRooms } from "@/lib/domain";
+import { hotelFromPrice, maxBookableRooms } from "@/lib/hotel-inventory";
 import { formatMoney } from "@/lib/format";
 import { embedQueryAndHotels } from "@/lib/minilm";
 import { recommendHotels, recommendHotelsLocally, requestText, type ScoredHotel } from "@/lib/recommend";
@@ -47,7 +47,7 @@ export function StayRecommendation({
     const hotels = db.hotels.filter(
       (hotel) =>
         hotel.status === "active" &&
-        availableRooms(db, hotel.id, checkIn, checkOut, bookingId) >= Math.max(1, rooms),
+        maxBookableRooms(db, hotel, checkIn, checkOut, bookingId) >= Math.max(1, rooms),
     );
     if (hotels.length === 0) {
       setError("Aucun hôtel ouvert n'a de chambre libre sur ces dates.");
@@ -140,7 +140,7 @@ export function StayRecommendation({
                     {item.hotel.name}
                     <span className="ml-1.5 font-normal text-muted">{item.hotel.city}</span>
                   </span>
-                  <span className="text-[11px] text-muted">{formatMoney(item.hotel.basePrice)} / nuit</span>
+                  <span className="text-[11px] text-muted">{formatMoney(hotelFromPrice(item.hotel))} / nuit</span>
                 </span>
                 <span className="shrink-0 text-[12px] font-semibold text-brand-800">{Math.round(item.score * 100)} %</span>
               </button>

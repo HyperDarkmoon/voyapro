@@ -12,20 +12,34 @@ import {
   EmptyState,
   InfoRow,
   LinkButton,
-  Money,
   PageSkeleton,
-  Progress,
   Sheet,
   asRoute,
   cn,
   useToast,
 } from "@/components/ui";
 import { HotelForm } from "@/features/hotels/hotel-form";
+import { HotelAvailabilityCalendar } from "@/features/hotels/hotel-availability-calendar";
+import { HotelBlockouts } from "@/features/hotels/hotel-blockouts";
+import { HotelWaitlist } from "@/features/hotels/hotel-waitlist";
+import { HotelKpis } from "@/features/hotels/hotel-kpis";
+import { HotelLocationCard } from "@/features/hotels/hotel-location";
+import { HotelProfitability } from "@/features/hotels/hotel-profitability";
+import { HotelRatePlans } from "@/features/hotels/hotel-rate-plans";
+import { HotelRevenueManagement } from "@/features/hotels/hotel-revenue-management";
+import { HotelRoomTypes } from "@/features/hotels/hotel-room-types";
+import { HotelWeatherCard } from "@/features/hotels/hotel-weather";
+import { useHotelWeather } from "@/features/hotels/use-hotel-weather";
 import { BookingCard } from "@/features/bookings/booking-card";
+import { useHotelHolidays } from "@/features/hotels/use-hotel-holidays";
 import { occupancyForecast, recommendPrice } from "@/lib/ai";
-import { hotelStats, roomsOccupiedOn } from "@/lib/domain";
+import { hotelStats } from "@/lib/domain";
 import { formatMoney, toISODate } from "@/lib/format";
+import { holidayDemandSignal, holidayYears, hotelCountryCode } from "@/lib/holidays";
+import { dayInventory, hasRoomTypes, hotelFromPrice } from "@/lib/hotel-inventory";
+import { hotelPerformanceMetrics, metricsPeriod, type MetricsPeriodKind } from "@/lib/hotel-metrics";
 import { deleteHotel, saveHotel, useDatabase, useStoreReady } from "@/lib/store";
+import { weatherDemandSignal } from "@/lib/weather";
 
 export function HotelDetailView({ id }: { id: string }) {
   const db = useDatabase();
@@ -33,7 +47,13 @@ export function HotelDetailView({ id }: { id: string }) {
   const router = useRouter();
   const toast = useToast();
   const [editOpen, setEditOpen] = useState(false);
+  const [period, setPeriod] = useState<MetricsPeriodKind>("past30");
   const hotel = db.hotels.find((item) => item.id === id);
+  const weatherState = useHotelWeather(hotel?.location);
+  const holidayState = useHotelHolidays(
+    hotel ? hotelCountryCode(hotel) : null,
+    holidayYears(new Date(), 30),
+  );
 
   if (!ready) return <PageSkeleton />;
 
@@ -55,10 +75,17 @@ export function HotelDetailView({ id }: { id: string }) {
 
   const stats = hotelStats(db, hotel.id);
   const today = toISODate(new Date());
-  const occupiedToday = roomsOccupiedOn(db, hotel.id, today);
-  const occupancyToday = hotel.roomsTotal ? occupiedToday / hotel.roomsTotal : 0;
+  const tonight = dayInventory(db, hotel, today);
+  const sellableTonight = Math.max(0, tonight.capacity - tonight.blocked);
   const forecast = occupancyForecast(db, hotel.id, 7);
-  const advice = recommendPrice(db, hotel.id);
+  const projected = forecast.reduce((sum, point) => sum + point.projected, 0) / Math.max(1, forecast.length);
+  const forecastReady = weatherState.status === "ready" || weatherState.status === "stale";
+  const weatherSignal = forecastReady ? weatherDemandSignal(hotel, weatherState.weather, projected) : null;
+  const holidaysReady = holidayState.status === "ready" || holidayState.status === "stale";
+  const holidaySignal = holidaysReady ? holidayDemandSignal(holidayState.holidays) : null;
+  const advice = recommendPrice(db, hotel.id, new Date(), { weather: weatherSignal, holidays: holidaySignal });
+  const performance = hotelPerformanceMetrics(db, hotel, metricsPeriod(period));
+  const typed = hasRoomTypes(hotel);
   const upcoming = stats.bookings
     .filter((booking) => booking.checkOut >= today)
     .sort((a, b) => a.checkIn.localeCompare(b.checkIn))
@@ -120,17 +147,20 @@ export function HotelDetailView({ id }: { id: string }) {
               ))}
               <span className="ml-1.5 text-[10.5px] text-white/70">Note {hotel.rating}/5</span>
             </div>
-            <p className="mt-3 text-[10px] font-semibold tracking-[0.14em] uppercase opacity-65">Tarif public</p>
+            <p className="mt-3 text-[10px] font-semibold tracking-[0.14em] uppercase opacity-65">
+              {typed ? "À partir de" : "Tarif public"}
+            </p>
             <p className="mt-0.5 text-[28px] leading-none font-semibold">
-              {formatMoney(hotel.basePrice)}
+              {formatMoney(typed ? hotelFromPrice(hotel) : hotel.basePrice)}
               <span className="ml-1 text-[11px] font-normal opacity-70">/ nuit</span>
             </p>
           </div>
           <div className="text-right">
             <p className="text-[10px] uppercase opacity-60">Occupation</p>
-            <p className="text-[22px] font-semibold">{(occupancyToday * 100).toFixed(0)} %</p>
+            <p className="text-[22px] font-semibold">{(tonight.occupancy * 100).toFixed(0)} %</p>
             <p className="text-[10px] opacity-70">
-              {occupiedToday} / {hotel.roomsTotal} chambres
+              {tonight.sold} / {sellableTonight} chambres
+              {tonight.blocked > 0 ? ` · ${tonight.blocked} bloquée${tonight.blocked > 1 ? "s" : ""}` : ""}
             </p>
           </div>
         </div>
@@ -153,35 +183,15 @@ export function HotelDetailView({ id }: { id: string }) {
         </Card>
       </div>
 
+      <HotelKpis performance={performance} period={period} onPeriodChange={setPeriod} />
+
       <div className="grid gap-4 lg:grid-cols-[1.35fr_1fr] lg:items-start">
         <div className="space-y-4">
-          <Card className="p-4">
-            <div className="flex items-center justify-between">
-              <h2 className="text-[13px] font-semibold text-ink">Disponibilité · 7 jours</h2>
-              <span className="text-[10px] text-muted">Occupation projetée</span>
-            </div>
-            <div className="mt-3 flex items-end gap-2">
-              {forecast.map((point) => {
-                const free = Math.max(0, hotel.roomsTotal - Math.round(point.projected * hotel.roomsTotal));
-                return (
-                  <div key={point.date} className="flex flex-1 flex-col items-center gap-1">
-                    <span className="text-[9px] font-medium text-muted">{Math.round(point.projected * 100)}%</span>
-                    <div className="flex h-20 w-full items-end overflow-hidden rounded-lg bg-canvas">
-                      <div
-                        className={cn(
-                          "w-full rounded-lg bg-gradient-to-t transition-all",
-                          point.projected > 0.85 ? "from-red-500 to-coral" : point.projected > 0.6 ? "from-amber-500 to-sun" : "from-brand-600 to-brand-400",
-                        )}
-                        style={{ height: `${Math.max(6, Math.round(point.projected * 100))}%` }}
-                      />
-                    </div>
-                    <span className="text-[9px] font-medium text-muted capitalize">{point.label}</span>
-                    <span className="text-[8.5px] text-muted">{free} libres</span>
-                  </div>
-                );
-              })}
-            </div>
-          </Card>
+          <HotelAvailabilityCalendar db={db} hotel={hotel} holidays={holidayState.holidays} />
+          <HotelRoomTypes db={db} hotel={hotel} onEdit={() => setEditOpen(true)} />
+          <HotelRatePlans hotel={hotel} />
+          <HotelBlockouts hotel={hotel} />
+          <HotelWaitlist db={db} hotel={hotel} />
 
           <Card className="p-4">
             <h2 className="text-[13px] font-semibold text-ink">À propos</h2>
@@ -222,46 +232,10 @@ export function HotelDetailView({ id }: { id: string }) {
         </div>
 
         <div className="space-y-4">
-          <Card className="border-brand-100 bg-brand-50/50 p-4">
-            <div className="flex items-center gap-2">
-              <Icon name="sparkles" size={14} className="text-brand-700" />
-              <h2 className="text-[12.5px] font-semibold text-ink">Tarif conseillé</h2>
-              <Badge tone="brand" className="ml-auto">IA locale</Badge>
-            </div>
-            {advice ? (
-              <>
-                <div className="mt-2 flex items-baseline gap-2">
-                  <Money value={advice.recommendedPrice} className="text-[22px] font-semibold text-brand-800" />
-                  <span className="text-[10.5px] text-muted">/ nuit</span>
-                  <span className="ml-auto text-[10.5px] font-semibold text-ink-soft">
-                    {advice.recommendedPrice > advice.currentPrice ? "+" : ""}
-                    {Math.round(((advice.recommendedPrice - advice.currentPrice) / advice.currentPrice) * 100)} %
-                  </span>
-                </div>
-                <Progress
-                  value={advice.occupancy}
-                  className="mt-2"
-                  tone={advice.occupancy > 0.75 ? "sun" : "brand"}
-                />
-                <p className="mt-1 text-[10px] text-muted">
-                  Occupation projetée 7 j : {(advice.occupancy * 100).toFixed(0)} % · confiance {(advice.confidence * 100).toFixed(0)} %
-                </p>
-                <ul className="mt-2 space-y-1">
-                  {advice.factors.slice(0, 3).map((factor) => (
-                    <li key={factor.label} className="flex items-center justify-between gap-2 text-[10.5px] text-ink-soft">
-                      <span className="truncate">{factor.label}</span>
-                      <span className={factor.impact >= 0 ? "font-semibold text-emerald-600" : "font-semibold text-red-500"}>
-                        {factor.impact > 0 ? "+" : ""}
-                        {factor.impact} %
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              </>
-            ) : (
-              <p className="mt-2 text-[11px] text-muted">Pas assez de données pour conseiller un tarif.</p>
-            )}
-          </Card>
+          <HotelRevenueManagement hotel={hotel} advice={advice} forecast={forecast} />
+          <HotelWeatherCard state={weatherState} signal={weatherSignal} />
+          <HotelLocationCard hotel={hotel} />
+          <HotelProfitability performance={performance} onEdit={() => setEditOpen(true)} />
 
           <Card className="p-4">
             <h2 className="text-[13px] font-semibold text-ink">Gestion</h2>

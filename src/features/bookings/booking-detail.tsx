@@ -21,6 +21,7 @@ import {
   cn,
   useToast,
 } from "@/components/ui";
+import { NightlyBreakdown } from "@/features/bookings/nightly-breakdown";
 import { PaymentSheet } from "@/features/finance/payment-sheet";
 import {
   BOOKING_STATUS,
@@ -39,6 +40,7 @@ import {
   formatPercent,
   nightsLabel,
 } from "@/lib/format";
+import { findRoomType, stayNights } from "@/lib/hotel-inventory";
 import { cancelBooking, generateInvoice, setBookingStatus, useDatabase, useStoreReady } from "@/lib/store";
 import { cancellationRisk } from "@/lib/ai";
 import type { Booking } from "@/lib/types";
@@ -76,6 +78,12 @@ export function BookingDetailView({ id }: { id: string }) {
   const agency = db.agencies.find((item) => item.id === booking.agencyId);
   const status = BOOKING_STATUS[booking.status];
   const nights = daysBetween(booking.checkIn, booking.checkOut);
+  const roomTypeName = booking.roomTypeName ?? (hotel ? findRoomType(hotel, booking.roomTypeId)?.name : undefined) ?? null;
+  const stayDates = stayNights(booking.checkIn, booking.checkOut);
+  const snapshotNights =
+    booking.nightlyRates?.length === stayDates.length
+      ? stayDates.map((date, index) => ({ date, rate: booking.nightlyRates?.[index] ?? booking.nightlyRate }))
+      : [];
   const remaining = Math.max(0, booking.total - booking.paid);
   const editable = ["pending", "confirmed"].includes(booking.status);
   const invoice = invoiceForBooking(db, booking.id);
@@ -175,7 +183,10 @@ export function BookingDetailView({ id }: { id: string }) {
           </div>
           <div className="px-3 py-3">
             <p className="text-[10px] text-muted">Chambres</p>
-            <p className="mt-0.5 text-[13px] font-semibold text-ink">{booking.rooms}</p>
+            <p className="mt-0.5 truncate text-[13px] font-semibold text-ink" title={roomTypeName ?? undefined}>
+              {booking.rooms}
+              {roomTypeName ? ` · ${roomTypeName}` : ""}
+            </p>
           </div>
           <div className="px-3 py-3">
             <p className="text-[10px] text-muted">Canal</p>
@@ -264,6 +275,7 @@ export function BookingDetailView({ id }: { id: string }) {
               label={`${formatMoney(booking.nightlyRate)} × ${nights} nuit${nights > 1 ? "s" : ""} × ${booking.rooms} ch.`}
               value={<Money value={booking.subtotal} />}
             />
+            {snapshotNights.length > 0 && <NightlyBreakdown nights={snapshotNights} rooms={booking.rooms} />}
             <InfoRow label="TVA (10 %)" value={<Money value={booking.taxes} />} />
             <div className="my-1 h-px bg-line" />
             <InfoRow label="Total séjour" value={<Money value={booking.total} className="font-semibold" />} />

@@ -1,6 +1,9 @@
 import type { AuthUser, LoginInput, RegisterInput } from "./auth";
+import type { HotelGeocodeResult } from "./hotel-geo";
 import type { Database } from "./types";
 import type { UmrahTimesPayload } from "./umrah";
+import type { PublicHolidayYear } from "./holidays";
+import type { HotelWeather } from "./weather";
 
 export interface BackendFeatures {
   payments: { provider: "stripe"; enabled: boolean };
@@ -188,4 +191,53 @@ export async function fetchCurrentUser(): Promise<AuthUser | null> {
 /** Prayer times for Makkah and Madinah, served by the cached Umrah proxy. */
 export function fetchUmrahTimes(): Promise<UmrahTimesPayload> {
   return request<UmrahTimesPayload>("/api/umrah/times");
+}
+
+/** Nominatim lookup through the server proxy. Throws `ApiError` (404 when not found). */
+export function geocodeHotelAddress(input: {
+  address: string;
+  city: string;
+  country: string;
+}): Promise<HotelGeocodeResult> {
+  return request<HotelGeocodeResult>("/api/hotels/geocode", {
+    method: "POST",
+    body: JSON.stringify(input),
+    signal: AbortSignal.timeout(12_000),
+  });
+}
+
+export interface HotelMapSnapshot {
+  image: string;
+  markerX: number;
+  markerY: number;
+  attribution: string;
+}
+
+/** One map tile, kept by the browser so the hotel stays visible offline. */
+export function fetchHotelMap(latitude: number, longitude: number): Promise<HotelMapSnapshot> {
+  const params = new URLSearchParams({
+    lat: latitude.toFixed(4),
+    lon: longitude.toFixed(4),
+  });
+  return request<HotelMapSnapshot>(`/api/hotels/map?${params.toString()}`, {
+    signal: AbortSignal.timeout(8_000),
+  });
+}
+
+/** Public holidays for one country and year. Throws `ApiError` when the service is down. */
+export function fetchHotelHolidays(countryCode: string, year: number): Promise<PublicHolidayYear> {
+  const params = new URLSearchParams({ country: countryCode, year: String(year) });
+  return request<PublicHolidayYear>(`/api/hotels/holidays?${params.toString()}`, {
+    signal: AbortSignal.timeout(8_000),
+  });
+}
+
+export function fetchHotelWeather(latitude: number, longitude: number): Promise<HotelWeather> {
+  const params = new URLSearchParams({
+    lat: latitude.toFixed(4),
+    lon: longitude.toFixed(4),
+  });
+  return request<HotelWeather>(`/api/hotels/weather?${params.toString()}`, {
+    signal: AbortSignal.timeout(8_000),
+  });
 }

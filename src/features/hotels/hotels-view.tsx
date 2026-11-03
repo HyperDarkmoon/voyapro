@@ -5,6 +5,7 @@ import { useMemo, useState } from "react";
 import { Fab } from "@/components/app-shell";
 import { Icon } from "@/components/icons";
 import {
+  Badge,
   Card,
   EmptyState,
   FilterChips,
@@ -16,8 +17,10 @@ import {
   cn,
 } from "@/components/ui";
 import { useDatabase, useStoreReady } from "@/lib/store";
-import { hotelStats, occupancyRate, roomsOccupiedOn } from "@/lib/domain";
-import { formatMoney, toISODate } from "@/lib/format";
+import { hotelStats, occupancyRate } from "@/lib/domain";
+import { formatMoney, formatPercent, toISODate } from "@/lib/format";
+import { dayInventory, hasRoomTypes, hotelFromPrice } from "@/lib/hotel-inventory";
+import { OCCUPANCY_LEVELS, hotelPerformanceMetrics, metricsPeriod, occupancyLevel } from "@/lib/hotel-metrics";
 
 type CityFilter = string;
 
@@ -30,6 +33,7 @@ export function HotelsView() {
 
   const cities = useMemo(() => Array.from(new Set(db.hotels.map((hotel) => hotel.city))).sort(), [db.hotels]);
   const today = toISODate(new Date());
+  const period = metricsPeriod("past30");
   const occupancy = occupancyRate(db);
 
   const hotels = useMemo(() => {
@@ -113,8 +117,10 @@ export function HotelsView() {
       ) : (
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {hotels.map((hotel) => {
-            const occupied = roomsOccupiedOn(db, hotel.id, today);
-            const free = Math.max(0, hotel.roomsTotal - occupied);
+            const tonight = dayInventory(db, hotel, today);
+            const free = tonight.free;
+            const level = OCCUPANCY_LEVELS[occupancyLevel(tonight)];
+            const performance = hotelPerformanceMetrics(db, hotel, period);
             const stats = hotelStats(db, hotel.id);
             return (
               <Link
@@ -137,14 +143,15 @@ export function HotelsView() {
                     <p className="text-[15px] leading-tight font-semibold">{hotel.name}</p>
                     <p className="mt-0.5 flex items-center gap-1 text-[10px] text-white/75">
                       <Icon name="map-pin" size={10} />
-                      {hotel.city}, {hotel.country}
+                      {hotel.city}, {hotel.country} · {"★".repeat(Math.max(0, Math.min(7, hotel.stars)))}
                     </p>
                   </div>
                 </div>
-                <div className="flex items-end justify-between gap-2 p-3">
+                <div className="flex items-end justify-between gap-2 p-3 pb-2">
                   <div>
                     <p className="text-[15px] font-semibold text-ink">
-                      {formatMoney(hotel.basePrice)}
+                      {hasRoomTypes(hotel) && <span className="mr-1 text-[10px] font-normal text-muted">dès</span>}
+                      {formatMoney(hotelFromPrice(hotel))}
                       <span className="ml-1 text-[10px] font-normal text-muted">/ nuit</span>
                     </p>
                     <p className="mt-0.5 text-[10px] text-muted">{stats.count} réservation(s) · {stats.revenue > 0 ? formatMoney(stats.revenue) : "—"}</p>
@@ -160,6 +167,19 @@ export function HotelsView() {
                     </p>
                     <p className="text-[9.5px] text-muted">ce soir</p>
                   </div>
+                </div>
+                <div className="flex items-center gap-2 border-t border-line px-3 py-2 text-[10px] text-muted">
+                  <span>
+                    Occ. <span className="font-semibold text-ink">{formatPercent(tonight.occupancy)}</span>
+                  </span>
+                  <span title="Revenu par chambre disponible, 30 derniers jours">
+                    RevPAR <span className="font-semibold text-ink">{formatMoney(performance.revpar)}</span>
+                  </span>
+                  {hotel.status === "active" && (
+                    <Badge tone={level.tone} className="ml-auto px-2 py-0.5 text-[9.5px]">
+                      {level.label}
+                    </Badge>
+                  )}
                 </div>
               </Link>
             );

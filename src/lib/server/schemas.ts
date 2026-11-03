@@ -41,6 +41,69 @@ export const agencySchema = z
   })
   .strict();
 
+const hotelRoomTypeSchema = z
+  .object({
+    id,
+    name: z.string(),
+    code: z.string(),
+    inventory: z.number().int().nonnegative(),
+    maxGuests: z.number().int().positive(),
+    basePrice: z.number().nonnegative(),
+    description: z.string(),
+    amenities: z.array(z.string()),
+    active: z.boolean(),
+  })
+  .strict();
+
+const hotelRateRuleSchema = z
+  .object({
+    id,
+    name: z.string(),
+    startDate: date,
+    endDate: date,
+    active: z.boolean(),
+    priority: z.number().int().min(0).max(100),
+    daysOfWeek: z.array(z.number().int().min(0).max(6)),
+    mode: z.enum(["fixed", "percentage"]),
+    value: z.number(),
+    roomTypeId: id.nullable().optional(),
+    minStay: z.number().int().positive().nullable(),
+    closedToArrival: z.boolean(),
+    closedToDeparture: z.boolean(),
+  })
+  .strict();
+
+const hotelBlockoutSchema = z
+  .object({
+    id,
+    roomTypeId: id.nullable().optional(),
+    startDate: date,
+    endDate: date,
+    rooms: z.number().int().positive(),
+    type: z.enum(["maintenance", "renovation", "out_of_order", "owner_use", "other"]),
+    reason: z.string(),
+    notes: z.string(),
+  })
+  .strict();
+
+const hotelCostProfileSchema = z
+  .object({
+    variableCostPerOccupiedRoom: z.number().nonnegative(),
+    housekeepingCostPerStay: z.number().nonnegative(),
+    fixedMonthlyCost: z.number().nonnegative(),
+  })
+  .strict();
+
+const hotelLocationSchema = z
+  .object({
+    latitude: z.number().min(-90).max(90),
+    longitude: z.number().min(-180).max(180),
+    displayName: z.string().optional(),
+    countryCode: z.string().optional(),
+    geocodedAt: timestamp.optional(),
+  })
+  .strict();
+
 export const hotelSchema = z
   .object({
     id,
@@ -57,6 +120,11 @@ export const hotelSchema = z
     status: z.enum(["active", "draft", "archived"]),
     tone: z.enum(["sea", "sand", "sunset", "olive", "night", "rose"]),
     createdAt: timestamp,
+    roomTypes: z.array(hotelRoomTypeSchema).optional(),
+    rateRules: z.array(hotelRateRuleSchema).optional(),
+    blockouts: z.array(hotelBlockoutSchema).optional(),
+    costProfile: hotelCostProfileSchema.optional(),
+    location: hotelLocationSchema.optional(),
   })
   .strict();
 
@@ -72,7 +140,10 @@ export const bookingSchema = z
     guests: z.number().int().positive(),
     rooms: z.number().int().positive(),
     status: z.enum(["pending", "confirmed", "checked_in", "checked_out", "cancelled", "no_show"]),
+    roomTypeId: id.nullable().optional(),
+    roomTypeName: z.string().optional(),
     nightlyRate: z.number().nonnegative(),
+    nightlyRates: z.array(z.number().nonnegative()).optional(),
     subtotal: z.number().nonnegative(),
     taxes: z.number().nonnegative(),
     total: z.number().nonnegative(),
@@ -136,11 +207,36 @@ export const invoiceSchema = z
 export const outboxSchema = z
   .object({
     id,
-    entity: z.enum(["booking", "client", "agency", "hotel", "payment", "invoice"]),
+    entity: z.enum(["booking", "client", "agency", "hotel", "payment", "invoice", "waitlist"]),
     action: z.enum(["create", "update", "delete"]),
     label: z.string(),
     at: timestamp,
     synced: z.boolean(),
+  })
+  .strict();
+
+export const waitlistSchema = z
+  .object({
+    id,
+    hotelId: id,
+    clientId: id,
+    agencyId: id.nullable(),
+    roomTypeId: id.nullable(),
+    roomTypeName: z.string().optional(),
+    checkIn: date,
+    checkOut: date,
+    guests: z.number().int().positive(),
+    rooms: z.number().int().positive(),
+    channel: z.enum(["direct", "agency", "online"]),
+    notes: z.string(),
+    nightlyRate: z.number().nonnegative(),
+    nightlyRates: z.array(z.number().nonnegative()),
+    subtotal: z.number().nonnegative(),
+    taxes: z.number().nonnegative(),
+    total: z.number().nonnegative(),
+    status: z.enum(["waiting", "booked", "cancelled"]),
+    createdAt: timestamp,
+    bookingId: id.nullable(),
   })
   .strict();
 
@@ -154,6 +250,7 @@ export const databaseSchema: z.ZodType<Database> = z
     bookings: z.array(bookingSchema),
     payments: z.array(paymentSchema),
     invoices: z.array(invoiceSchema),
+    waitlist: z.array(waitlistSchema).default([]),
     outbox: z.array(outboxSchema),
   })
   .strict();
