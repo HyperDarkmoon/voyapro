@@ -301,7 +301,7 @@ function Sidebar({
   return (
     <aside
       className={cn(
-        "no-print fixed inset-y-0 left-0 z-30 hidden flex-col border-r border-line bg-white/70 py-5 backdrop-blur-xl transition-[width] duration-300 lg:flex",
+        "sidebar-scroll no-print fixed inset-y-0 left-0 z-30 hidden flex-col overflow-y-auto overscroll-contain border-r border-line bg-white/70 py-5 backdrop-blur-xl transition-[width] duration-300 lg:flex",
         collapsed ? "w-[76px] px-2" : "w-[264px] px-3.5",
       )}
     >
@@ -467,12 +467,12 @@ function MobileHeader({
 }) {
   useLanguage();
   return (
-    <header className="app-header glass no-print safe-top sticky top-0 z-30 border-b border-line/70 lg:hidden">
+    <header className="app-header glass no-print safe-top sticky top-0 z-30 border-b border-line/70">
       <div className="flex h-14 items-center justify-between gap-3 px-4">
-        <Link href="/" aria-label={t("VoyaPro — Accueil")}>
+        <Link href="/" aria-label={t("VoyaPro — Accueil")} className="lg:hidden">
           <Logo />
         </Link>
-        <div className="flex items-center gap-2">
+        <div className="ml-auto flex items-center gap-2">
           <span className="hidden sm:block">
             <SyncChip />
           </span>
