@@ -6,7 +6,7 @@ import { useLanguage } from "@/components/language";
 import Link from "next/link";
 import type { Route } from "next";
 import { usePathname, useRouter } from "next/navigation";
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { Icon, type IconName } from "./icons";
 import { Avatar, Sheet, asRoute, cn, useToast } from "./ui";
 import { Bootstrap, OfflineBanner, SyncChip } from "./pwa";
@@ -81,6 +81,44 @@ function isActive(pathname: string, href: string): boolean {
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
+/* ------------------------------------------------------------------ */
+/* Sidebar collapse state (persisted, cross-tab, hydration-safe)       */
+/* ------------------------------------------------------------------ */
+
+const SIDEBAR_KEY = "voyapro.sidebar.collapsed.v1";
+const SIDEBAR_EVENT = "voyapro:sidebar";
+const SIDEBAR_SERVER_SNAPSHOT = () => false;
+
+let sidebarFallback = false;
+
+function subscribeSidebar(listener: () => void): () => void {
+  window.addEventListener("storage", listener);
+  window.addEventListener(SIDEBAR_EVENT, listener);
+  return () => {
+    window.removeEventListener("storage", listener);
+    window.removeEventListener(SIDEBAR_EVENT, listener);
+  };
+}
+
+function readSidebarSnapshot(): boolean {
+  try {
+    const raw = window.localStorage.getItem(SIDEBAR_KEY);
+    return raw === null ? sidebarFallback : raw === "1";
+  } catch {
+    return sidebarFallback;
+  }
+}
+
+function writeSidebarCollapsed(collapsed: boolean): void {
+  sidebarFallback = collapsed;
+  try {
+    window.localStorage.setItem(SIDEBAR_KEY, collapsed ? "1" : "0");
+  } catch {
+    // Storage disabled: the panel state stays in memory for this session.
+  }
+  window.dispatchEvent(new Event(SIDEBAR_EVENT));
+}
+
 export function Logo({ compact = false }: { compact?: boolean }) {
   useLanguage();
   return (
@@ -113,11 +151,13 @@ function NavLink({
   pathname,
   onNavigate,
   variant = "sidebar",
+  collapsed = false,
 }: {
   item: NavItem;
   pathname: string;
   onNavigate?: () => void;
   variant?: "sidebar" | "mobile";
+  collapsed?: boolean;
 }) {
   useLanguage();
   const active = isActive(pathname, item.href);
@@ -126,11 +166,15 @@ function NavLink({
       href={item.href}
       onClick={onNavigate}
       aria-current={active ? "page" : undefined}
+      aria-label={collapsed ? t(item.label) : undefined}
+      title={collapsed ? t(item.label) : undefined}
       className={cn(
-        "group flex items-center gap-3 rounded-xl transition",
-        variant === "sidebar"
-          ? "px-3 py-2.5 text-[13.5px] font-medium"
-          : "px-3 py-2.5 text-[13px]",
+        "group flex items-center rounded-xl transition",
+        collapsed
+          ? "justify-center px-2 py-2"
+          : variant === "sidebar"
+            ? "gap-3 px-3 py-2.5 text-[13.5px] font-medium"
+            : "gap-3 px-3 py-2.5 text-[13px]",
         active
           ? "bg-brand-50 text-brand-800"
           : "text-ink-soft hover:bg-ink/[0.035] hover:text-ink",
@@ -146,25 +190,30 @@ function NavLink({
       >
         <Icon name={item.icon} size={17} />
       </span>
-      <span className="min-w-0 flex-1">
-        <span className="block truncate">{t(item.label)}</span>
-        {t(
-          item.description && variant === "sidebar" && (
-            <span
-              className={cn(
-                "mt-0.5 block truncate text-[10.5px] font-normal",
-                active ? "text-brand-600" : "text-muted/80",
-              )}
-            >
-              {t(item.description)}
-            </span>
-          ),
-        )}
-      </span>
       {t(
-        active && (
-          <span className="size-1.5 shrink-0 rounded-full bg-brand-500" />
+        !collapsed && (
+          <span className="min-w-0 flex-1">
+            <span className="block truncate">{t(item.label)}</span>
+            {t(
+              item.description && variant === "sidebar" && (
+                <span
+                  className={cn(
+                    "mt-0.5 block truncate text-[10.5px] font-normal",
+                    active ? "text-brand-600" : "text-muted/80",
+                  )}
+                >
+                  {t(item.description)}
+                </span>
+              ),
+            )}
+          </span>
         ),
+      )}
+      {t(
+        !collapsed &&
+          active && (
+            <span className="size-1.5 shrink-0 rounded-full bg-brand-500" />
+          ),
       )}
     </Link>
   );
@@ -231,9 +280,13 @@ function LogoutButton({
 function Sidebar({
   pathname,
   user,
+  collapsed,
+  onToggle,
 }: {
   pathname: string;
   user: AuthUser | null;
+  collapsed: boolean;
+  onToggle: () => void;
 }) {
   useLanguage();
   const displayName = user?.name ?? "Se connecter";
@@ -241,88 +294,165 @@ function Sidebar({
     ? AUTH_ROLE_LABELS[user.role]
     : "Mode local · sans compte";
   const accountHref = user ? "/settings" : "/login";
+  const toggleLabel = collapsed
+    ? "Développer le panneau"
+    : "Réduire le panneau";
 
   return (
-    <aside className="no-print fixed inset-y-0 left-0 z-30 hidden w-[264px] flex-col border-r border-line bg-white/70 px-3.5 py-5 backdrop-blur-xl lg:flex">
-      <div className="px-2">
-        <Link href="/" aria-label={t("VoyaPro — Accueil")}>
-          <Logo />
+    <aside
+      className={cn(
+        "no-print fixed inset-y-0 left-0 z-30 hidden flex-col border-r border-line bg-white/70 py-5 backdrop-blur-xl transition-[width] duration-300 lg:flex",
+        collapsed ? "w-[76px] px-2" : "w-[264px] px-3.5",
+      )}
+    >
+      <div
+        className={cn(
+          "flex items-center gap-2",
+          collapsed ? "flex-col" : "px-1",
+        )}
+      >
+        <Link
+          href="/"
+          aria-label={t("VoyaPro — Accueil")}
+          className={cn(collapsed && "mx-auto")}
+        >
+          <Logo compact={collapsed} />
         </Link>
+        <button
+          type="button"
+          onClick={onToggle}
+          aria-label={t(toggleLabel)}
+          aria-expanded={!collapsed}
+          title={t(toggleLabel)}
+          className={cn(
+            "grid size-8 shrink-0 place-items-center rounded-lg text-muted ring-1 ring-line transition hover:bg-white hover:text-ink",
+            collapsed ? "mx-auto" : "ml-auto",
+          )}
+        >
+          <Icon
+            name={collapsed ? "chevron-right" : "chevron-left"}
+            size={15}
+          />
+        </button>
       </div>
 
-      <div className="mt-7 px-3 text-[10px] font-semibold tracking-[0.16em] text-muted uppercase">
-        {t("Pilotage")}
-      </div>
-      <nav className="mt-2 space-y-0.5">
+      {collapsed ? (
+        <div className="mt-6 h-px bg-line/80" />
+      ) : (
+        <div className="mt-7 px-3 text-[10px] font-semibold tracking-[0.16em] text-muted uppercase">
+          {t("Pilotage")}
+        </div>
+      )}
+      <nav className={cn("space-y-0.5", collapsed ? "mt-3" : "mt-2")}>
         {MAIN_NAV.filter((item) =>
           ["/", "/reservations", "/hotels", "/clients"].includes(item.href),
         ).map((item) => (
-          <NavLink key={item.href} item={item} pathname={pathname} />
+          <NavLink
+            key={item.href}
+            item={item}
+            pathname={pathname}
+            collapsed={collapsed}
+          />
         ))}
       </nav>
 
-      <div className="mt-5 px-3 text-[10px] font-semibold tracking-[0.16em] text-muted uppercase">
-        {t("Business")}
-      </div>
-      <nav className="mt-2 space-y-0.5">
+      {collapsed ? (
+        <div className="mt-5 h-px bg-line/80" />
+      ) : (
+        <div className="mt-5 px-3 text-[10px] font-semibold tracking-[0.16em] text-muted uppercase">
+          {t("Business")}
+        </div>
+      )}
+      <nav className={cn("space-y-0.5", collapsed ? "mt-3" : "mt-2")}>
         {MAIN_NAV.filter((item) =>
           ["/agencies", "/finance", "/umrah"].includes(item.href),
         ).map((item) => (
-          <NavLink key={item.href} item={item} pathname={pathname} />
+          <NavLink
+            key={item.href}
+            item={item}
+            pathname={pathname}
+            collapsed={collapsed}
+          />
         ))}
       </nav>
 
-      <div className="mt-5 rounded-2xl bg-gradient-to-br from-brand-800 to-brand-950 p-3.5 text-white">
-        <div className="flex items-center gap-2">
-          <Icon name="sparkles" size={15} className="text-sun" />
-          <p className="text-[12px] font-semibold">{t("Copilote local")}</p>
+      {!collapsed && (
+        <div className="mt-5 rounded-2xl bg-gradient-to-br from-brand-800 to-brand-950 p-3.5 text-white">
+          <div className="flex items-center gap-2">
+            <Icon name="sparkles" size={15} className="text-sun" />
+            <p className="text-[12px] font-semibold">{t("Copilote local")}</p>
+          </div>
+          <p className="mt-1 text-[10.5px] leading-relaxed text-white/65">
+            {t(
+              "Prévisions et recommandations calculées sur votre appareil, même hors ligne.",
+            )}
+          </p>
+          <Link
+            href="/assistant"
+            className="mt-2.5 inline-flex h-7 items-center gap-1 rounded-lg bg-white/12 px-2.5 text-[10.5px] font-semibold text-white ring-1 ring-white/15 transition hover:bg-white/20"
+          >
+            {t("Ouvrir l’assistant")}
+            <Icon name="arrow-right" size={11} />
+          </Link>
         </div>
-        <p className="mt-1 text-[10.5px] leading-relaxed text-white/65">
-          {t(
-            "Prévisions et recommandations calculées sur votre appareil, même hors ligne.",
-          )}
-        </p>
-        <Link
-          href="/assistant"
-          className="mt-2.5 inline-flex h-7 items-center gap-1 rounded-lg bg-white/12 px-2.5 text-[10.5px] font-semibold text-white ring-1 ring-white/15 transition hover:bg-white/20"
-        >
-          {t("Ouvrir l’assistant")}
-          <Icon name="arrow-right" size={11} />
-        </Link>
-      </div>
+      )}
 
-      <div className="mt-auto space-y-2 pt-4">
-        <div className="flex items-center gap-1.5">
+      <div
+        className={cn(
+          "mt-auto space-y-2 pt-4",
+          collapsed && "flex flex-col items-center",
+        )}
+      >
+        <div
+          className={cn("flex items-center gap-1.5", collapsed && "flex-col")}
+        >
           <Link
             href={asRoute(accountHref)}
-            className="flex min-w-0 flex-1 items-center gap-2.5 rounded-xl px-2 py-2 transition hover:bg-ink/[0.03]"
+            aria-label={collapsed ? t(displayName) : undefined}
+            title={collapsed ? t(displayName) : undefined}
+            className={cn(
+              "flex items-center gap-2.5 rounded-xl px-2 py-2 transition hover:bg-ink/[0.03]",
+              collapsed ? "justify-center" : "min-w-0 flex-1",
+            )}
           >
             <Avatar
               name={user?.name ?? GUEST_PROFILE.name}
               tone={0}
               size="sm"
             />
-            <span className="min-w-0 flex-1">
-              <span className="block truncate text-[12px] font-semibold text-ink">
-                {t(displayName)}
-              </span>
-              <span className="block truncate text-[10px] text-muted">
-                {t(displayRole)}
-              </span>
-            </span>
-            <Icon
-              name={user ? "settings" : "logout"}
-              size={15}
-              className="text-muted"
-            />
+            {t(
+              !collapsed && (
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-[12px] font-semibold text-ink">
+                    {t(displayName)}
+                  </span>
+                  <span className="block truncate text-[10px] text-muted">
+                    {t(displayRole)}
+                  </span>
+                </span>
+              ),
+            )}
+            {t(
+              !collapsed && (
+                <Icon
+                  name={user ? "settings" : "logout"}
+                  size={15}
+                  className="text-muted"
+                />
+              ),
+            )}
           </Link>
           {t(user && <LogoutButton compact />)}
         </div>
-        <div className="flex items-center justify-between px-2">
-          <SyncChip />
-          <LanguageSwitcher />
-          <span className="text-[9.5px] text-muted">{t("v0.3 · comptes")}</span>
-        </div>
+        {!collapsed && (
+          <div className="flex items-center justify-between px-2">
+            <SyncChip />
+            <LanguageSwitcher />
+            <span className="text-[9.5px] text-muted">
+              {t("v0.3 · comptes")}
+            </span>
+          </div>
+        )}
       </div>
     </aside>
   );
@@ -337,7 +467,7 @@ function MobileHeader({
 }) {
   useLanguage();
   return (
-    <header className="app-header glass no-print safe-top sticky top-0 z-30 border-b border-line/70">
+    <header className="app-header glass no-print safe-top sticky top-0 z-30 border-b border-line/70 lg:hidden">
       <div className="flex h-14 items-center justify-between gap-3 px-4">
         <Link href="/" aria-label={t("VoyaPro — Accueil")}>
           <Logo />
@@ -449,6 +579,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const { user, loading: authLoading } = useAuth();
   const accountHref = user ? "/settings" : "/login";
   const accountLabel = user ? "Compte" : "Connexion";
+  const sidebarCollapsed = useSyncExternalStore(
+    subscribeSidebar,
+    readSidebarSnapshot,
+    SIDEBAR_SERVER_SNAPSHOT,
+  );
 
   // Authentication pages are standalone and must not show the app navigation.
   if (pathname === "/login" || pathname === "/register") {
@@ -478,8 +613,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="min-h-dvh">
       <Bootstrap />
-      <Sidebar pathname={pathname} user={user} />
-      <div className="lg:pl-[264px]">
+      <Sidebar
+        pathname={pathname}
+        user={user}
+        collapsed={sidebarCollapsed}
+        onToggle={() => writeSidebarCollapsed(!sidebarCollapsed)}
+      />
+      <div
+        className={cn(
+          "transition-[padding] duration-300",
+          sidebarCollapsed ? "lg:pl-[76px]" : "lg:pl-[264px]",
+        )}
+      >
         <MobileHeader onOpenMore={() => setMoreOpen(true)} user={user} />
         <main className="mx-auto w-full max-w-[1180px] px-4 pt-4 pb-28 sm:px-6 lg:px-8 lg:pt-8 lg:pb-12">
           <OfflineBanner />
