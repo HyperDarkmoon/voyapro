@@ -1,3 +1,6 @@
+"use client";
+import { t } from "@/lib/locale";
+import { useLanguage } from "@/components/language";
 import type { ReactNode, SVGProps } from "react";
 
 export type IconName =
@@ -136,7 +139,9 @@ const paths: Record<IconName, ReactNode> = {
       <circle cx="12" cy="10.2" r="2.4" />
     </>
   ),
-  star: <path d="m12 3.8 2.5 5.2 5.7.8-4.1 4 1 5.7-5.1-2.7-5.1 2.7 1-5.7-4.1-4 5.7-.8Z" />,
+  star: (
+    <path d="m12 3.8 2.5 5.2 5.7.8-4.1 4 1 5.7-5.1-2.7-5.1 2.7 1-5.7-4.1-4 5.7-.8Z" />
+  ),
   "wifi-off": (
     <>
       <path d="M3 4l18 16" />
@@ -243,7 +248,9 @@ const paths: Record<IconName, ReactNode> = {
       <path d="M21 20v-5h-5" />
     </>
   ),
-  cloud: <path d="M7 18a4.5 4.5 0 0 1-.5-9A6 6 0 0 1 18 9.5a4.25 4.25 0 0 1-.5 8.5Z" />,
+  cloud: (
+    <path d="M7 18a4.5 4.5 0 0 1-.5-9A6 6 0 0 1 18 9.5a4.25 4.25 0 0 1-.5 8.5Z" />
+  ),
   "cloud-off": (
     <>
       <path d="M3 3l18 18" />
@@ -256,7 +263,9 @@ const paths: Record<IconName, ReactNode> = {
       <path d="M12 11v5M12 8v.5" />
     </>
   ),
-  plane: <path d="M10.5 13.5 3 11V8.5l6 1.5 4-4.5V2l3 1.5v5.5l4.5 4v3L16 14.5l-1.5 5L12 21l-1.5-7.5Z" />,
+  plane: (
+    <path d="M10.5 13.5 3 11V8.5l6 1.5 4-4.5V2l3 1.5v5.5l4.5 4v3L16 14.5l-1.5 5L12 21l-1.5-7.5Z" />
+  ),
   compass: (
     <>
       <circle cx="12" cy="12" r="9" />
@@ -316,6 +325,7 @@ export interface IconProps extends SVGProps<SVGSVGElement> {
 }
 
 export function Icon({ name, size = 20, filled = false, ...props }: IconProps) {
+  useLanguage();
   return (
     <svg
       viewBox="0 0 24 24"
@@ -329,7 +339,7 @@ export function Icon({ name, size = 20, filled = false, ...props }: IconProps) {
       aria-hidden="true"
       {...props}
     >
-      {paths[name]}
+      {t(paths[name])}
     </svg>
   );
 }

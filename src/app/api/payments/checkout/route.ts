@@ -11,6 +11,7 @@ import {
   stripeCurrency,
 } from "@/lib/server/payments/stripe";
 import { getRecord } from "@/lib/server/repository";
+import { CURRENCY } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
 
@@ -46,6 +47,14 @@ function checkoutFailure(error: unknown): string {
 export async function POST(request: Request): Promise<NextResponse> {
   const auth = await requireUser();
   if (!auth.ok) return auth.response;
+  if (stripeCurrency().toUpperCase() !== CURRENCY)
+    return jsonResponse(
+      {
+        error:
+          "La devise Stripe doit être TND pour correspondre aux réservations. Aucune conversion automatique n’est configurée.",
+      },
+      { status: 409 },
+    );
 
   if (!isStripeEnabled()) {
     return jsonResponse(
@@ -62,17 +71,23 @@ export async function POST(request: Request): Promise<NextResponse> {
   }
 
   const input = (body ?? {}) as Record<string, unknown>;
-  const bookingId = typeof input.bookingId === "string" ? input.bookingId.trim() : "";
+  const bookingId =
+    typeof input.bookingId === "string" ? input.bookingId.trim() : "";
   if (!bookingId) {
     return jsonResponse({ error: "bookingId est requis." }, { status: 400 });
   }
 
   try {
-    const booking = (await getRecord(auth.user.tenantId, "bookings", bookingId)) as
-      | BookingRecord
-      | null;
+    const booking = (await getRecord(
+      auth.user.tenantId,
+      "bookings",
+      bookingId,
+    )) as BookingRecord | null;
     if (!booking) {
-      return jsonResponse({ error: "Réservation introuvable." }, { status: 404 });
+      return jsonResponse(
+        { error: "Réservation introuvable." },
+        { status: 404 },
+      );
     }
     if (booking.status === "cancelled" || booking.status === "no_show") {
       return jsonResponse(
@@ -85,12 +100,19 @@ export async function POST(request: Request): Promise<NextResponse> {
     const paid = numberOrZero(booking.paid);
     const remaining = Math.round((total - paid) * 1_000) / 1_000;
     if (remaining <= 0) {
-      return jsonResponse({ error: "Cette réservation est déjà soldée." }, { status: 409 });
+      return jsonResponse(
+        { error: "Cette réservation est déjà soldée." },
+        { status: 409 },
+      );
     }
 
-    const requested = input.amount === undefined ? remaining : Number(input.amount);
+    const requested =
+      input.amount === undefined ? remaining : Number(input.amount);
     if (!Number.isFinite(requested) || requested <= 0) {
-      return jsonResponse({ error: "Saisissez un montant valide." }, { status: 400 });
+      return jsonResponse(
+        { error: "Saisissez un montant valide." },
+        { status: 400 },
+      );
     }
     if (requested > remaining) {
       return jsonResponse(
@@ -100,7 +122,11 @@ export async function POST(request: Request): Promise<NextResponse> {
     }
 
     const client = booking.clientId
-      ? ((await getRecord(auth.user.tenantId, "clients", booking.clientId)) as ClientRecord | null)
+      ? ((await getRecord(
+          auth.user.tenantId,
+          "clients",
+          booking.clientId,
+        )) as ClientRecord | null)
       : null;
 
     const session = await createCheckoutSession({
@@ -129,7 +155,10 @@ export async function GET(request: Request): Promise<NextResponse> {
   if (!auth.ok) return auth.response;
 
   if (!isStripeEnabled()) {
-    return jsonResponse({ error: "Le paiement en ligne n’est pas configuré." }, { status: 503 });
+    return jsonResponse(
+      { error: "Le paiement en ligne n’est pas configuré." },
+      { status: 503 },
+    );
   }
 
   const sessionId = new URL(request.url).searchParams.get("sessionId")?.trim();
@@ -140,16 +169,25 @@ export async function GET(request: Request): Promise<NextResponse> {
   try {
     const session = await retrieveCheckoutSession(sessionId);
     if (session.metadata?.tenantId !== auth.user.tenantId) {
-      return jsonResponse({ error: "Session de paiement introuvable." }, { status: 404 });
+      return jsonResponse(
+        { error: "Session de paiement introuvable." },
+        { status: 404 },
+      );
     }
 
     // Record the payment even when the webhook is not wired (local `stripe
     // listen`, or a deployment without a public endpoint). Idempotent, so a
     // later webhook delivery is a no-op.
     if (session.payment_status === "paid") {
-      const recorded = await recordCheckoutSession(session, `checkout_get_${session.id}`);
+      const recorded = await recordCheckoutSession(
+        session,
+        `checkout_get_${session.id}`,
+      );
       if (!recorded.ok) {
-        console.warn("[api/payments/checkout:get] paiement non enregistré", recorded.reason);
+        console.warn(
+          "[api/payments/checkout:get] paiement non enregistré",
+          recorded.reason,
+        );
       }
     }
 
@@ -160,7 +198,8 @@ export async function GET(request: Request): Promise<NextResponse> {
       paymentStatus: session.payment_status,
       amount: fromMinorUnits(session.amount_total ?? 0, currency),
       currency,
-      bookingId: session.metadata?.bookingId ?? session.client_reference_id ?? null,
+      bookingId:
+        session.metadata?.bookingId ?? session.client_reference_id ?? null,
       url: session.url,
     });
   } catch (error) {

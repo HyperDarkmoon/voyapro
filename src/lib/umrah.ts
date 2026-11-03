@@ -1,3 +1,4 @@
+import { getLocale } from "./locale";
 /**
  * Umrah preparation: shared types and helpers.
  *
@@ -54,11 +55,16 @@ export const UMRAH_CITY_IDS: UmrahCityId[] = ["makkah", "madinah"];
 
 /** Aladhan can append a timezone suffix ("05:06 (CET)"), keep only HH:MM. */
 export function cleanTime(value: unknown): string {
-  const match = typeof value === "string" ? value.match(/^(\d{1,2}:\d{2})/) : null;
+  const match =
+    typeof value === "string" ? value.match(/^(\d{1,2}:\d{2})/) : null;
   return match ? match[1].padStart(5, "0") : "—";
 }
 
-export const PRAYERS: { key: keyof PrayerTimings; label: string; note: string }[] = [
+export const PRAYERS: {
+  key: keyof PrayerTimings;
+  label: string;
+  note: string;
+}[] = [
   { key: "fajr", label: "Fajr", note: "Aube" },
   { key: "dhuhr", label: "Dhuhr", note: "Midi" },
   { key: "asr", label: "Asr", note: "Après-midi" },
@@ -92,11 +98,14 @@ export function hijriLabel(day: number, month: number, year: number): string {
  */
 export function hijriToday(date: Date): string | null {
   try {
-    const parts = new Intl.DateTimeFormat("fr-FR-u-ca-islamic-umalqura", {
-      day: "numeric",
-      month: "long",
-      year: "numeric",
-    }).formatToParts(date);
+    const parts = new Intl.DateTimeFormat(
+      `${getLocale()}-u-ca-islamic-umalqura`,
+      {
+        day: "numeric",
+        month: "long",
+        year: "numeric",
+      },
+    ).formatToParts(date);
     const day = parts.find((part) => part.type === "day")?.value;
     const month = parts.find((part) => part.type === "month")?.value;
     const year = parts.find((part) => part.type === "year")?.value;
@@ -117,19 +126,24 @@ export function qiblaBearing(lat: number, lng: number): number {
   const phi2 = KAABA.lat * toRad;
   const deltaLng = (KAABA.lng - lng) * toRad;
   const y = Math.sin(deltaLng) * Math.cos(phi2);
-  const x = Math.cos(phi1) * Math.sin(phi2) - Math.sin(phi1) * Math.cos(phi2) * Math.cos(deltaLng);
+  const x =
+    Math.cos(phi1) * Math.sin(phi2) -
+    Math.sin(phi1) * Math.cos(phi2) * Math.cos(deltaLng);
   return (Math.atan2(y, x) * (180 / Math.PI) + 360) % 360;
 }
 
 export function clockInZone(timeZone: string, date: Date): number {
-  const parts = new Intl.DateTimeFormat("fr-FR", {
+  const parts = new Intl.DateTimeFormat(getLocale(), {
     timeZone,
     hour: "2-digit",
     minute: "2-digit",
     hour12: false,
   }).formatToParts(date);
-  const hour = Number(parts.find((part) => part.type === "hour")?.value ?? 0) % 24;
-  const minute = Number(parts.find((part) => part.type === "minute")?.value ?? 0);
+  const hour =
+    Number(parts.find((part) => part.type === "hour")?.value ?? 0) % 24;
+  const minute = Number(
+    parts.find((part) => part.type === "minute")?.value ?? 0,
+  );
   return hour * 60 + minute;
 }
 
@@ -147,7 +161,10 @@ export interface NextPrayer {
 }
 
 /** First prayer still ahead, in the city's local time. */
-export function nextPrayer(timings: PrayerTimings, minutes: number): NextPrayer | null {
+export function nextPrayer(
+  timings: PrayerTimings,
+  minutes: number,
+): NextPrayer | null {
   for (const prayer of PRAYERS) {
     const at = timings[prayer.key];
     const value = minutesOf(at);
@@ -156,7 +173,9 @@ export function nextPrayer(timings: PrayerTimings, minutes: number): NextPrayer 
     }
   }
   const fajr = timings.fajr;
-  return fajr === "—" ? null : { key: "fajr", label: "Fajr", at: fajr, tomorrow: true };
+  return fajr === "—"
+    ? null
+    : { key: "fajr", label: "Fajr", at: fajr, tomorrow: true };
 }
 
 /* ------------------------------------------------------------------ */
@@ -217,22 +236,55 @@ export interface ChecklistItem {
 }
 
 export const RITES: ChecklistItem[] = [
-  { id: "ihram", label: "Entrer en ihram", hint: "Tenue et intention avant la mīqāt" },
-  { id: "tawaf", label: "Tawaf autour de la Kaaba", hint: "Sept tours, départ de la Pierre noire" },
-  { id: "sai", label: "Sa‘i entre Safa et Marwa", hint: "Sept trajets, après le tawaf" },
+  {
+    id: "ihram",
+    label: "Entrer en ihram",
+    hint: "Tenue et intention avant la mīqāt",
+  },
+  {
+    id: "tawaf",
+    label: "Tawaf autour de la Kaaba",
+    hint: "Sept tours, départ de la Pierre noire",
+  },
+  {
+    id: "sai",
+    label: "Sa‘i entre Safa et Marwa",
+    hint: "Sept trajets, après le tawaf",
+  },
   { id: "halq", label: "Coupe ou rasage", hint: "Clôture de l’ihram" },
 ];
 
 export const DOCUMENTS: ChecklistItem[] = [
-  { id: "passport", label: "Passeport valide 6 mois", hint: "après la date de retour" },
-  { id: "visa", label: "Visa Omra obtenu", hint: "Portail officiel ou agence agréée" },
-  { id: "nusuk", label: "Permis Nusuk (Tasreeh)", hint: "À demander sur l’app officielle" },
+  {
+    id: "passport",
+    label: "Passeport valide 6 mois",
+    hint: "après la date de retour",
+  },
+  {
+    id: "visa",
+    label: "Visa Omra obtenu",
+    hint: "Portail officiel ou agence agréée",
+  },
+  {
+    id: "nusuk",
+    label: "Permis Nusuk (Tasreeh)",
+    hint: "À demander sur l’app officielle",
+  },
   { id: "vaccin", label: "Vaccins à jour", hint: "Méningite ACYW135 exigée" },
   { id: "assurance", label: "Assurance voyage", hint: "Santé et rapatriement" },
-  { id: "voucher", label: "Vouchers hôtels & transferts", hint: "La Mecque, Médine, trajets" },
+  {
+    id: "voucher",
+    label: "Vouchers hôtels & transferts",
+    hint: "La Mecque, Médine, trajets",
+  },
 ];
 
-export const CHECKLIST_GROUPS: { id: string; title: string; hint: string; items: ChecklistItem[] }[] = [
+export const CHECKLIST_GROUPS: {
+  id: string;
+  title: string;
+  hint: string;
+  items: ChecklistItem[];
+}[] = [
   {
     id: "rites",
     title: "Rites",

@@ -1,5 +1,7 @@
 # VoyaPro
 
+> **3 November 2026:** Finance/data-integrity audit, expenses, internal staff Umrah dossiers, FR/EN interface and verified Gemini fallback. See [audit notes](docs/AUDIT_FINANCE_I18N.md) for behaviour, validation and remaining limits.
+
 > **Update — 2 November 2026:** redesigned photographic landing page with animated aircraft; full precached offline workspace; real automatic sync with conflict detection; expanded Umrah guide, counters, itinerary, weather and Quran reading. Read [Offline workspace and Umrah companion](docs/OFFLINE_AND_UMRAH.md) for the current architecture, migration, verification and online-only boundaries. The 31 October snapshot below describes the preceding release; its explicit-only sync and per-collection storage descriptions are historical.
 
 **Travel operations, under control** — a mobile-first PWA for bookings, hotels, clients, B2B agencies, payments and invoices, with a local analytics copilot, an optional Gemini layer, an optional Stripe checkout, and full offline mode.

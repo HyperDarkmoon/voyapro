@@ -1,4 +1,10 @@
-import { addDays, daysBetween, parseDate, toISODate } from "./format";
+import {
+  addDays,
+  businessDate,
+  daysBetween,
+  parseDate,
+  toISODate,
+} from "./format";
 import type {
   Agency,
   AgencyStatus,
@@ -17,8 +23,11 @@ import type {
 /* Business constants                                                  */
 /* ------------------------------------------------------------------ */
 
-/** Tunisian hospitality VAT applied on top of the room subtotal. */
+/** Application quote default; stored booking/invoice taxes remain authoritative. */
 export const VAT_RATE = 0.1;
+/** TND uses three fractional digits. */
+export const roundMoney = (value: number) =>
+  Math.round((value + Number.EPSILON) * 1000) / 1000;
 /** Rooms are considered sellable until this many rooms are left. */
 export const LOW_AVAILABILITY_THRESHOLD = 3;
 /** Deposit requested to confirm a reservation. */
@@ -27,31 +36,71 @@ export const DEPOSIT_RATE = 0.3;
 export const FREE_CANCELLATION_HOURS = 48;
 export const PARTIAL_CANCELLATION_HOURS = 24;
 
-export type Tone = "neutral" | "success" | "warning" | "danger" | "info" | "brand";
+export type Tone =
+  | "neutral"
+  | "success"
+  | "warning"
+  | "danger"
+  | "info"
+  | "brand";
 
-export const BOOKING_STATUS: Record<BookingStatus, { label: string; tone: Tone; description: string }> = {
-  pending: { label: "En attente", tone: "warning", description: "Option posée, en attente de confirmation ou d’acompte." },
-  confirmed: { label: "Confirmée", tone: "info", description: "Réservation validée, le client est attendu." },
-  checked_in: { label: "En séjour", tone: "brand", description: "Le client est actuellement à l’hôtel." },
-  checked_out: { label: "Terminée", tone: "success", description: "Séjour terminé, facture à solder si besoin." },
-  cancelled: { label: "Annulée", tone: "danger", description: "Réservation annulée, remboursement éventuel." },
-  no_show: { label: "No-show", tone: "neutral", description: "Le client ne s’est pas présenté." },
+export const BOOKING_STATUS: Record<
+  BookingStatus,
+  { label: string; tone: Tone; description: string }
+> = {
+  pending: {
+    label: "En attente",
+    tone: "warning",
+    description: "Option posée, en attente de confirmation ou d’acompte.",
+  },
+  confirmed: {
+    label: "Confirmée",
+    tone: "info",
+    description: "Réservation validée, le client est attendu.",
+  },
+  checked_in: {
+    label: "En séjour",
+    tone: "brand",
+    description: "Le client est actuellement à l’hôtel.",
+  },
+  checked_out: {
+    label: "Terminée",
+    tone: "success",
+    description: "Séjour terminé, facture à solder si besoin.",
+  },
+  cancelled: {
+    label: "Annulée",
+    tone: "danger",
+    description: "Réservation annulée, remboursement éventuel.",
+  },
+  no_show: {
+    label: "No-show",
+    tone: "neutral",
+    description: "Le client ne s’est pas présenté.",
+  },
 };
 
-export const PAYMENT_METHODS: Record<string, { label: string; icon: string }> = {
-  card: { label: "Carte bancaire", icon: "💳" },
-  cash: { label: "Espèces", icon: "💵" },
-  transfer: { label: "Virement", icon: "🏦" },
-  agency_credit: { label: "Crédit agence", icon: "🤝" },
-};
+export const PAYMENT_METHODS: Record<string, { label: string; icon: string }> =
+  {
+    card: { label: "Carte bancaire", icon: "💳" },
+    cash: { label: "Espèces", icon: "💵" },
+    transfer: { label: "Virement", icon: "🏦" },
+    agency_credit: { label: "Crédit agence", icon: "🤝" },
+  };
 
-export const AGENCY_STATUS: Record<AgencyStatus, { label: string; tone: Tone }> = {
+export const AGENCY_STATUS: Record<
+  AgencyStatus,
+  { label: string; tone: Tone }
+> = {
   active: { label: "Active", tone: "success" },
   pending: { label: "En validation", tone: "warning" },
   suspended: { label: "Suspendue", tone: "danger" },
 };
 
-export const INVOICE_STATUS: Record<InvoiceStatus, { label: string; tone: Tone }> = {
+export const INVOICE_STATUS: Record<
+  InvoiceStatus,
+  { label: string; tone: Tone }
+> = {
   draft: { label: "Brouillon", tone: "neutral" },
   sent: { label: "Envoyée", tone: "info" },
   paid: { label: "Payée", tone: "success" },
@@ -59,7 +108,12 @@ export const INVOICE_STATUS: Record<InvoiceStatus, { label: string; tone: Tone }
   cancelled: { label: "Annulée", tone: "neutral" },
 };
 
-export const ACTIVE_BOOKING_STATUSES: BookingStatus[] = ["pending", "confirmed", "checked_in", "checked_out"];
+export const ACTIVE_BOOKING_STATUSES: BookingStatus[] = [
+  "pending",
+  "confirmed",
+  "checked_in",
+  "checked_out",
+];
 
 /* ------------------------------------------------------------------ */
 /* Pricing                                                             */
@@ -74,11 +128,16 @@ export interface Quote {
   deposit: number;
 }
 
-export function quoteStay(hotel: Hotel, checkIn: string, checkOut: string, rooms: number): Quote {
+export function quoteStay(
+  hotel: Hotel,
+  checkIn: string,
+  checkOut: string,
+  rooms: number,
+): Quote {
   const nights = Math.max(0, daysBetween(checkIn, checkOut));
   const nightlyRate = hotel.basePrice;
-  const subtotal = Math.round(nightlyRate * nights * rooms);
-  const taxes = Math.round(subtotal * VAT_RATE);
+  const subtotal = roundMoney(nightlyRate * nights * rooms);
+  const taxes = roundMoney(subtotal * VAT_RATE);
   const total = subtotal + taxes;
   return {
     nights,
@@ -86,7 +145,7 @@ export function quoteStay(hotel: Hotel, checkIn: string, checkOut: string, rooms
     subtotal,
     taxes,
     total,
-    deposit: Math.round(total * DEPOSIT_RATE),
+    deposit: roundMoney(total * DEPOSIT_RATE),
   };
 }
 
@@ -98,7 +157,11 @@ export function isBookingActive(booking: Booking): boolean {
   return booking.status !== "cancelled" && booking.status !== "no_show";
 }
 
-export function roomsOccupiedOn(db: Database, hotelId: string, date: string): number {
+export function roomsOccupiedOn(
+  db: Database,
+  hotelId: string,
+  date: string,
+): number {
   return db.bookings
     .filter(
       (booking) =>
@@ -139,11 +202,17 @@ export function availableRooms(
   return Math.max(0, available);
 }
 
-export function occupancyRate(db: Database, date = toISODate(new Date())): number {
+export function occupancyRate(
+  db: Database,
+  date = toISODate(new Date()),
+): number {
   const hotels = db.hotels.filter((hotel) => hotel.status === "active");
   const capacity = hotels.reduce((sum, hotel) => sum + hotel.roomsTotal, 0);
   if (!capacity) return 0;
-  const occupied = hotels.reduce((sum, hotel) => sum + roomsOccupiedOn(db, hotel.id, date), 0);
+  const occupied = hotels.reduce(
+    (sum, hotel) => sum + roomsOccupiedOn(db, hotel.id, date),
+    0,
+  );
   return Math.min(1, occupied / capacity);
 }
 
@@ -173,14 +242,19 @@ export function validateBooking(
 
   const hotel = db.hotels.find((item) => item.id === draft.hotelId);
   if (!hotel) return { ok: false, error: "Sélectionnez un hôtel." };
-  if (hotel.status !== "active") return { ok: false, error: "Cet hôtel n’est pas ouvert à la réservation." };
+  if (hotel.status !== "active")
+    return { ok: false, error: "Cet hôtel n’est pas ouvert à la réservation." };
 
   if (!draft.checkIn || !draft.checkOut) {
     return { ok: false, error: "Renseignez les dates d’arrivée et de départ." };
   }
 
   const nights = daysBetween(draft.checkIn, draft.checkOut);
-  if (nights <= 0) return { ok: false, error: "La date de départ doit être après la date d’arrivée." };
+  if (nights <= 0)
+    return {
+      ok: false,
+      error: "La date de départ doit être après la date d’arrivée.",
+    };
 
   if (!Number.isFinite(draft.rooms) || draft.rooms < 1) {
     return { ok: false, error: "Réservez au moins une chambre." };
@@ -189,10 +263,19 @@ export function validateBooking(
     return { ok: false, error: "Indiquez au moins un voyageur." };
   }
   if (draft.guests > draft.rooms * 4) {
-    return { ok: false, error: "Capacité dépassée : 4 personnes maximum par chambre." };
+    return {
+      ok: false,
+      error: "Capacité dépassée : 4 personnes maximum par chambre.",
+    };
   }
 
-  const free = availableRooms(db, hotel.id, draft.checkIn, draft.checkOut, excludeBookingId);
+  const free = availableRooms(
+    db,
+    hotel.id,
+    draft.checkIn,
+    draft.checkOut,
+    excludeBookingId,
+  );
   if (draft.rooms > free) {
     return {
       ok: false,
@@ -203,13 +286,27 @@ export function validateBooking(
     };
   }
 
-  const agency = draft.agencyId ? db.agencies.find((item) => item.id === draft.agencyId) ?? null : null;
-  if (draft.agencyId && !agency) return { ok: false, error: "Agence partenaire introuvable." };
+  const agency = draft.agencyId
+    ? (db.agencies.find((item) => item.id === draft.agencyId) ?? null)
+    : null;
+  if (draft.agencyId && !agency)
+    return { ok: false, error: "Agence partenaire introuvable." };
   if (agency && agency.status !== "active") {
-    return { ok: false, error: "Cette agence n’est pas active : impossible de poser une réservation." };
+    return {
+      ok: false,
+      error:
+        "Cette agence n’est pas active : impossible de poser une réservation.",
+    };
   }
 
-  return { ok: true, data: { hotel, quote: quoteStay(hotel, draft.checkIn, draft.checkOut, draft.rooms), agency } };
+  return {
+    ok: true,
+    data: {
+      hotel,
+      quote: quoteStay(hotel, draft.checkIn, draft.checkOut, draft.rooms),
+      agency,
+    },
+  };
 }
 
 export function allowedTransitions(status: BookingStatus): BookingStatus[] {
@@ -229,7 +326,10 @@ export function allowedTransitions(status: BookingStatus): BookingStatus[] {
   }
 }
 
-export function transitionBooking(booking: Booking, status: BookingStatus): Result<Booking> {
+export function transitionBooking(
+  booking: Booking,
+  status: BookingStatus,
+): Result<Booking> {
   if (!allowedTransitions(booking.status).includes(status)) {
     return {
       ok: false,
@@ -266,7 +366,7 @@ export function refundQuote(booking: Booking, now = new Date()): RefundQuote {
   }
   return {
     rate,
-    amount: Math.round(booking.paid * rate),
+    amount: roundMoney(booking.paid * rate),
     reason,
     hoursBefore,
   };
@@ -276,13 +376,22 @@ export function refundQuote(booking: Booking, now = new Date()): RefundQuote {
 /* Invoices                                                            */
 /* ------------------------------------------------------------------ */
 
-export function invoiceTotals(lines: InvoiceLine[]): { subtotal: number; taxes: number; total: number } {
-  const subtotal = Math.round(lines.reduce((sum, line) => sum + line.quantity * line.unitPrice, 0));
-  const taxes = Math.round(subtotal * VAT_RATE);
+export function invoiceTotals(lines: InvoiceLine[]): {
+  subtotal: number;
+  taxes: number;
+  total: number;
+} {
+  const subtotal = roundMoney(
+    lines.reduce((sum, line) => sum + line.quantity * line.unitPrice, 0),
+  );
+  const taxes = roundMoney(subtotal * VAT_RATE);
   return { subtotal, taxes, total: subtotal + taxes };
 }
 
-export function nextInvoiceNumber(invoices: Invoice[], year = new Date().getFullYear()): string {
+export function nextInvoiceNumber(
+  invoices: Invoice[],
+  year = new Date().getFullYear(),
+): string {
   const prefix = `VPY-${year}-`;
   const last = invoices
     .map((invoice) => invoice.number)
@@ -293,16 +402,29 @@ export function nextInvoiceNumber(invoices: Invoice[], year = new Date().getFull
   return `${prefix}${`${(last ?? 0) + 1}`.padStart(4, "0")}`;
 }
 
-export function resolveInvoiceStatus(invoice: Invoice, now = new Date()): InvoiceStatus {
-  if (invoice.status === "draft" || invoice.status === "cancelled" || invoice.status === "paid") {
+export function resolveInvoiceStatus(
+  invoice: Invoice,
+  now = new Date(),
+): InvoiceStatus {
+  if (invoice.status === "draft" || invoice.status === "cancelled") {
     return invoice.status;
   }
   if (invoice.paid >= invoice.total) return "paid";
-  return invoice.dueAt < toISODate(now) ? "overdue" : invoice.status;
+  return invoice.dueAt < toISODate(now)
+    ? "overdue"
+    : invoice.status === "paid"
+      ? "sent"
+      : invoice.status;
 }
 
-export function invoiceForBooking(db: Database, bookingId: string): Invoice | undefined {
-  return db.invoices.find((invoice) => invoice.bookingId === bookingId && invoice.status !== "cancelled");
+export function invoiceForBooking(
+  db: Database,
+  bookingId: string,
+): Invoice | undefined {
+  return db.invoices.find(
+    (invoice) =>
+      invoice.bookingId === bookingId && invoice.status !== "cancelled",
+  );
 }
 
 /* ------------------------------------------------------------------ */
@@ -314,35 +436,49 @@ export function clientName(client: Client | undefined): string {
 }
 
 export function clientStats(db: Database, clientId: string) {
-  const bookings = db.bookings.filter((booking) => booking.clientId === clientId);
+  const bookings = db.bookings.filter(
+    (booking) => booking.clientId === clientId,
+  );
   const past = bookings.filter((booking) => booking.status === "checked_out");
   return {
     bookings,
     count: bookings.length,
-    cancelled: bookings.filter((booking) => booking.status === "cancelled").length,
+    cancelled: bookings.filter((booking) => booking.status === "cancelled")
+      .length,
     nights: bookings
       .filter(isBookingActive)
-      .reduce((sum, booking) => sum + daysBetween(booking.checkIn, booking.checkOut), 0),
-    spend: bookings.filter(isBookingActive).reduce((sum, booking) => sum + booking.total, 0),
-    lastStay: past.sort((a, b) => b.checkOut.localeCompare(a.checkOut))[0]?.checkOut ?? null,
+      .reduce(
+        (sum, booking) => sum + daysBetween(booking.checkIn, booking.checkOut),
+        0,
+      ),
+    spend: bookings
+      .filter(isBookingActive)
+      .reduce((sum, booking) => sum + booking.total, 0),
+    lastStay:
+      past.sort((a, b) => b.checkOut.localeCompare(a.checkOut))[0]?.checkOut ??
+      null,
   };
 }
 
 export function agencyStats(db: Database, agencyId: string) {
   const agency = db.agencies.find((item) => item.id === agencyId);
-  const bookings = db.bookings.filter((booking) => booking.agencyId === agencyId && isBookingActive(booking));
+  const bookings = db.bookings.filter(
+    (booking) => booking.agencyId === agencyId && isBookingActive(booking),
+  );
   const revenue = bookings.reduce((sum, booking) => sum + booking.total, 0);
   return {
     bookings,
     count: bookings.length,
     clients: db.clients.filter((client) => client.agencyId === agencyId).length,
     revenue,
-    commission: Math.round(revenue * (agency?.commissionRate ?? 0)),
+    commission: roundMoney(revenue * (agency?.commissionRate ?? 0)),
   };
 }
 
 export function hotelStats(db: Database, hotelId: string) {
-  const bookings = db.bookings.filter((booking) => booking.hotelId === hotelId && isBookingActive(booking));
+  const bookings = db.bookings.filter(
+    (booking) => booking.hotelId === hotelId && isBookingActive(booking),
+  );
   const revenue = bookings.reduce((sum, booking) => sum + booking.total, 0);
   return {
     bookings,
@@ -350,7 +486,8 @@ export function hotelStats(db: Database, hotelId: string) {
     revenue,
     freeToday: Math.max(
       0,
-      (db.hotels.find((hotel) => hotel.id === hotelId)?.roomsTotal ?? 0) - roomsOccupiedOn(db, hotelId, toISODate(new Date())),
+      (db.hotels.find((hotel) => hotel.id === hotelId)?.roomsTotal ?? 0) -
+        roomsOccupiedOn(db, hotelId, toISODate(new Date())),
     ),
   };
 }
@@ -371,54 +508,102 @@ export interface DashboardMetrics {
   overdueInvoices: number;
 }
 
-export function dashboardMetrics(db: Database, now = new Date()): DashboardMetrics {
+export function dashboardMetrics(
+  db: Database,
+  now = new Date(),
+): DashboardMetrics {
   const today = toISODate(now);
-  const inMonth = (date: string) => date.slice(0, 7) === today.slice(0, 7);
+  const inMonth = (date: string) =>
+    businessDate(date).slice(0, 7) === today.slice(0, 7);
   const previousMonth = new Date(now.getFullYear(), now.getMonth() - 1, 1);
   const previousKey = toISODate(previousMonth).slice(0, 7);
 
-  const paidPayments = db.payments.filter((payment) => payment.status === "paid");
+  const paidPayments = db.payments.filter(
+    (payment) =>
+      (payment.status === "paid" || payment.status === "refunded") &&
+      payment.method !== "agency_credit",
+  );
+  const cashValue = (payment: Database["payments"][number]) =>
+    payment.status === "refunded" ? -payment.amount : payment.amount;
   const revenueMonth = paidPayments
     .filter((payment) => inMonth(payment.paidAt))
-    .reduce((sum, payment) => sum + payment.amount, 0);
+    .reduce((sum, payment) => roundMoney(sum + cashValue(payment)), 0);
   const revenueMonthBefore = paidPayments
-    .filter((payment) => payment.paidAt.slice(0, 7) === previousKey)
-    .reduce((sum, payment) => sum + payment.amount, 0);
+    .filter(
+      (payment) => businessDate(payment.paidAt).slice(0, 7) === previousKey,
+    )
+    .reduce((sum, payment) => roundMoney(sum + cashValue(payment)), 0);
 
-  const active = db.bookings.filter((booking) => booking.status !== "cancelled");
-  const revenue30 = active.filter((booking) => booking.checkIn >= toISODate(addDays(now, -30)));
-  const cancelled30 = db.bookings.filter(
-    (booking) => booking.status === "cancelled" && booking.createdAt.slice(0, 10) >= toISODate(addDays(now, -30)),
+  const active = db.bookings.filter(isBookingActive);
+  const cutoff = toISODate(addDays(now, -30));
+  const revenue30 = active.filter(
+    (booking) => booking.checkIn >= cutoff && booking.checkIn <= today,
+  );
+  const created30 = db.bookings.filter(
+    (booking) =>
+      booking.createdAt.slice(0, 10) >= cutoff &&
+      booking.createdAt.slice(0, 10) <= today,
+  );
+  const cancelled30 = created30.filter(
+    (booking) => booking.status === "cancelled",
+  );
+  const roomNights = revenue30.reduce(
+    (sum, booking) =>
+      sum + daysBetween(booking.checkIn, booking.checkOut) * booking.rooms,
+    0,
   );
 
-  const nights = active.filter(isBookingActive).reduce((sum, booking) => sum + daysBetween(booking.checkIn, booking.checkOut), 0);
-
-  const invoices = db.invoices.map((invoice) => ({ ...invoice, status: resolveInvoiceStatus(invoice, now) }));
+  const invoices = db.invoices.map((invoice) => ({
+    ...invoice,
+    status: resolveInvoiceStatus(invoice, now),
+  }));
 
   return {
     revenueMonth,
     revenueMonthBefore,
-    activeBookings: db.bookings.filter((booking) => ["pending", "confirmed", "checked_in"].includes(booking.status)).length,
+    activeBookings: db.bookings.filter((booking) =>
+      ["pending", "confirmed", "checked_in"].includes(booking.status),
+    ).length,
     occupancy: occupancyRate(db, today),
     pendingRevenue: Math.max(
       0,
-      active.reduce((sum, booking) => sum + Math.max(0, booking.total - booking.paid), 0),
+      active.reduce(
+        (sum, booking) => sum + Math.max(0, booking.total - booking.paid),
+        0,
+      ),
     ),
-    arrivalsToday: db.bookings.filter((booking) => booking.checkIn === today && isBookingActive(booking)).length,
-    departuresToday: db.bookings.filter((booking) => booking.checkOut === today && isBookingActive(booking)).length,
-    cancellationRate: cancelled30.length / Math.max(1, cancelled30.length + revenue30.length),
-    averageNightlyRate: nights ? Math.round(revenue30.reduce((sum, booking) => sum + booking.total, 0) / nights) : 0,
+    arrivalsToday: db.bookings.filter(
+      (booking) => booking.checkIn === today && isBookingActive(booking),
+    ).length,
+    departuresToday: db.bookings.filter(
+      (booking) => booking.checkOut === today && isBookingActive(booking),
+    ).length,
+    cancellationRate: cancelled30.length / Math.max(1, created30.length),
+    averageNightlyRate: roomNights
+      ? roundMoney(
+          revenue30.reduce((sum, booking) => sum + booking.subtotal, 0) /
+            roomNights,
+        )
+      : 0,
     totalClients: db.clients.length,
-    activeAgencies: db.agencies.filter((agency) => agency.status === "active").length,
-    unpaidInvoices: invoices.filter((invoice) => ["sent", "overdue"].includes(invoice.status)).length,
-    overdueInvoices: invoices.filter((invoice) => invoice.status === "overdue").length,
+    activeAgencies: db.agencies.filter((agency) => agency.status === "active")
+      .length,
+    unpaidInvoices: invoices.filter((invoice) =>
+      ["sent", "overdue"].includes(invoice.status),
+    ).length,
+    overdueInvoices: invoices.filter((invoice) => invoice.status === "overdue")
+      .length,
   };
 }
 
 export function upcomingBookings(db: Database, limit = 5): Booking[] {
   const today = toISODate(new Date());
   return db.bookings
-    .filter((booking) => ["pending", "confirmed"].includes(booking.status) && booking.checkIn >= today)
+    .filter(
+      (booking) =>
+        ["pending", "confirmed"].includes(booking.status) &&
+        booking.checkIn >= today,
+    )
     .sort((a, b) => a.checkIn.localeCompare(b.checkIn))
     .slice(0, limit);
 }

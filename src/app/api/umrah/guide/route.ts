@@ -8,6 +8,7 @@ import { jsonResponse } from "@/lib/server/http";
 const input = z
   .object({
     topic: z.enum(Object.keys(GUIDE_TOPICS) as [GuideTopic, ...GuideTopic[]]),
+    language: z.enum(["fr", "en"]).optional(),
   })
   .strict();
 export async function POST(request: Request) {
@@ -38,6 +39,7 @@ export async function POST(request: Request) {
         "Pour les cas personnels, renvoie à l’accompagnateur et aux autorités compétentes. N’invente ni citation, ni verset, ni disponibilité, ni affluence.",
         "Retourne JSON : text (explication courte), bullets (repères pratiques), chips (questions de suivi).",
       ].join("\n"),
+      parsed.data.language ?? "fr",
     );
     return jsonResponse({
       source: "gemini",

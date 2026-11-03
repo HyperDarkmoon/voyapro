@@ -61,7 +61,7 @@ export async function GET() {
   try {
     const data = verseSchema.parse(
       await upstream(
-        "https://api.alquran.cloud/v1/ayah/2:201/editions/quran-uthmani,fr.hamidullah",
+        "https://api.alquran.cloud/v1/ayah/2:201/editions/quran-uthmani,fr.hamidullah,en.sahih",
       ),
     );
     const arabic = data.data.find(
@@ -72,6 +72,8 @@ export async function GET() {
     )?.text;
     if (arabic && french)
       verse = {
+        english: data.data.find((row) => row.edition.identifier === "en.sahih")
+          ?.text,
         arabic,
         french,
         reference: "Coran · Al-Baqara 2:201 · traduction M. Hamidullah",

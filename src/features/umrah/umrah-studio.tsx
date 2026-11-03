@@ -1,4 +1,8 @@
 "use client";
+import { getLocale } from "@/lib/locale";
+import { t } from "@/lib/locale";
+import { getLanguage } from "@/lib/locale";
+import { useLanguage } from "@/components/language";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Icon } from "@/components/icons";
@@ -15,6 +19,7 @@ import {
 } from "@/lib/umrah-guide";
 
 export function UmrahGuide() {
+  useLanguage();
   const db = useDatabase();
   const online = useOnline();
   const { user } = useAuth();
@@ -58,8 +63,8 @@ export function UmrahGuide() {
       const response = await fetch("/api/umrah/guide", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ topic }),
-        signal: AbortSignal.timeout(15000),
+        body: JSON.stringify({ topic, language: getLanguage() }),
+        signal: AbortSignal.timeout(30000),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error);
@@ -87,13 +92,13 @@ export function UmrahGuide() {
           <div className="flex items-center justify-between">
             <div>
               <p className="text-[10px] font-semibold tracking-widest text-brand-700 uppercase">
-                Un pas après l’autre
+                {t("Un pas après l’autre")}
               </p>
               <h2 className="mt-1 text-xl font-semibold tracking-tight">
-                Votre guide des rites
+                {t("Votre guide des rites")}
               </h2>
             </div>
-            <Badge tone="brand">{completed}/4 étapes</Badge>
+            <Badge tone="brand">{t(completed)}/4 étapes</Badge>
           </div>
           <div className="mt-5 grid grid-cols-4 gap-2">
             {GUIDE_STEPS.map((item, i) => (
@@ -104,8 +109,12 @@ export function UmrahGuide() {
                 aria-current={i === stage ? "step" : undefined}
                 className={`rounded-xl border px-1 py-3 text-[11px] font-semibold transition ${i === stage ? "border-brand-700 bg-brand-700 text-white" : "border-line bg-canvas text-muted"}`}
               >
-                {db.umrah?.[`done:${item.id}`] === "true" ? "✓ " : `${i + 1}. `}
-                {["Ihram", "Tawaf", "Sa‘i", "Clôture"][i]}
+                {t(
+                  db.umrah?.[`done:${item.id}`] === "true"
+                    ? "✓ "
+                    : `${i + 1}. `,
+                )}
+                {t(["Ihram", "Tawaf", "Sa‘i", "Clôture"][i])}
               </button>
             ))}
           </div>
@@ -113,20 +122,23 @@ export function UmrahGuide() {
         <div className="p-5 sm:p-6">
           <div className="flex items-center justify-between gap-3">
             <span className="text-[10px] text-muted">
-              ÉTAPE 0{stage + 1} · {step.place}
+              {t("ÉTAPE 0")}
+              {t(stage + 1)} · {t(step.place)}
             </span>
             <span
               lang="ar"
               dir="rtl"
               className="font-serif text-3xl text-brand-700"
             >
-              {step.arabic}
+              {t(step.arabic)}
             </span>
           </div>
           <h3 className="mt-4 text-2xl font-semibold tracking-tight">
-            {step.title}
+            {t(step.title)}
           </h3>
-          <p className="mt-3 text-sm leading-7 text-ink-soft">{step.summary}</p>
+          <p className="mt-3 text-sm leading-7 text-ink-soft">
+            {t(step.summary)}
+          </p>
           <ul className="mt-4 space-y-2">
             {step.tips.map((tip) => (
               <li key={tip} className="flex gap-2 text-xs leading-6 text-muted">
@@ -135,53 +147,61 @@ export function UmrahGuide() {
                   size={14}
                   className="mt-1 shrink-0 text-brand-600"
                 />
-                {tip}
+                {t(tip)}
               </li>
             ))}
           </ul>
-          {step.count && (
-            <div className="my-5 rounded-2xl bg-sand p-5 text-center">
-              <p className="text-[10px] font-semibold tracking-widest text-muted uppercase">
-                {step.id === "tawaf" ? "Tours accomplis" : "Trajets accomplis"}
-              </p>
-              <div className="mt-4 flex items-center justify-center gap-7">
-                <button
-                  type="button"
-                  aria-label="Retirer un tour ou trajet"
-                  disabled={count === 0}
-                  onClick={() =>
-                    setUmrahValue(`count:${step.id}`, String(count - 1))
-                  }
-                  className="grid size-11 place-items-center rounded-full border border-line bg-white text-xl disabled:opacity-30"
-                >
-                  −
-                </button>
-                <span className="text-5xl font-medium tabular-nums text-brand-900">
-                  {count}
-                  <span className="ml-1 text-lg text-muted">/ 7</span>
-                </span>
-                <button
-                  type="button"
-                  aria-label="Ajouter un tour ou trajet"
-                  disabled={count === 7}
-                  onClick={() =>
-                    setUmrahValue(`count:${step.id}`, String(count + 1))
-                  }
-                  className="grid size-11 place-items-center rounded-full bg-brand-700 text-xl text-white disabled:opacity-30"
-                >
-                  +
-                </button>
+          {t(
+            step.count && (
+              <div className="my-5 rounded-2xl bg-sand p-5 text-center">
+                <p className="text-[10px] font-semibold tracking-widest text-muted uppercase">
+                  {t(
+                    step.id === "tawaf"
+                      ? "Tours accomplis"
+                      : "Trajets accomplis",
+                  )}
+                </p>
+                <div className="mt-4 flex items-center justify-center gap-7">
+                  <button
+                    type="button"
+                    aria-label={t("Retirer un tour ou trajet")}
+                    disabled={count === 0}
+                    onClick={() =>
+                      setUmrahValue(`count:${step.id}`, String(count - 1))
+                    }
+                    className="grid size-11 place-items-center rounded-full border border-line bg-white text-xl disabled:opacity-30"
+                  >
+                    −
+                  </button>
+                  <span className="text-5xl font-medium tabular-nums text-brand-900">
+                    {count}
+                    <span className="ml-1 text-lg text-muted">/ 7</span>
+                  </span>
+                  <button
+                    type="button"
+                    aria-label={t("Ajouter un tour ou trajet")}
+                    disabled={count === 7}
+                    onClick={() =>
+                      setUmrahValue(`count:${step.id}`, String(count + 1))
+                    }
+                    className="grid size-11 place-items-center rounded-full bg-brand-700 text-xl text-white disabled:opacity-30"
+                  >
+                    +
+                  </button>
+                </div>
+                <p className="mt-3 text-[11px] text-muted">
+                  {t(
+                    step.id === "sai"
+                      ? count === 7
+                        ? "Septième trajet terminé à Marwa."
+                        : `Prochain trajet : ${count % 2 === 0 ? "Safa → Marwa" : "Marwa → Safa"}`
+                      : count === 7
+                        ? "Sept tours enregistrés."
+                        : "Ajoutez un tour au retour à votre point de départ.",
+                  )}
+                </p>
               </div>
-              <p className="mt-3 text-[11px] text-muted">
-                {step.id === "sai"
-                  ? count === 7
-                    ? "Septième trajet terminé à Marwa."
-                    : `Prochain trajet : ${count % 2 === 0 ? "Safa → Marwa" : "Marwa → Safa"}`
-                  : count === 7
-                    ? "Sept tours enregistrés."
-                    : "Ajoutez un tour au retour à votre point de départ."}
-              </p>
-            </div>
+            ),
           )}
           <div className="mt-6 flex flex-wrap gap-2">
             <Button
@@ -195,31 +215,36 @@ export function UmrahGuide() {
                 );
               }}
             >
-              {db.umrah?.[`done:${step.id}`] === "true"
-                ? "Marquer à refaire"
-                : "Étape terminée"}
+              {t(
+                db.umrah?.[`done:${step.id}`] === "true"
+                  ? "Marquer à refaire"
+                  : "Étape terminée",
+              )}
             </Button>
-            {stage < 3 && (
-              <Button
-                size="sm"
-                variant="outline"
-                iconRight="arrow-right"
-                onClick={() => setUmrahValue("stage", String(stage + 1))}
-              >
-                Étape suivante
-              </Button>
+            {t(
+              stage < 3 && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  iconRight="arrow-right"
+                  onClick={() => setUmrahValue("stage", String(stage + 1))}
+                >
+                  {t("Étape suivante")}
+                </Button>
+              ),
             )}
           </div>
           <p className="mt-5 text-[10px] leading-5 text-muted">
-            Progression enregistrée sur cet appareil et synchronisée avec votre
-            espace. Repères pratiques adaptés du{" "}
+            {t(
+              "Progression enregistrée sur cet appareil et synchronisée avec votre espace. Repères pratiques adaptés du",
+            )}{" "}
             <a
               className="underline"
               href="https://umrah.nusuk.sa/Journey"
               target="_blank"
               rel="noreferrer"
             >
-              guide officiel Nusuk
+              {t("guide officiel Nusuk")}
             </a>
             . Pour les cas personnels, consultez votre accompagnateur.
           </p>
@@ -232,20 +257,22 @@ export function UmrahGuide() {
           </span>
           <div>
             <h2 className="text-base font-semibold">
-              Salam, je suis votre guide.
+              {t("Salam, je suis votre guide.")}
             </h2>
             <p className="mt-1 text-[11px] text-muted">
-              Des repères pour préparer et vivre votre Omra.
+              {t("Des repères pour préparer et vivre votre Omra.")}
             </p>
           </div>
         </div>
         <div className="mt-5 rounded-2xl bg-brand-50 p-4" aria-live="polite">
-          <p className="text-[10px] font-semibold text-brand-700">{source}</p>
+          <p className="text-[10px] font-semibold text-brand-700">
+            {t(source)}
+          </p>
           <h3 className="mt-2 text-sm font-semibold">
-            {GUIDE_TOPICS[topic].title}
+            {t(GUIDE_TOPICS[topic].title)}
           </h3>
           <p className="mt-2 whitespace-pre-line text-xs leading-6 text-ink-soft">
-            {answer}
+            {t(answer)}
           </p>
         </div>
         <div className="mt-4 flex flex-wrap gap-2">
@@ -256,7 +283,7 @@ export function UmrahGuide() {
               onClick={() => ask(key)}
               className={`rounded-full border px-3 py-2 text-[10px] ${topic === key ? "border-brand-600 bg-brand-50 text-brand-800" : "border-line text-muted"}`}
             >
-              {
+              {t(
                 {
                   parcours: "Les étapes",
                   ihram: "Ihram",
@@ -266,15 +293,15 @@ export function UmrahGuide() {
                   meteo: "Ma journée",
                   medine: "Médine",
                   invocation: "Lecture",
-                }[key]
-              }
+                }[key],
+              )}
             </button>
           ))}
         </div>
         <form onSubmit={submit} className="mt-5 flex gap-2">
           <Input
-            aria-label="Question au guide virtuel"
-            placeholder="Ex. Comment compter le sa‘i ?"
+            aria-label={t("Question au guide virtuel")}
+            placeholder={t("Ex. Comment compter le sa‘i ?")}
             value={question}
             maxLength={500}
             onChange={(e) => setQuestion(e.target.value)}
@@ -282,7 +309,7 @@ export function UmrahGuide() {
           <Button
             type="submit"
             icon="send"
-            aria-label="Poser la question"
+            aria-label={t("Poser la question")}
             disabled={!question.trim()}
           />
         </form>
@@ -294,14 +321,16 @@ export function UmrahGuide() {
             disabled={!online || !user || busy}
             onClick={() => void enrich()}
           >
-            {busy ? "Explication en cours…" : "Expliquer avec l’IA"}
+            {t(busy ? "Explication en cours…" : "Expliquer avec l’IA")}
           </Button>
           <p className="mt-2 text-[10px] leading-5 text-muted">
-            {!online
-              ? "Hors ligne : le guide local reste disponible."
-              : !user
-                ? "Connectez-vous pour utiliser l’IA facultative."
-                : "Gemini facultatif. Seul le thème choisi est transmis, jamais votre texte ni vos dossiers."}
+            {t(
+              !online
+                ? "Hors ligne : le guide local reste disponible."
+                : !user
+                  ? "Connectez-vous pour utiliser l’IA facultative."
+                  : "Gemini facultatif. Seul le thème choisi est transmis, jamais votre texte ni vos dossiers.",
+            )}
           </p>
         </div>
       </Card>
@@ -311,6 +340,7 @@ export function UmrahGuide() {
 
 const RESOURCE_KEY = "voyapro:umrah-resources:v1";
 export function UmrahResourcesPanel() {
+  useLanguage();
   const online = useOnline();
   const [data, setData] = useState<UmrahResources | null>(null);
   const [error, setError] = useState("");
@@ -372,7 +402,7 @@ export function UmrahResourcesPanel() {
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <h2 className="text-lg font-semibold">
-          Les conditions de votre séjour
+          {t("Les conditions de votre séjour")}
         </h2>
         <Button
           size="sm"
@@ -381,25 +411,27 @@ export function UmrahResourcesPanel() {
           disabled={!online || loading}
           onClick={() => setRetry((x) => x + 1)}
         >
-          {loading ? "Actualisation…" : "Actualiser"}
+          {t(loading ? "Actualisation…" : "Actualiser")}
         </Button>
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
         {data?.weather.map((city) => (
           <Card key={city.city} className="p-5">
             <div className="flex items-center justify-between">
-              <h3 className="font-semibold">{city.city}</h3>
+              <h3 className="font-semibold">{t(city.city)}</h3>
               <Icon name="globe" size={18} className="text-brand-600" />
             </div>
             <p className="mt-3 text-4xl font-medium tracking-tight">
               {Math.round(city.temperature)}°
               <span className="ml-2 text-xs text-muted">
-                ressenti {Math.round(city.apparent)}°C
+                {t("ressenti")}
+                {Math.round(city.apparent)}°C
               </span>
             </p>
             <p className="mt-2 text-[10px] text-muted">
-              {online ? "Dernière mesure" : "Mesure enregistrée"} :{" "}
-              {city.time.replace("T", " à ")} · Arabie saoudite
+              {t(online ? "Dernière mesure" : "Mesure enregistrée")} :{" "}
+              {city.time.replace("T", " à ")}
+              {t("· Arabie saoudite")}
             </p>
             <div className="mt-4 grid grid-cols-3 gap-2">
               {city.days.map((day) => (
@@ -422,67 +454,81 @@ export function UmrahResourcesPanel() {
           </Card>
         ))}
       </div>
-      {!data?.weather.length && (
-        <Card className="p-5 text-xs leading-6 text-muted">
-          {loading
-            ? "Chargement des prévisions…"
-            : "Aucune météo enregistrée. Connectez cet appareil une fois pour récupérer les prévisions de La Mecque et Médine."}
-        </Card>
+      {t(
+        !data?.weather.length && (
+          <Card className="p-5 text-xs leading-6 text-muted">
+            {t(
+              loading
+                ? "Chargement des prévisions…"
+                : "Aucune météo enregistrée. Connectez cet appareil une fois pour récupérer les prévisions de La Mecque et Médine.",
+            )}
+          </Card>
+        ),
       )}
       <Card className="p-5">
         <div className="flex items-center justify-between">
-          <h2 className="font-semibold">Un temps pour la lecture</h2>
+          <h2 className="font-semibold">{t("Un temps pour la lecture")}</h2>
           <Badge tone="brand">2:201</Badge>
         </div>
-        {data?.verse ? (
-          <>
-            <p
-              lang="ar"
-              dir="rtl"
-              className="mt-5 text-right font-serif text-2xl leading-[2.1] text-brand-900"
-            >
-              {data.verse.arabic}
+        {t(
+          data?.verse ? (
+            <>
+              <p
+                lang="ar"
+                dir="rtl"
+                className="mt-5 text-right font-serif text-2xl leading-[2.1] text-brand-900"
+              >
+                {t(data.verse.arabic)}
+              </p>
+              <p className="mt-4 text-xs leading-7 text-ink-soft">
+                {getLanguage() === "en"
+                  ? (data.verse.english ?? data.verse.french)
+                  : data.verse.french}
+              </p>
+              <p className="mt-4 text-[10px] text-muted">
+                {getLanguage() === "en" && data.verse.english
+                  ? "Quran · Al-Baqarah 2:201 · Sahih International"
+                  : data.verse.reference}
+              </p>
+            </>
+          ) : (
+            <p className="mt-4 text-xs leading-6 text-muted">
+              {t(
+                "Le texte et la traduction seront enregistrés lors du premier chargement réussi d’Al Quran Cloud. Votre guide des rites reste disponible.",
+              )}
             </p>
-            <p className="mt-4 text-xs leading-7 text-ink-soft">
-              {data.verse.french}
-            </p>
-            <p className="mt-4 text-[10px] text-muted">
-              {data.verse.reference}
-            </p>
-          </>
-        ) : (
-          <p className="mt-4 text-xs leading-6 text-muted">
-            Le texte et la traduction seront enregistrés lors du premier
-            chargement réussi d’Al Quran Cloud. Votre guide des rites reste
-            disponible.
-          </p>
+          ),
         )}
       </Card>
-      {error && (
-        <p role="status" className="text-xs text-muted">
-          {error}
-        </p>
+      {t(
+        error && (
+          <p role="status" className="text-xs text-muted">
+            {t(error)}
+          </p>
+        ),
       )}
       <p className="text-[10px] leading-5 text-muted">
-        {data &&
-          `Enregistré le ${new Date(data.fetchedAt).toLocaleString("fr-FR")}. `}
-        Sources :{" "}
+        {t(
+          data &&
+            `Enregistré le ${new Date(data.fetchedAt).toLocaleString(getLocale())}. `,
+        )}
+        {t("Sources :")}{" "}
         <a
           href="https://open-meteo.com"
           target="_blank"
           rel="noreferrer"
           className="underline"
         >
-          Open-Meteo
+          {t("Open-Meteo")}
         </a>{" "}
-        (CC BY 4.0, usage gratuit non commercial) ·{" "}
+        {t("(CC BY 4.0, usage gratuit non commercial) ·")}{" "}
         <a
           href="https://alquran.cloud"
           target="_blank"
           rel="noreferrer"
           className="underline"
         >
-          Al Quran Cloud
+          {t("Al Quran Cloud")}
         </a>
         . Les prévisions datées ne se renouvellent pas sans réseau.
       </p>
@@ -497,6 +543,7 @@ interface JournalEntry {
   title: string;
 }
 export function UmrahJournal() {
+  useLanguage();
   const db = useDatabase();
   const [date, setDate] = useState("");
   const [time, setTime] = useState("09:00");
@@ -527,14 +574,15 @@ export function UmrahJournal() {
   return (
     <div className="grid items-start gap-4 lg:grid-cols-[.9fr_1.1fr]">
       <Card className="p-5">
-        <h2 className="text-lg font-semibold">Mon carnet de voyage</h2>
+        <h2 className="text-lg font-semibold">{t("Mon carnet de voyage")}</h2>
         <p className="mt-2 text-xs leading-6 text-muted">
-          Transferts, visites, rendez-vous : votre programme reste disponible
-          sans connexion.
+          {t(
+            "Transferts, visites, rendez-vous : votre programme reste disponible sans connexion.",
+          )}
         </p>
         <form onSubmit={add} className="mt-5 space-y-4">
           <label className="block text-xs font-medium">
-            Date
+            {t("Date")}
             <Input
               type="date"
               required
@@ -545,7 +593,7 @@ export function UmrahJournal() {
           </label>
           <div className="grid grid-cols-2 gap-3">
             <label className="text-xs font-medium">
-              Heure locale
+              {t("Heure locale")}
               <Input
                 type="time"
                 required
@@ -555,52 +603,55 @@ export function UmrahJournal() {
               />
             </label>
             <label className="text-xs font-medium">
-              Ville
+              {t("Ville")}
               <select
                 value={city}
                 onChange={(e) => setCity(e.target.value)}
                 className="mt-1.5 h-11 w-full rounded-xl border border-line bg-white px-2 text-xs"
               >
-                <option>La Mecque</option>
-                <option>Médine</option>
-                <option>Djeddah</option>
-                <option>Tunis</option>
+                <option>{t("La Mecque")}</option>
+                <option>{t("Médine")}</option>
+                <option>{t("Djeddah")}</option>
+                <option>{t("Tunis")}</option>
               </select>
             </label>
           </div>
           <label className="block text-xs font-medium">
-            Programme
+            {t("Programme")}
             <Input
               required
               maxLength={200}
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder="Ex. Transfert vers Médine, hall de l’hôtel"
+              placeholder={t("Ex. Transfert vers Médine, hall de l’hôtel")}
               className="mt-1.5"
             />
           </label>
           <Button type="submit" icon="plus">
-            Ajouter au programme
+            {t("Ajouter au programme")}
           </Button>
         </form>
       </Card>
       <Card className="p-5">
         <div className="flex items-center justify-between">
-          <h2 className="font-semibold">Votre itinéraire</h2>
+          <h2 className="font-semibold">{t("Votre itinéraire")}</h2>
           <Button
             size="sm"
             variant="ghost"
             icon="printer"
             onClick={() => window.print()}
           >
-            Imprimer
+            {t("Imprimer")}
           </Button>
         </div>
-        {!entries.length && (
-          <p className="mt-6 rounded-xl bg-canvas p-5 text-xs leading-6 text-muted">
-            Votre programme commence ici. Ajoutez une étape pour la retrouver
-            pendant votre séjour.
-          </p>
+        {t(
+          !entries.length && (
+            <p className="mt-6 rounded-xl bg-canvas p-5 text-xs leading-6 text-muted">
+              {t(
+                "Votre programme commence ici. Ajoutez une étape pour la retrouver pendant votre séjour.",
+              )}
+            </p>
+          ),
         )}
         <ol className="mt-4 space-y-3">
           {entries.map((entry) => (
@@ -613,10 +664,10 @@ export function UmrahJournal() {
               </span>
               <div className="min-w-0 flex-1">
                 <p className="text-[10px] text-muted">
-                  {entry.date} · {entry.time} · {entry.city}
+                  {t(entry.date)} · {t(entry.time)} · {t(entry.city)}
                 </p>
                 <p className="mt-1 break-words text-xs font-semibold leading-6">
-                  {entry.title}
+                  {t(entry.title)}
                 </p>
               </div>
               <button
@@ -631,7 +682,7 @@ export function UmrahJournal() {
           ))}
         </ol>
         <p className="mt-4 text-[10px] text-muted">
-          Les horaires sont saisis dans l’heure locale de chaque ville.
+          {t("Les horaires sont saisis dans l’heure locale de chaque ville.")}
         </p>
       </Card>
     </div>
@@ -639,6 +690,7 @@ export function UmrahJournal() {
 }
 
 export function UmrahDiscover() {
+  useLanguage();
   const places = [
     {
       title: "Masjid al-Haram",
@@ -672,23 +724,26 @@ export function UmrahDiscover() {
   return (
     <div className="space-y-4">
       <div>
-        <h2 className="text-xl font-semibold">Des repères pour votre séjour</h2>
+        <h2 className="text-xl font-semibold">
+          {t("Des repères pour votre séjour")}
+        </h2>
         <p className="mt-2 text-xs text-muted">
-          Les fiches restent accessibles hors ligne. Les cartes et portails
-          externes nécessitent une connexion.
+          {t(
+            "Les fiches restent accessibles hors ligne. Les cartes et portails externes nécessitent une connexion.",
+          )}
         </p>
       </div>
       <div className="grid gap-4 sm:grid-cols-2">
         {places.map((place, i) => (
           <Card key={place.title} className="p-5">
             <div className="flex items-center justify-between">
-              <Badge tone="brand">{place.city}</Badge>
+              <Badge tone="brand">{t(place.city)}</Badge>
               <span className="text-3xl font-light text-brand-200">
-                0{i + 1}
+                0{t(i + 1)}
               </span>
             </div>
-            <h3 className="mt-4 text-lg font-semibold">{place.title}</h3>
-            <p className="mt-2 text-xs leading-6 text-muted">{place.text}</p>
+            <h3 className="mt-4 text-lg font-semibold">{t(place.title)}</h3>
+            <p className="mt-2 text-xs leading-6 text-muted">{t(place.text)}</p>
             <p className="mt-3 font-mono text-[10px] text-muted">
               {place.lat.toFixed(4)}° N · {place.lng.toFixed(4)}° E
             </p>
@@ -698,7 +753,8 @@ export function UmrahDiscover() {
               rel="noreferrer"
               className="mt-5 inline-flex items-center gap-2 text-xs font-semibold text-brand-700"
             >
-              Voir sur OpenStreetMap <Icon name="arrow-up-right" size={14} />
+              {t("Voir sur OpenStreetMap")}
+              <Icon name="arrow-up-right" size={14} />
             </a>
           </Card>
         ))}
@@ -706,11 +762,12 @@ export function UmrahDiscover() {
       <Card className="flex flex-wrap items-center justify-between gap-4 bg-brand-50! p-5">
         <div>
           <h3 className="text-sm font-semibold">
-            Votre lien avec les services officiels
+            {t("Votre lien avec les services officiels")}
           </h3>
           <p className="mt-1 text-xs leading-6 text-muted">
-            Permis, Rawdah et conditions de voyage : retrouvez les informations
-            actuelles auprès de Nusuk.
+            {t(
+              "Permis, Rawdah et conditions de voyage : retrouvez les informations actuelles auprès de Nusuk.",
+            )}
           </p>
         </div>
         <a
@@ -719,7 +776,8 @@ export function UmrahDiscover() {
           rel="noreferrer"
           className="inline-flex items-center gap-2 text-xs font-semibold text-brand-700"
         >
-          Ouvrir Nusuk <Icon name="arrow-up-right" size={15} />
+          {t("Ouvrir Nusuk")}
+          <Icon name="arrow-up-right" size={15} />
         </a>
       </Card>
     </div>

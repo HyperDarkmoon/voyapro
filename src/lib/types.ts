@@ -143,7 +143,15 @@ export interface Invoice {
 /** Local write log, mirrored to the server once connectivity returns. */
 export interface OutboxItem {
   id: ID;
-  entity: "booking" | "client" | "agency" | "hotel" | "payment" | "invoice";
+  entity:
+    | "booking"
+    | "client"
+    | "agency"
+    | "hotel"
+    | "payment"
+    | "invoice"
+    | "expense"
+    | "umrahRegistration";
   action: "create" | "update" | "delete";
   label: string;
   at: ISODateTime;
@@ -151,6 +159,8 @@ export interface OutboxItem {
 }
 
 export interface Database {
+  expenses?: Expense[];
+  umrahRegistrations?: UmrahRegistration[];
   /** Saved preparation, guide counters and itinerary. Synced with the workspace. */
   umrah?: Record<string, string>;
   version: number;
@@ -161,6 +171,36 @@ export interface Database {
   payments: Payment[];
   invoices: Invoice[];
   outbox: OutboxItem[];
+}
+
+export interface Expense {
+  id: ID;
+  label: string;
+  amount: number;
+  date: ISODate;
+  category: "hotel" | "transport" | "supplier" | "operations" | "other";
+  supplier: string;
+  notes: string;
+  createdAt: ISODateTime;
+}
+
+export interface UmrahRegistration {
+  id: ID;
+  reference: string;
+  clientId: ID;
+  packageName: string;
+  departureDate: ISODate;
+  returnDate: ISODate;
+  travellers: number;
+  roomType: "double" | "triple" | "quad";
+  status: "draft" | "confirmed" | "travelling" | "completed" | "cancelled";
+  visaStatus: "pending" | "approved" | "rejected";
+  permitStatus: "pending" | "approved";
+  makkahHotel: string;
+  madinahHotel: string;
+  bookingId: ID | null;
+  notes: string;
+  createdAt: ISODateTime;
 }
 
 export type Result<T> = { ok: true; data: T } | { ok: false; error: string };

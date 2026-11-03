@@ -63,7 +63,10 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     | null;
 
   if (!response.ok) {
-    throw new ApiError(payload?.error ?? `Le backend a répondu ${response.status}.`, response.status);
+    throw new ApiError(
+      payload?.error ?? `Le backend a répondu ${response.status}.`,
+      response.status,
+    );
   }
   if (!payload) {
     throw new Error("Réponse backend vide.");
@@ -119,10 +122,16 @@ export async function createStripeCheckout(
   bookingId: string,
   amount?: number,
 ): Promise<StripeCheckoutSession> {
-  const result = await request<{ ok: true } & StripeCheckoutSession>("/api/payments/checkout", {
-    method: "POST",
-    body: JSON.stringify({ bookingId, ...(amount === undefined ? {} : { amount }) }),
-  });
+  const result = await request<{ ok: true } & StripeCheckoutSession>(
+    "/api/payments/checkout",
+    {
+      method: "POST",
+      body: JSON.stringify({
+        bookingId,
+        ...(amount === undefined ? {} : { amount }),
+      }),
+    },
+  );
   return {
     sessionId: result.sessionId,
     url: result.url,
@@ -132,7 +141,9 @@ export async function createStripeCheckout(
 }
 
 /** Reads a Checkout Session back from Stripe (used on the return URL). */
-export function fetchStripeCheckout(sessionId: string): Promise<StripeCheckoutStatus> {
+export function fetchStripeCheckout(
+  sessionId: string,
+): Promise<StripeCheckoutStatus> {
   return request<StripeCheckoutStatus>(
     `/api/payments/checkout?sessionId=${encodeURIComponent(sessionId)}`,
   );
@@ -151,11 +162,15 @@ interface CopilotResponse {
 }
 
 /** Server-side copilot. Throws when Gemini is unavailable; callers fall back locally. */
-export async function askCopilot(question: string): Promise<CopilotAnswer> {
+export async function askCopilot(
+  question: string,
+  database?: Database,
+  language: "fr" | "en" = "fr",
+): Promise<CopilotAnswer> {
   const result = await request<CopilotResponse>("/api/ai/ask", {
     method: "POST",
-    body: JSON.stringify({ question }),
-    signal: AbortSignal.timeout(15_000),
+    body: JSON.stringify({ question, database, language }),
+    signal: AbortSignal.timeout(30_000),
   });
   return result.answer;
 }

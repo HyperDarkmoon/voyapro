@@ -1,3 +1,7 @@
+"use client";
+import { LanguageSwitcher } from "@/components/language";
+import { t } from "@/lib/locale";
+import { useLanguage } from "@/components/language";
 import Image from "next/image";
 import Link from "next/link";
 import { Logo } from "@/components/app-shell";
@@ -27,11 +31,12 @@ const modules: { icon: IconName; title: string; text: string; href: string }[] =
   ];
 
 function Airplane() {
+  useLanguage();
   return (
     <svg
       viewBox="0 0 640 320"
       role="img"
-      aria-label="Avion de ligne en vol"
+      aria-label={t("Avion de ligne en vol")}
       className="landing-airplane"
     >
       <defs>
@@ -89,7 +94,7 @@ function Airplane() {
           fontWeight="700"
           letterSpacing="3"
         >
-          VOYA
+          {t("VOYA")}
         </text>
       </g>
     </svg>
@@ -97,27 +102,29 @@ function Airplane() {
 }
 
 export function LandingView() {
+  useLanguage();
   return (
     <div className="landing-page">
       <header className="landing-header">
-        <Link href="/" aria-label="VoyaPro — accueil">
+        <Link href="/" aria-label={t("VoyaPro — accueil")}>
           <Logo />
         </Link>
         <nav
-          aria-label="Navigation principale"
+          aria-label={t("Navigation principale")}
           className="hidden items-center gap-7 text-sm md:flex"
         >
-          <a href="#experiences">L’expérience</a>
-          <a href="#outils">Vos outils</a>
-          <a href="#omra">L’Omra</a>
+          <a href="#experiences">{t("L’expérience")}</a>
+          <a href="#outils">{t("Vos outils")}</a>
+          <a href="#omra">{t("L’Omra")}</a>
         </nav>
-        <div className="flex items-center gap-4">
+        <div className="flex items-center gap-3">
+          <LanguageSwitcher />
           <Link href="/login" className="text-xs font-semibold sm:text-sm">
-            Connexion
+            {t("Connexion")}
           </Link>
           <div className="landing-header-cta">
             <LinkButton href="/register" size="sm" iconRight="arrow-up-right">
-              Créer mon espace
+              {t("Créer mon espace")}
             </LinkButton>
           </div>
         </div>
@@ -126,42 +133,43 @@ export function LandingView() {
         <section className="landing-hero">
           <div className="landing-hero-copy">
             <p className="landing-eyebrow">
-              <span className="size-2 rounded-full bg-brand-600" /> POUR LES
-              AGENCES QUI FONT VOYAGER
+              <span className="size-2 rounded-full bg-brand-600" />
+              {t("POUR LES AGENCES QUI FONT VOYAGER")}
             </p>
             <h1>
-              Le voyage commence.
+              {t("Le voyage commence.")}
               <br />
-              <span>L’esprit libre.</span>
+              <span>{t("L’esprit libre.")}</span>
             </h1>
             <p className="landing-intro">
-              Moins de gestion. Plus d’horizons. Réunissez vos séjours, vos
-              clients et vos finances dans un espace qui vous suit partout.
+              {t(
+                "Moins de gestion. Plus d’horizons. Réunissez vos séjours, vos clients et vos finances dans un espace qui vous suit partout.",
+              )}
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
               <LinkButton href="/register" iconRight="arrow-up-right">
-                Créer mon espace
+                {t("Créer mon espace")}
               </LinkButton>
               <LinkButton href="/reservations" variant="outline" icon="compass">
-                Explorer la démo
+                {t("Explorer la démo")}
               </LinkButton>
             </div>
             <p className="mt-5 flex items-center gap-2 text-xs text-muted">
-              <Icon name="wifi-off" size={14} /> Votre agence vous suit. Même
-              hors connexion.
+              <Icon name="wifi-off" size={14} />
+              {t("Votre agence vous suit. Même hors connexion.")}
             </p>
             <div className="landing-mini-stats">
               <div>
                 <strong>01</strong>
-                <span>espace pour tout piloter</span>
+                <span>{t("espace pour tout piloter")}</span>
               </div>
               <div>
                 <strong>07</strong>
-                <span>modules connectés</span>
+                <span>{t("modules connectés")}</span>
               </div>
               <div>
                 <strong>∞</strong>
-                <span>de nouveaux horizons</span>
+                <span>{t("de nouveaux horizons")}</span>
               </div>
             </div>
           </div>
@@ -169,7 +177,7 @@ export function LandingView() {
             <Image
               unoptimized
               src="/images/flight.jpg"
-              alt="Une aile d’avion au-dessus des nuages au soleil levant"
+              alt={t("Une aile d’avion au-dessus des nuages au soleil levant")}
               fill
               priority
               sizes="(max-width: 900px) 100vw, 52vw"
@@ -177,7 +185,7 @@ export function LandingView() {
             />
             <div className="landing-flight-shade" />
             <div className="landing-flight-label">
-              <span>LE MONDE VOUS ATTEND</span>
+              <span>{t("LE MONDE VOUS ATTEND")}</span>
               <span>35° N / 10° E</span>
             </div>
             <svg
@@ -200,32 +208,32 @@ export function LandingView() {
                 <span className="grid size-7 place-items-center rounded-full bg-brand-50 text-brand-700">
                   <Icon name="plane" size={14} />
                 </span>
-                Votre prochain chapitre
+                {t("Votre prochain chapitre")}
               </div>
               <div className="mt-4 flex items-center justify-between">
                 <div>
-                  <strong>TUN</strong>
-                  <small>Tunis</small>
+                  <strong>{t("TUN")}</strong>
+                  <small>{t("Tunis")}</small>
                 </div>
                 <span className="boarding-line">
                   <Icon name="plane" size={17} />
                 </span>
                 <div>
-                  <strong>WORLD</strong>
-                  <small>Sans limites</small>
+                  <strong>{t("WORLD")}</strong>
+                  <small>{t("Sans limites")}</small>
                 </div>
               </div>
               <div className="mt-4 border-t border-dashed border-line pt-3 text-[10px] tracking-widest text-muted">
-                VOYAPRO · PRÊT À DÉCOLLER
+                {t("VOYAPRO · PRÊT À DÉCOLLER")}
               </div>
             </div>
             <span className="landing-scene-caption">
-              Une nouvelle façon de faire voyager.
+              {t("Une nouvelle façon de faire voyager.")}
             </span>
           </div>
         </section>
         <div className="landing-ribbon">
-          <span>CONÇU POUR VOTRE QUOTIDIEN</span>
+          <span>{t("CONÇU POUR VOTRE QUOTIDIEN")}</span>
           {[
             "Réservations",
             "Hôtels",
@@ -234,22 +242,25 @@ export function LandingView() {
             "Copilote",
             "Omra",
           ].map((x) => (
-            <span key={x}>{x}</span>
+            <span key={x}>{t(x)}</span>
           ))}
         </div>
         <section id="experiences" className="landing-section">
           <div className="landing-section-heading">
             <div>
-              <p className="landing-eyebrow">DES HORIZONS, PAS DES TABLEURS</p>
+              <p className="landing-eyebrow">
+                {t("DES HORIZONS, PAS DES TABLEURS")}
+              </p>
               <h2>
-                Vous créez les voyages.
+                {t("Vous créez les voyages.")}
                 <br />
-                On simplifie le reste.
+                {t("On simplifie le reste.")}
               </h2>
             </div>
             <p>
-              De la Méditerranée aux lieux saints, une même attention pour
-              chaque étape de votre activité.
+              {t(
+                "De la Méditerranée aux lieux saints, une même attention pour chaque étape de votre activité.",
+              )}
             </p>
           </div>
           <div className="landing-destinations">
@@ -284,14 +295,14 @@ export function LandingView() {
                 <Image
                   unoptimized
                   src={`/images/${item.img}.jpg`}
-                  alt={item.title}
+                  alt={t(item.title)}
                   fill
                   sizes="(max-width: 640px) 100vw, 33vw"
                 />
                 <div className="landing-destination-content">
-                  <span>{item.label}</span>
-                  <h3>{item.title}</h3>
-                  <p>{item.text}</p>
+                  <span>{t(item.label)}</span>
+                  <h3>{t(item.title)}</h3>
+                  <p>{t(item.text)}</p>
                 </div>
                 <span className="landing-destination-arrow">
                   <Icon name="arrow-up-right" size={20} />
@@ -303,12 +314,13 @@ export function LandingView() {
         <section id="outils" className="landing-section pt-0!">
           <div className="landing-section-heading">
             <div>
-              <p className="landing-eyebrow">VOTRE NOUVEAU COCKPIT</p>
-              <h2>Tout s’aligne.</h2>
+              <p className="landing-eyebrow">{t("VOTRE NOUVEAU COCKPIT")}</p>
+              <h2>{t("Tout s’aligne.")}</h2>
             </div>
             <p>
-              Des outils pensés pour les vraies journées d’une agence. Sur votre
-              bureau, sur le terrain, dans votre poche.
+              {t(
+                "Des outils pensés pour les vraies journées d’une agence. Sur votre bureau, sur le terrain, dans votre poche.",
+              )}
             </p>
           </div>
           <div className="grid gap-5 md:grid-cols-3">
@@ -320,12 +332,13 @@ export function LandingView() {
               >
                 <div className="flex items-center justify-between">
                   <Icon name={item.icon} size={25} />
-                  <span>0{i + 1}</span>
+                  <span>0{t(i + 1)}</span>
                 </div>
-                <h3>{item.title}</h3>
-                <p>{item.text}</p>
+                <h3>{t(item.title)}</h3>
+                <p>{t(item.text)}</p>
                 <span className="mt-6 inline-flex items-center gap-2 text-xs font-semibold text-brand-700">
-                  Découvrir <Icon name="arrow-right" size={14} />
+                  {t("Découvrir")}
+                  <Icon name="arrow-right" size={14} />
                 </span>
               </Link>
             ))}
@@ -336,24 +349,24 @@ export function LandingView() {
             <Image
               unoptimized
               src="/images/makkah.jpg"
-              alt="La Kaaba dans la cour de la Grande Mosquée de La Mecque"
+              alt={t("La Kaaba dans la cour de la Grande Mosquée de La Mecque")}
               fill
               sizes="(max-width: 768px) 100vw, 45vw"
             />
           </div>
           <div className="landing-umrah-copy">
             <p className="landing-eyebrow text-brand-200!">
-              CHAQUE ÉTAPE A DU SENS
+              {t("CHAQUE ÉTAPE A DU SENS")}
             </p>
             <h2>
-              Accompagner.
+              {t("Accompagner.")}
               <br />
-              Avec attention.
+              {t("Avec attention.")}
             </h2>
             <p>
-              Un espace Omra pour préparer le départ et vivre le voyage : guide
-              des rites, progression sauvegardée, prières, qibla et carnet
-              personnel.
+              {t(
+                "Un espace Omra pour préparer le départ et vivre le voyage : guide des rites, progression sauvegardée, prières, qibla et carnet personnel.",
+              )}
             </p>
             <LinkButton
               href="/umrah"
@@ -361,42 +374,41 @@ export function LandingView() {
               className="mt-7 border-white/30! bg-white! text-brand-950!"
               iconRight="arrow-up-right"
             >
-              Découvrir l’espace Omra
+              {t("Découvrir l’espace Omra")}
             </LinkButton>
           </div>
         </section>
         <section className="landing-section text-center">
           <p className="landing-eyebrow justify-center">
-            VOTRE AGENCE, PARTOUT
+            {t("VOTRE AGENCE, PARTOUT")}
           </p>
           <h2 className="landing-cta-title">
-            Le réseau s’arrête.
+            {t("Le réseau s’arrête.")}
             <br />
-            <span>Votre activité continue.</span>
+            <span>{t("Votre activité continue.")}</span>
           </h2>
           <p className="mx-auto mt-5 max-w-xl text-sm leading-7 text-muted">
-            Après le premier chargement, consultez vos dossiers, créez des
-            réservations et enregistrez vos encaissements sans connexion. Vos
-            modifications sont envoyées au retour du réseau, avec votre session
-            active.
+            {t(
+              "Après le premier chargement, consultez vos dossiers, créez des réservations et enregistrez vos encaissements sans connexion. Vos modifications sont envoyées au retour du réseau, avec votre session active.",
+            )}
           </p>
           <div className="mt-7 flex justify-center gap-3">
             <LinkButton href="/register" iconRight="arrow-right">
-              Prêt pour le départ
+              {t("Prêt pour le départ")}
             </LinkButton>
             <LinkButton href="/reservations" variant="outline">
-              Essayer la démo
+              {t("Essayer la démo")}
             </LinkButton>
           </div>
         </section>
       </main>
       <footer className="landing-footer">
         <Logo />
-        <p>Le voyage commence. L’esprit libre.</p>
+        <p>{t("Le voyage commence. L’esprit libre.")}</p>
         <div className="flex gap-5">
-          <Link href="/login">Connexion</Link>
+          <Link href="/login">{t("Connexion")}</Link>
           <a href="https://unsplash.com" target="_blank" rel="noreferrer">
-            Photographies · Unsplash
+            {t("Photographies · Unsplash")}
           </a>
         </div>
       </footer>

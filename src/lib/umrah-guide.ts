@@ -102,14 +102,18 @@ export function matchGuideTopic(question: string): GuideTopic | null {
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase();
-  if (/tawaf|tour/.test(q)) return "tawaf";
+  if (/tawaf|tour|circuit/.test(q)) return "tawaf";
   if (/sa.?i|safa|marwa|aller/.test(q)) return "sai";
-  if (/ihram|miqat|intention|tenue/.test(q)) return "ihram";
-  if (/document|visa|passeport|permis|nusuk/.test(q)) return "documents";
-  if (/chaleur|meteo|journee|temps/.test(q)) return "meteo";
-  if (/medine|madinah|quba|rawdah/.test(q)) return "medine";
-  if (/invocation|doua|dua|coran|lecture/.test(q)) return "invocation";
-  if (/ordre|rite|etape|commenc|omra|umrah/.test(q)) return "parcours";
+  if (/ihram|miqat|intention|tenue|clothing/.test(q)) return "ihram";
+  if (/document|visa|passeport|passport|permit|permis|nusuk/.test(q))
+    return "documents";
+  if (/chaleur|meteo|journee|temps|weather|heat|temperature/.test(q))
+    return "meteo";
+  if (/medine|medina|madinah|quba|rawdah/.test(q)) return "medine";
+  if (/invocation|doua|dua|coran|quran|reading|lecture/.test(q))
+    return "invocation";
+  if (/ordre|order|step|start|rite|etape|commenc|omra|umrah/.test(q))
+    return "parcours";
   return null;
 }
 
@@ -122,6 +126,11 @@ export interface UmrahResources {
     apparent: number;
     days: { date: string; max: number; min: number }[];
   }[];
-  verse: { arabic: string; french: string; reference: string } | null;
+  verse: {
+    arabic: string;
+    french: string;
+    english?: string;
+    reference: string;
+  } | null;
   unavailable: string[];
 }

@@ -47,7 +47,7 @@ export async function POST(request: Request) {
       const agencyIds = new Set(database.agencies.map((row) => row.id));
       if (
         SYNC_COLLECTIONS.some(
-          (name) => !unique(database[name].map((row) => row.id)),
+          (name) => !unique((database[name] ?? []).map((row) => row.id)),
         ) ||
         !unique(
           database.clients.map((row) => row.email.trim().toLowerCase()),
@@ -96,6 +96,23 @@ export async function POST(request: Request) {
             error:
               "Des réservations concurrentes dépassent la capacité d’un hôtel. Vos modifications locales restent en attente.",
           },
+          { status: 409 },
+        );
+      }
+      if (
+        (database.umrahRegistrations ?? []).some(
+          (row) =>
+            !clientIds.has(row.clientId) ||
+            (row.bookingId &&
+              !database.bookings.some(
+                (booking) =>
+                  booking.id === row.bookingId &&
+                  booking.clientId === row.clientId,
+              )),
+        )
+      ) {
+        return jsonResponse(
+          { error: "Dossier Omra sans client ou réservation correspondante." },
           { status: 409 },
         );
       }

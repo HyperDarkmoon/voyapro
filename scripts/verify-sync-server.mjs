@@ -109,8 +109,8 @@ const event = {
     object: {
       id: `cs_test_offline_${Date.now()}`,
       payment_status: "paid",
-      amount_total: 100,
-      currency: "eur",
+      amount_total: 1000,
+      currency: "tnd",
       metadata: {
         tenantId: login.payload.user.tenantId,
         bookingId: booking.id,

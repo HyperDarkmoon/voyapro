@@ -3,6 +3,7 @@ import { Geist, Geist_Mono } from "next/font/google";
 import Script from "next/script";
 import "./globals.css";
 import { AppShell } from "@/components/app-shell";
+import { LanguageRuntime } from "@/components/language";
 import { AuthProvider } from "@/components/auth-provider";
 import { PwaRuntime } from "@/components/pwa";
 import { ToastProvider } from "@/components/ui";
@@ -71,12 +72,16 @@ const INSTALL_CAPTURE_SCRIPT = `
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="fr" className={`${geistSans.variable} ${geistMono.variable} h-full`}>
+    <html
+      lang="fr"
+      className={`${geistSans.variable} ${geistMono.variable} h-full`}
+    >
       <body className="min-h-full">
         <Script id="voyapro-install-capture" strategy="beforeInteractive">
           {INSTALL_CAPTURE_SCRIPT}
         </Script>
         <ToastProvider>
+          <LanguageRuntime />
           <AuthProvider>
             <PwaRuntime />
             <AppShell>{children}</AppShell>

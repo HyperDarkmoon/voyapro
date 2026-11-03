@@ -1,4 +1,7 @@
 "use client";
+import { t } from "@/lib/locale";
+import { useLanguage } from "@/components/language";
+
 
 import { useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
@@ -46,6 +49,7 @@ const PRIORITY: Record<BookingStatus, number> = {
 };
 
 export function ReservationsView() {
+  useLanguage();
   const db = useDatabase();
   const ready = useStoreReady();
   const params = useSearchParams();
@@ -124,78 +128,74 @@ export function ReservationsView() {
   return (
     <div className="animate-rise space-y-4">
       <PageHeader
-        eyebrow="Opérations"
-        title="Réservations"
-        subtitle="Suivez chaque séjour, de l’option à la facturation."
+        eyebrow={t("Opérations")}
+        title={t("Réservations")}
+        subtitle={t("Suivez chaque séjour, de l’option à la facturation.")}
         action={
-          <LinkButton href="/reservations/new" icon="plus" className="hidden lg:inline-flex">
-            Nouvelle réservation
-          </LinkButton>
+          <LinkButton href="/reservations/new" icon="plus" className="hidden lg:inline-flex">{t("Nouvelle réservation")}</LinkButton>
         }
       />
 
       <div className="grid grid-cols-3 gap-2">
         <div className="rounded-2xl bg-white p-3 ring-1 ring-line">
-          <p className="text-[10px] font-medium text-muted">Arrivées</p>
-          <p className="tabular mt-0.5 text-[19px] font-semibold text-ink">{arrivals}</p>
-          <p className="text-[9.5px] text-muted">aujourd’hui</p>
+          <p className="text-[10px] font-medium text-muted">{t("Arrivées")}</p>
+          <p className="tabular mt-0.5 text-[19px] font-semibold text-ink">{t(arrivals)}</p>
+          <p className="text-[9.5px] text-muted">{t("aujourd’hui")}</p>
         </div>
         <div className="rounded-2xl bg-white p-3 ring-1 ring-line">
-          <p className="text-[10px] font-medium text-muted">Départs</p>
-          <p className="tabular mt-0.5 text-[19px] font-semibold text-ink">{departures}</p>
-          <p className="text-[9.5px] text-muted">aujourd’hui</p>
+          <p className="text-[10px] font-medium text-muted">{t("Départs")}</p>
+          <p className="tabular mt-0.5 text-[19px] font-semibold text-ink">{t(departures)}</p>
+          <p className="text-[9.5px] text-muted">{t("aujourd’hui")}</p>
         </div>
         <div className="rounded-2xl bg-white p-3 ring-1 ring-line">
-          <p className="text-[10px] font-medium text-muted">Volume soldé</p>
+          <p className="text-[10px] font-medium text-muted">{t("Volume soldé")}</p>
           <p className="mt-0.5 text-[15px] font-semibold text-ink">{formatMoney(soldOut)}</p>
-          <p className="text-[9.5px] text-muted">historique</p>
+          <p className="text-[9.5px] text-muted">{t("historique")}</p>
         </div>
       </div>
 
       <Card className="p-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <p className="text-[13px] font-semibold text-ink">Briefing du jour</p>
-            <p className="text-[11px] text-muted">Cinq actions tirées des réservations déjà calculées.</p>
+            <p className="text-[13px] font-semibold text-ink">{t("Briefing du jour")}</p>
+            <p className="text-[11px] text-muted">{t("Cinq actions tirées des réservations déjà calculées.")}</p>
           </div>
           <Button type="button" variant="secondary" size="sm" icon="sparkles" onClick={requestBriefing} disabled={briefingPending}>
-            {briefingPending ? "Rédaction…" : "Briefing du jour"}
+            {t(briefingPending ? "Rédaction…" : "Briefing du jour")}
           </Button>
         </div>
-        {briefing && (
+        {t(briefing && (
           <ol className="mt-3 space-y-1.5">
             {briefing.lines.map((line, index) => (
               <li key={`${index}-${line.slice(0, 24)}`} className="text-[12.5px] leading-relaxed text-ink-soft">
-                <span className="mr-2 font-semibold text-muted">{index + 1}.</span>
-                {line}
+                <span className="mr-2 font-semibold text-muted">{t(index + 1)}.</span>
+                {t(line)}
               </li>
             ))}
           </ol>
-        )}
-        {briefing?.notice && <p className="mt-2 text-[10.5px] text-muted">{briefing.notice}</p>}
-        {briefingError && <p className="mt-2 text-[12px] text-red-600">{briefingError}</p>}
+        ))}
+        {t(briefing?.notice && <p className="mt-2 text-[10.5px] text-muted">{t(briefing.notice)}</p>)}
+        {t(briefingError && <p className="mt-2 text-[12px] text-red-600">{t(briefingError)}</p>)}
       </Card>
 
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <SearchInput
           value={query}
           onChange={setQuery}
-          placeholder="Client, référence, hôtel…"
+          placeholder={t("Client, référence, hôtel…")}
           className="w-full lg:max-w-sm"
         />
         <FilterChips options={FILTERS.map((item) => ({ ...item, count: counts[item.value] }))} value={filter} onChange={setFilter} />
       </div>
 
-      {bookings.length === 0 ? (
+      {t(bookings.length === 0 ? (
         <Card className="p-2">
           <EmptyState
             icon="calendar"
-            title="Aucune réservation"
-            description="Modifiez vos filtres ou créez une nouvelle réservation."
+            title={t("Aucune réservation")}
+            description={t("Modifiez vos filtres ou créez une nouvelle réservation.")}
             action={
-              <LinkButton href="/reservations/new" icon="plus">
-                Nouvelle réservation
-              </LinkButton>
+              <LinkButton href="/reservations/new" icon="plus">{t("Nouvelle réservation")}</LinkButton>
             }
           />
         </Card>
@@ -203,12 +203,10 @@ export function ReservationsView() {
         <>
           <div className="flex items-center justify-between px-1">
             <p className="text-[11px] text-muted">
-              {bookings.length} réservation{bookings.length > 1 ? "s" : ""}
+              {t(bookings.length)}{t(" réservation")}{t(bookings.length > 1 ? "s" : "")}
             </p>
             <p className="inline-flex items-center gap-1 text-[10px] text-muted">
-              <Icon name="clock" size={11} />
-              Tri : priorité opérationnelle
-            </p>
+              <Icon name="clock" size={11} />{t("Tri : priorité opérationnelle")}</p>
           </div>
           <div className="space-y-2">
             {bookings.map((booking) => (
@@ -216,25 +214,21 @@ export function ReservationsView() {
             ))}
           </div>
         </>
-      )}
+      ))}
 
       <div className="flex flex-wrap gap-1.5 pt-1">
         {FILTERS.slice(1).map((item) => (
           <span key={item.value} className="inline-flex items-center gap-1.5 rounded-full bg-white px-2 py-1 text-[10px] text-muted ring-1 ring-line">
             <span className={cn("size-1.5 rounded-full", item.value === "pending" ? "bg-amber-500" : item.value === "cancelled" ? "bg-red-500" : "bg-ink/25")} />
-            {BOOKING_STATUS[item.value as BookingStatus]?.label ?? item.label}
+            {t(BOOKING_STATUS[item.value as BookingStatus]?.label ?? item.label)}
           </span>
         ))}
       </div>
 
-      <p className="pt-2 text-center text-[10px] text-muted">
-        Astuce : filtrez « À venir » avant d’ouvrir l’application hors ligne pour garder les séjours utiles en cache.
-      </p>
+      <p className="pt-2 text-center text-[10px] text-muted">{t("Astuce : filtrez « À venir » avant d’ouvrir l’application hors ligne pour garder les séjours utiles en cache.")}</p>
 
-      <Fab href="/reservations/new" label="Réserver" />
-      <LinkButton href={asRoute("/finance")} variant="ghost" size="sm" className="mx-auto flex lg:hidden">
-        Voir les paiements
-      </LinkButton>
+      <Fab href="/reservations/new" label={t("Réserver")} />
+      <LinkButton href={asRoute("/finance")} variant="ghost" size="sm" className="mx-auto flex lg:hidden">{t("Voir les paiements")}</LinkButton>
     </div>
   );
 }

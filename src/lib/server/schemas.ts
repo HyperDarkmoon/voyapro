@@ -71,7 +71,14 @@ export const bookingSchema = z
     checkOut: date,
     guests: z.number().int().positive(),
     rooms: z.number().int().positive(),
-    status: z.enum(["pending", "confirmed", "checked_in", "checked_out", "cancelled", "no_show"]),
+    status: z.enum([
+      "pending",
+      "confirmed",
+      "checked_in",
+      "checked_out",
+      "cancelled",
+      "no_show",
+    ]),
     nightlyRate: z.number().nonnegative(),
     subtotal: z.number().nonnegative(),
     taxes: z.number().nonnegative(),
@@ -133,10 +140,61 @@ export const invoiceSchema = z
   })
   .strict();
 
+export const expenseSchema = z
+  .object({
+    id,
+    label: z.string().trim().min(1).max(200),
+    amount: z.number().positive().max(1e9),
+    date,
+    category: z.enum(["hotel", "transport", "supplier", "operations", "other"]),
+    supplier: z.string().max(200),
+    notes: z.string().max(5000),
+    createdAt: timestamp,
+  })
+  .strict();
+export const umrahRegistrationSchema = z
+  .object({
+    id,
+    reference: z.string().min(1),
+    clientId: id,
+    packageName: z.string().trim().min(1).max(200),
+    departureDate: date,
+    returnDate: date,
+    travellers: z.number().int().min(1).max(100),
+    roomType: z.enum(["double", "triple", "quad"]),
+    status: z.enum([
+      "draft",
+      "confirmed",
+      "travelling",
+      "completed",
+      "cancelled",
+    ]),
+    visaStatus: z.enum(["pending", "approved", "rejected"]),
+    permitStatus: z.enum(["pending", "approved"]),
+    makkahHotel: z.string().max(200),
+    madinahHotel: z.string().max(200),
+    bookingId: id.nullable(),
+    notes: z.string().max(5000),
+    createdAt: timestamp,
+  })
+  .strict()
+  .refine((row) => row.returnDate > row.departureDate, {
+    message: "La date de retour doit suivre le départ.",
+  });
+
 export const outboxSchema = z
   .object({
     id,
-    entity: z.enum(["booking", "client", "agency", "hotel", "payment", "invoice"]),
+    entity: z.enum([
+      "booking",
+      "client",
+      "agency",
+      "hotel",
+      "payment",
+      "invoice",
+      "expense",
+      "umrahRegistration",
+    ]),
     action: z.enum(["create", "update", "delete"]),
     label: z.string(),
     at: timestamp,
@@ -146,6 +204,8 @@ export const outboxSchema = z
 
 export const databaseSchema: z.ZodType<Database> = z
   .object({
+    expenses: z.array(expenseSchema).optional(),
+    umrahRegistrations: z.array(umrahRegistrationSchema).optional(),
     umrah: z.record(z.string(), z.string().max(20000)).optional(),
     version: z.number().int().nonnegative(),
     clients: z.array(clientSchema),

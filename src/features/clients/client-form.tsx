@@ -1,14 +1,31 @@
 "use client";
+import { t } from "@/lib/locale";
+import { useLanguage } from "@/components/language";
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Icon } from "@/components/icons";
-import { Button, Field, Input, Select, Textarea, asRoute, useToast } from "@/components/ui";
+import {
+  Button,
+  Field,
+  Input,
+  Select,
+  Textarea,
+  asRoute,
+  useToast,
+} from "@/components/ui";
 import { saveClient } from "@/lib/store";
 import { useDatabase } from "@/lib/store";
 import type { Client, ClientType, LoyaltyTier } from "@/lib/types";
 
-export function ClientForm({ client, onDone }: { client?: Client; onDone?: () => void }) {
+export function ClientForm({
+  client,
+  onDone,
+}: {
+  client?: Client;
+  onDone?: () => void;
+}) {
+  useLanguage();
   const db = useDatabase();
   const router = useRouter();
   const toast = useToast();
@@ -53,60 +70,90 @@ export function ClientForm({ client, onDone }: { client?: Client; onDone?: () =>
 
   return (
     <form onSubmit={submit} className="space-y-4">
-      {error && (
-        <div className="flex items-start gap-2 rounded-xl bg-red-50 px-3 py-2.5 text-[11.5px] font-medium text-red-700">
-          <Icon name="alert" size={14} className="mt-0.5 shrink-0" />
-          {error}
-        </div>
+      {t(
+        error && (
+          <div className="flex items-start gap-2 rounded-xl bg-red-50 px-3 py-2.5 text-[11.5px] font-medium text-red-700">
+            <Icon name="alert" size={14} className="mt-0.5 shrink-0" />
+            {t(error)}
+          </div>
+        ),
       )}
       <div className="grid grid-cols-2 gap-3">
-        <Field label="Prénom" required>
-          <Input value={firstName} onChange={(event) => setFirstName(event.target.value)} required />
+        <Field label={t("Prénom")} required>
+          <Input
+            value={firstName}
+            onChange={(event) => setFirstName(event.target.value)}
+            required
+          />
         </Field>
-        <Field label="Nom" required>
-          <Input value={lastName} onChange={(event) => setLastName(event.target.value)} required />
+        <Field label={t("Nom")} required>
+          <Input
+            value={lastName}
+            onChange={(event) => setLastName(event.target.value)}
+            required
+          />
         </Field>
       </div>
-      <Field label="E-mail" required>
+      <Field label={t("E-mail")} required>
         <Input
           type="email"
           inputMode="email"
           value={email}
           onChange={(event) => setEmail(event.target.value)}
-          placeholder="client@exemple.com"
+          placeholder={t("client@exemple.com")}
           required
         />
       </Field>
       <div className="grid grid-cols-2 gap-3">
-        <Field label="Téléphone">
-          <Input type="tel" value={phone} onChange={(event) => setPhone(event.target.value)} placeholder="+216 …" />
+        <Field label={t("Téléphone")}>
+          <Input
+            type="tel"
+            value={phone}
+            onChange={(event) => setPhone(event.target.value)}
+            placeholder="+216 …"
+          />
         </Field>
-        <Field label="Ville">
-          <Input value={city} onChange={(event) => setCity(event.target.value)} />
+        <Field label={t("Ville")}>
+          <Input
+            value={city}
+            onChange={(event) => setCity(event.target.value)}
+          />
         </Field>
       </div>
       <div className="grid grid-cols-2 gap-3">
-        <Field label="Pays">
-          <Input value={country} onChange={(event) => setCountry(event.target.value)} />
+        <Field label={t("Pays")}>
+          <Input
+            value={country}
+            onChange={(event) => setCountry(event.target.value)}
+          />
         </Field>
-        <Field label="Profil">
-          <Select value={type} onChange={(event) => setType(event.target.value as ClientType)}>
-            <option value="individual">Particulier</option>
-            <option value="corporate">Entreprise</option>
+        <Field label={t("Profil")}>
+          <Select
+            value={type}
+            onChange={(event) => setType(event.target.value as ClientType)}
+          >
+            <option value="individual">{t("Particulier")}</option>
+            <option value="corporate">{t("Entreprise")}</option>
           </Select>
         </Field>
       </div>
       <div className="grid grid-cols-2 gap-3">
-        <Field label="Fidélité">
-          <Select value={tier} onChange={(event) => setTier(event.target.value as LoyaltyTier)}>
-            <option value="standard">Standard</option>
-            <option value="silver">Silver</option>
-            <option value="gold">Gold</option>
+        <Field label={t("Fidélité")}>
+          <Select
+            value={tier}
+            onChange={(event) => setTier(event.target.value as LoyaltyTier)}
+          >
+            <option value="standard">{t("Standard")}</option>
+            <option value="silver">{t("Silver")}</option>
+            <option value="gold">{t("Gold")}</option>
           </Select>
         </Field>
-        <Field label="Agence" hint="Optionnel">
-          <Select value={agencyId} onChange={(event) => setAgencyId(event.target.value)}>
-            <option value="">Direct</option>
+        <Field label={t("Agence")} hint={t("Optionnel")}>
+          <Select
+            value={agencyId}
+            onChange={(event) => setAgencyId(event.target.value)}
+          >
+            <option value="">{t("Direct")}</option>
             {db.agencies.map((agency) => (
               <option key={agency.id} value={agency.id}>
                 {agency.name}
@@ -115,11 +162,15 @@ export function ClientForm({ client, onDone }: { client?: Client; onDone?: () =>
           </Select>
         </Field>
       </div>
-      <Field label="Notes" hint="Préférences, allergies…">
-        <Textarea value={notes} onChange={(event) => setNotes(event.target.value)} rows={3} />
+      <Field label={t("Notes")} hint={t("Préférences, allergies…")}>
+        <Textarea
+          value={notes}
+          onChange={(event) => setNotes(event.target.value)}
+          rows={3}
+        />
       </Field>
       <Button type="submit" size="lg" className="w-full">
-        {client ? "Enregistrer" : "Créer le client"}
+        {t(client ? "Enregistrer" : "Créer le client")}
         <Icon name="arrow-right" size={16} />
       </Button>
     </form>

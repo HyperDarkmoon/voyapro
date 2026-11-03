@@ -1,8 +1,20 @@
 "use client";
+import { roundMoney } from "@/lib/domain";
+import { t } from "@/lib/locale";
+import { useLanguage } from "@/components/language";
 
 import { useEffect, useState } from "react";
 import { Icon, type IconName } from "@/components/icons";
-import { Button, Field, Input, Money, Sheet, Textarea, cn, useToast } from "@/components/ui";
+import {
+  Button,
+  Field,
+  Input,
+  Money,
+  Sheet,
+  Textarea,
+  cn,
+  useToast,
+} from "@/components/ui";
 import {
   ApiError,
   createStripeCheckout,
@@ -11,7 +23,12 @@ import {
 } from "@/lib/api";
 import { PAYMENT_METHODS } from "@/lib/domain";
 import { formatMoney } from "@/lib/format";
-import { recordPayment, flushOutbox, getSyncError, useDatabase } from "@/lib/store";
+import {
+  recordPayment,
+  flushOutbox,
+  getSyncError,
+  useDatabase,
+} from "@/lib/store";
 import type { Booking, PaymentMethod } from "@/lib/types";
 
 const METHOD_ICONS: Record<PaymentMethod, IconName> = {
@@ -30,22 +47,38 @@ export function PaymentSheet({
   onClose: () => void;
   bookingId: string;
 }) {
+  useLanguage();
   const db = useDatabase();
   const booking = db.bookings.find((item) => item.id === bookingId);
 
   if (!open || !booking) return null;
 
   // Remounting the form on each opening resets its fields without an effect.
-  return <PaymentForm key={`${booking.id}-${booking.paid}`} booking={booking} onClose={onClose} />;
+  return (
+    <PaymentForm
+      key={`${booking.id}-${booking.paid}`}
+      booking={booking}
+      onClose={onClose}
+    />
+  );
 }
 
-function PaymentForm({ booking, onClose }: { booking: Booking; onClose: () => void }) {
+function PaymentForm({
+  booking,
+  onClose,
+}: {
+  booking: Booking;
+  onClose: () => void;
+}) {
+  useLanguage();
   const toast = useToast();
   const remaining = Math.max(0, booking.total - booking.paid);
   const [amount, setAmount] = useState(String(remaining));
   const [method, setMethod] = useState<PaymentMethod>("card");
   const [note, setNote] = useState("");
-  const [checkout, setCheckout] = useState<"checking" | "ready" | "off">("checking");
+  const [checkout, setCheckout] = useState<"checking" | "ready" | "off">(
+    "checking",
+  );
   const [busy, setBusy] = useState(false);
 
   const parsed = Number(amount.replace(",", "."));
@@ -55,7 +88,8 @@ function PaymentForm({ booking, onClose }: { booking: Booking; onClose: () => vo
     let cancelled = false;
     fetchBackendHealth()
       .then((health) => {
-        if (!cancelled) setCheckout(health.features?.payments.enabled ? "ready" : "off");
+        if (!cancelled)
+          setCheckout(health.features?.payments.enabled ? "ready" : "off");
       })
       .catch(() => {
         if (!cancelled) setCheckout("off");
@@ -79,7 +113,8 @@ function PaymentForm({ booking, onClose }: { booking: Booking; onClose: () => vo
         if (getSyncError()) throw new Error(getSyncError());
         session = await createStripeCheckout(booking.id, parsed);
       }
-      if (!session.url) throw new Error("Stripe n’a pas renvoyé d’URL de paiement.");
+      if (!session.url)
+        throw new Error("Stripe n’a pas renvoyé d’URL de paiement.");
       window.location.assign(session.url);
     } catch (error) {
       toast(checkoutError(error), "danger");
@@ -91,7 +126,7 @@ function PaymentForm({ booking, onClose }: { booking: Booking; onClose: () => vo
     <Sheet
       open
       onClose={onClose}
-      title="Encaisser un paiement"
+      title={t("Encaisser un paiement")}
       description={`${booking.reference} · solde restant ${formatMoney(remaining)}`}
       footer={
         <Button
@@ -109,24 +144,40 @@ function PaymentForm({ booking, onClose }: { booking: Booking; onClose: () => vo
             onClose();
           }}
         >
-          Encaisser {valid ? formatMoney(parsed) : ""}
+          {t("Encaisser")}
+          {t(valid ? formatMoney(parsed) : "")}
         </Button>
       }
     >
       <div className="space-y-4 pb-2">
         <div className="rounded-2xl bg-canvas p-3.5">
           <div className="flex items-center justify-between">
-            <span className="text-[11.5px] text-muted">Total séjour</span>
-            <Money value={booking.total} className="text-[13px] font-semibold text-ink" />
+            <span className="text-[11.5px] text-muted">
+              {t("Total séjour")}
+            </span>
+            <Money
+              value={booking.total}
+              className="text-[13px] font-semibold text-ink"
+            />
           </div>
           <div className="mt-1 flex items-center justify-between">
-            <span className="text-[11.5px] text-muted">Déjà encaissé</span>
-            <Money value={booking.paid} className="text-[13px] font-medium text-ink-soft" />
+            <span className="text-[11.5px] text-muted">
+              {t("Déjà encaissé")}
+            </span>
+            <Money
+              value={booking.paid}
+              className="text-[13px] font-medium text-ink-soft"
+            />
           </div>
           <div className="my-2 h-px bg-line" />
           <div className="flex items-center justify-between">
-            <span className="text-[12px] font-semibold text-ink">Reste à payer</span>
-            <Money value={remaining} className="text-[15px] font-semibold text-brand-700" />
+            <span className="text-[12px] font-semibold text-ink">
+              {t("Reste à payer")}
+            </span>
+            <Money
+              value={remaining}
+              className="text-[15px] font-semibold text-brand-700"
+            />
           </div>
         </div>
 
@@ -136,41 +187,52 @@ function PaymentForm({ booking, onClose }: { booking: Booking; onClose: () => vo
             onClick={() => setAmount(String(remaining))}
             className={cn(
               "h-8 rounded-lg px-2.5 text-[11px] font-semibold ring-1 transition",
-              Number(amount) === remaining ? "bg-brand-700 text-white ring-brand-700" : "bg-white text-ink-soft ring-line",
+              Number(amount) === remaining
+                ? "bg-brand-700 text-white ring-brand-700"
+                : "bg-white text-ink-soft ring-line",
             )}
           >
-            Solde total
+            {t("Solde total")}
           </button>
           <button
             type="button"
-            onClick={() => setAmount(String(Math.min(remaining, Math.round(booking.total * 0.3))))}
+            onClick={() =>
+              setAmount(
+                String(Math.min(remaining, roundMoney(booking.total * 0.3))),
+              )
+            }
             className="h-8 rounded-lg bg-white px-2.5 text-[11px] font-semibold text-ink-soft ring-1 ring-line transition hover:bg-canvas"
           >
-            Acompte 30 %
+            {t("Acompte 30 %")}
           </button>
         </div>
 
-        <Field label="Montant" hint="TND" required>
+        <Field label={t("Montant")} hint={t("TND")} required>
           <div className="relative">
             <Input
               type="number"
-              min={1}
+              min={0.001}
               max={remaining}
-              step="1"
+              step="0.001"
               value={amount}
               onChange={(event) => setAmount(event.target.value)}
               className="pr-14 text-[18px] font-semibold"
             />
-            <span className="absolute top-1/2 right-3.5 -translate-y-1/2 text-[11px] font-semibold text-muted">TND</span>
+            <span className="absolute top-1/2 right-3.5 -translate-y-1/2 text-[11px] font-semibold text-muted">
+              {t("TND")}
+            </span>
           </div>
-          {!valid && amount !== "" && (
-            <p className="text-[11px] font-medium text-red-600">
-              Le montant doit être compris entre 1 et {formatMoney(remaining)}.
-            </p>
+          {t(
+            !valid && amount !== "" && (
+              <p className="text-[11px] font-medium text-red-600">
+                {t("Le montant doit être positif et inférieur ou égal à")}
+                {formatMoney(remaining)}.
+              </p>
+            ),
           )}
         </Field>
 
-        <Field label="Moyen de paiement">
+        <Field label={t("Moyen de paiement")}>
           <div className="grid grid-cols-2 gap-2">
             {(Object.keys(PAYMENT_METHODS) as PaymentMethod[]).map((key) => (
               <button
@@ -185,47 +247,54 @@ function PaymentForm({ booking, onClose }: { booking: Booking; onClose: () => vo
                 )}
               >
                 <Icon name={METHOD_ICONS[key]} size={16} />
-                {PAYMENT_METHODS[key].label}
+                {t(PAYMENT_METHODS[key].label)}
               </button>
             ))}
           </div>
         </Field>
 
-        {method === "card" && checkout === "ready" && (
-          <div className="rounded-2xl border border-brand-100 bg-brand-50/60 p-3.5">
-            <div className="flex items-start gap-2.5">
-              <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-white text-brand-700 ring-1 ring-brand-100">
-                <Icon name="lock" size={15} />
-              </span>
-              <div className="min-w-0">
-                <p className="text-[12px] font-semibold text-ink">Payer en ligne par carte</p>
-                <p className="mt-0.5 text-[10.5px] leading-relaxed text-muted">
-                  Le client est redirigé vers Stripe Checkout, puis le paiement s’enregistre
-                  automatiquement au retour.
-                </p>
+        {t(
+          method === "card" && checkout === "ready" && (
+            <div className="rounded-2xl border border-brand-100 bg-brand-50/60 p-3.5">
+              <div className="flex items-start gap-2.5">
+                <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-white text-brand-700 ring-1 ring-brand-100">
+                  <Icon name="lock" size={15} />
+                </span>
+                <div className="min-w-0">
+                  <p className="text-[12px] font-semibold text-ink">
+                    {t("Payer en ligne par carte")}
+                  </p>
+                  <p className="mt-0.5 text-[10.5px] leading-relaxed text-muted">
+                    {t(
+                      "Le client est redirigé vers Stripe Checkout, puis le paiement s’enregistre automatiquement au retour.",
+                    )}
+                  </p>
+                </div>
               </div>
+              <Button
+                type="button"
+                variant="outline"
+                icon="credit-card"
+                iconRight="arrow-right"
+                className="mt-3 w-full"
+                disabled={!valid || busy}
+                onClick={payOnline}
+              >
+                {t(
+                  busy
+                    ? "Ouverture de Stripe…"
+                    : `Payer ${valid ? formatMoney(parsed) : ""} en ligne`,
+                )}
+              </Button>
             </div>
-            <Button
-              type="button"
-              variant="outline"
-              icon="credit-card"
-              iconRight="arrow-right"
-              className="mt-3 w-full"
-              disabled={!valid || busy}
-              onClick={payOnline}
-            >
-              {busy
-                ? "Ouverture de Stripe…"
-                : `Payer ${valid ? formatMoney(parsed) : ""} en ligne`}
-            </Button>
-          </div>
+          ),
         )}
 
-        <Field label="Référence / note" hint="Optionnel">
+        <Field label={t("Référence / note")} hint={t("Optionnel")}>
           <Textarea
             value={note}
             onChange={(event) => setNote(event.target.value)}
-            placeholder="N° de transaction, remarque de caisse…"
+            placeholder={t("N° de transaction, remarque de caisse…")}
             rows={2}
           />
         </Field>
@@ -237,15 +306,18 @@ function PaymentForm({ booking, onClose }: { booking: Booking; onClose: () => vo
 /** Turns a checkout failure into an actionable French message. */
 function checkoutError(error: unknown): string {
   if (error instanceof ApiError) {
-    if (error.status === 503) return "Le paiement en ligne n’est pas configuré sur ce serveur.";
-    if (error.status === 401) return "Session expirée : reconnectez-vous pour payer en ligne.";
+    if (error.status === 503)
+      return "Le paiement en ligne n’est pas configuré sur ce serveur.";
+    if (error.status === 401)
+      return "Session expirée : reconnectez-vous pour payer en ligne.";
     if (error.status === 403) {
       return "Réservation absente du serveur : un administrateur doit synchroniser les données avant un paiement en ligne.";
     }
     if (error.status === 404) return "Réservation introuvable sur le serveur.";
     return error.message;
   }
-  if (error instanceof TypeError) return "Serveur injoignable : vérifiez la connexion puis réessayez.";
+  if (error instanceof TypeError)
+    return "Serveur injoignable : vérifiez la connexion puis réessayez.";
   if (error instanceof Error) return error.message;
   return "Le paiement en ligne a échoué.";
 }

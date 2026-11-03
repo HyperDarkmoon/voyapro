@@ -1,10 +1,16 @@
 "use client";
+import { formatMoney } from "@/lib/format";
+import { t } from "@/lib/locale";
+import { useLanguage } from "@/components/language";
 
 import Link from "next/link";
 import type { Route } from "next";
 import { createPortal } from "react-dom";
 import {
   createContext,
+  cloneElement,
+  isValidElement,
+  useId,
   useCallback,
   useContext,
   useEffect,
@@ -62,6 +68,7 @@ export function Badge({
   dot?: boolean;
   className?: string;
 }) {
+  useLanguage();
   return (
     <span
       className={cn(
@@ -70,7 +77,9 @@ export function Badge({
         className,
       )}
     >
-      {dot && <span className={cn("size-1.5 rounded-full", toneDot[tone])} />}
+      {t(
+        dot && <span className={cn("size-1.5 rounded-full", toneDot[tone])} />,
+      )}
       {children}
     </span>
   );
@@ -89,16 +98,31 @@ export function PageHeader({
   action?: ReactNode;
   className?: string;
 }) {
+  useLanguage();
   return (
-    <header className={cn("mb-5 flex items-start justify-between gap-4", className)}>
+    <header
+      className={cn("mb-5 flex items-start justify-between gap-4", className)}
+    >
       <div className="min-w-0">
-        {eyebrow && <p className="text-[11px] font-semibold tracking-[0.16em] text-muted uppercase">{eyebrow}</p>}
+        {t(
+          eyebrow && (
+            <p className="text-[11px] font-semibold tracking-[0.16em] text-muted uppercase">
+              {t(eyebrow)}
+            </p>
+          ),
+        )}
         <h1 className="mt-1 text-[26px] leading-[1.15] font-semibold tracking-[-0.03em] text-ink sm:text-[30px]">
-          {title}
+          {t(title)}
         </h1>
-        {subtitle && <p className="mt-1.5 max-w-xl text-sm leading-relaxed text-muted">{subtitle}</p>}
+        {t(
+          subtitle && (
+            <p className="mt-1.5 max-w-xl text-sm leading-relaxed text-muted">
+              {t(subtitle)}
+            </p>
+          ),
+        )}
       </div>
-      {action && <div className="shrink-0">{action}</div>}
+      {t(action && <div className="shrink-0">{action}</div>)}
     </header>
   );
 }
@@ -114,6 +138,7 @@ export function BackHeader({
   title?: ReactNode;
   action?: ReactNode;
 }) {
+  useLanguage();
   return (
     <div className="mb-4 flex items-center justify-between gap-3">
       <Link
@@ -121,9 +146,15 @@ export function BackHeader({
         className="inline-flex h-9 items-center gap-1.5 rounded-full bg-white pr-3.5 pl-2.5 text-[13px] font-medium text-ink-soft ring-1 ring-line transition active:scale-[0.98]"
       >
         <Icon name="chevron-left" size={16} />
-        {label}
+        {t(label)}
       </Link>
-      {title && <p className="truncate text-[13px] font-medium text-muted">{title}</p>}
+      {t(
+        title && (
+          <p className="truncate text-[13px] font-medium text-muted">
+            {t(title)}
+          </p>
+        ),
+      )}
       {action}
     </div>
   );
@@ -138,11 +169,14 @@ export function SectionHeading({
   action?: ReactNode;
   hint?: string;
 }) {
+  useLanguage();
   return (
     <div className="mb-3 flex items-end justify-between gap-3">
       <div>
-        <h2 className="text-[15px] font-semibold tracking-[-0.01em] text-ink">{title}</h2>
-        {hint && <p className="mt-0.5 text-xs text-muted">{hint}</p>}
+        <h2 className="text-[15px] font-semibold tracking-[-0.01em] text-ink">
+          {t(title)}
+        </h2>
+        {t(hint && <p className="mt-0.5 text-xs text-muted">{t(hint)}</p>)}
       </div>
       {action}
     </div>
@@ -158,6 +192,7 @@ export function Card({
   className?: string;
   as?: "div" | "article" | "section" | "li";
 }) {
+  useLanguage();
   return <Tag className={cn("card", className)}>{children}</Tag>;
 }
 
@@ -165,14 +200,25 @@ export function Card({
 /* Buttons                                                             */
 /* ------------------------------------------------------------------ */
 
-type ButtonVariant = "primary" | "secondary" | "outline" | "ghost" | "danger" | "sun";
+type ButtonVariant =
+  | "primary"
+  | "secondary"
+  | "outline"
+  | "ghost"
+  | "danger"
+  | "sun";
 type ButtonSize = "sm" | "md" | "lg" | "icon" | "icon-sm";
 
-export function buttonStyles(variant: ButtonVariant = "primary", size: ButtonSize = "md", className?: string) {
+export function buttonStyles(
+  variant: ButtonVariant = "primary",
+  size: ButtonSize = "md",
+  className?: string,
+) {
   const variants: Record<ButtonVariant, string> = {
     primary:
       "bg-brand-700 text-white shadow-sm hover:bg-brand-800 active:bg-brand-900 disabled:bg-brand-700/40",
-    secondary: "bg-brand-50 text-brand-800 ring-1 ring-brand-100 hover:bg-brand-100",
+    secondary:
+      "bg-brand-50 text-brand-800 ring-1 ring-brand-100 hover:bg-brand-100",
     outline: "bg-white text-ink ring-1 ring-line hover:bg-canvas",
     ghost: "bg-transparent text-ink-soft hover:bg-ink/[0.05]",
     danger: "bg-red-600 text-white hover:bg-red-700",
@@ -200,12 +246,26 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   iconRight?: IconName;
 }
 
-export function Button({ variant, size, icon, iconRight, className, children, ...props }: ButtonProps) {
+export function Button({
+  variant,
+  size,
+  icon,
+  iconRight,
+  className,
+  children,
+  ...props
+}: ButtonProps) {
+  useLanguage();
   return (
-    <button className={buttonStyles(variant, size, className)} {...props}>
-      {icon && <Icon name={icon} size={size === "sm" ? 15 : 17} />}
+    <button
+      className={buttonStyles(variant, size, className)}
+      {...props}
+      title={t(props.title)}
+      aria-label={t(props["aria-label"])}
+    >
+      {t(icon && <Icon name={icon} size={size === "sm" ? 15 : 17} />)}
       {children}
-      {iconRight && <Icon name={iconRight} size={size === "sm" ? 15 : 17} />}
+      {t(iconRight && <Icon name={iconRight} size={size === "sm" ? 15 : 17} />)}
     </button>
   );
 }
@@ -229,11 +289,16 @@ export function LinkButton({
   children: ReactNode;
   prefetch?: boolean;
 }) {
+  useLanguage();
   return (
-    <Link href={asRoute(href)} prefetch={prefetch} className={buttonStyles(variant, size, className)}>
-      {icon && <Icon name={icon} size={size === "sm" ? 15 : 17} />}
+    <Link
+      href={asRoute(href)}
+      prefetch={prefetch}
+      className={buttonStyles(variant, size, className)}
+    >
+      {t(icon && <Icon name={icon} size={size === "sm" ? 15 : 17} />)}
       {children}
-      {iconRight && <Icon name={iconRight} size={size === "sm" ? 15 : 17} />}
+      {t(iconRight && <Icon name={iconRight} size={size === "sm" ? 15 : 17} />)}
     </Link>
   );
 }
@@ -259,20 +324,34 @@ export function Field({
   className?: string;
   htmlFor?: string;
 }) {
+  useLanguage();
+  const generatedId = useId();
+  const childId = isValidElement<{ id?: string }>(children)
+    ? children.props.id
+    : undefined;
+  const fieldId = htmlFor ?? childId ?? generatedId;
+  const content = isValidElement<{ id?: string }>(children)
+    ? cloneElement(children, { id: children.props.id ?? fieldId })
+    : children;
   return (
     <div className={cn("space-y-1.5", className)}>
       <div className="flex items-baseline justify-between gap-2">
-        <label htmlFor={htmlFor} className="text-[12.5px] font-semibold text-ink-soft">
-          {label} {required && <span className="text-coral">*</span>}
+        <label
+          htmlFor={fieldId}
+          className="text-[12.5px] font-semibold text-ink-soft"
+        >
+          {t(label)} {t(required && <span className="text-coral">*</span>)}
         </label>
-        {hint && <span className="text-[11px] text-muted">{hint}</span>}
+        {t(hint && <span className="text-[11px] text-muted">{t(hint)}</span>)}
       </div>
-      {children}
-      {error && (
-        <p className="flex items-center gap-1 text-[11.5px] font-medium text-red-600">
-          <Icon name="alert" size={12} />
-          {error}
-        </p>
+      {content}
+      {t(
+        error && (
+          <p className="flex items-center gap-1 text-[11.5px] font-medium text-red-600">
+            <Icon name="alert" size={12} />
+            {t(error)}
+          </p>
+        ),
       )}
     </div>
   );
@@ -282,17 +361,43 @@ const fieldBase =
   "w-full rounded-[var(--radius-field)] border border-line bg-white px-3.5 py-2.5 text-[15px] text-ink shadow-[0_1px_1px_rgba(11,31,42,0.03)] transition placeholder:text-muted/60 focus:border-brand-500 focus:ring-4 focus:ring-brand-500/10 focus:outline-none disabled:bg-canvas disabled:text-muted";
 
 export function Input({ className, ...props }: ComponentProps<"input">) {
-  return <input className={cn(fieldBase, className)} {...props} />;
+  useLanguage();
+  return (
+    <input
+      className={cn(fieldBase, className)}
+      {...props}
+      placeholder={t(props.placeholder)}
+      title={t(props.title)}
+      aria-label={t(props["aria-label"])}
+    />
+  );
 }
 
 export function Textarea({ className, ...props }: ComponentProps<"textarea">) {
-  return <textarea className={cn(fieldBase, "min-h-24 resize-y", className)} {...props} />;
+  useLanguage();
+  return (
+    <textarea
+      className={cn(fieldBase, "min-h-24 resize-y", className)}
+      {...props}
+      placeholder={t(props.placeholder)}
+      title={t(props.title)}
+      aria-label={t(props["aria-label"])}
+    />
+  );
 }
 
-export function Select({ className, children, ...props }: ComponentProps<"select">) {
+export function Select({
+  className,
+  children,
+  ...props
+}: ComponentProps<"select">) {
+  useLanguage();
   return (
     <div className="relative">
-      <select className={cn(fieldBase, "appearance-none pr-9", className)} {...props}>
+      <select
+        className={cn(fieldBase, "appearance-none pr-9", className)}
+        {...props}
+      >
         {children}
       </select>
       <Icon
@@ -315,9 +420,14 @@ export function SearchInput({
   placeholder?: string;
   className?: string;
 }) {
+  useLanguage();
   return (
     <div className={cn("relative", className)}>
-      <Icon name="search" size={17} className="absolute top-1/2 left-3.5 -translate-y-1/2 text-muted" />
+      <Icon
+        name="search"
+        size={17}
+        className="absolute top-1/2 left-3.5 -translate-y-1/2 text-muted"
+      />
       <input
         value={value}
         onChange={(event) => onChange(event.target.value)}
@@ -325,15 +435,17 @@ export function SearchInput({
         inputMode="search"
         className={cn(fieldBase, "pr-9 pl-10")}
       />
-      {value && (
-        <button
-          type="button"
-          onClick={() => onChange("")}
-          aria-label="Effacer la recherche"
-          className="absolute top-1/2 right-2.5 -translate-y-1/2 rounded-full p-1 text-muted hover:bg-ink/5"
-        >
-          <Icon name="close" size={14} />
-        </button>
+      {t(
+        value && (
+          <button
+            type="button"
+            onClick={() => onChange("")}
+            aria-label={t("Effacer la recherche")}
+            className="absolute top-1/2 right-2.5 -translate-y-1/2 rounded-full p-1 text-muted hover:bg-ink/5"
+          >
+            <Icon name="close" size={14} />
+          </button>
+        ),
       )}
     </div>
   );
@@ -350,11 +462,24 @@ export function Switch({
   label: string;
   description?: string;
 }) {
+  useLanguage();
   return (
-    <button type="button" onClick={() => onChange(!checked)} className="flex w-full items-center justify-between gap-4 py-1 text-left">
+    <button
+      type="button"
+      onClick={() => onChange(!checked)}
+      className="flex w-full items-center justify-between gap-4 py-1 text-left"
+    >
       <span>
-        <span className="block text-[13.5px] font-semibold text-ink">{label}</span>
-        {description && <span className="mt-0.5 block text-xs leading-snug text-muted">{description}</span>}
+        <span className="block text-[13.5px] font-semibold text-ink">
+          {t(label)}
+        </span>
+        {t(
+          description && (
+            <span className="mt-0.5 block text-xs leading-snug text-muted">
+              {t(description)}
+            </span>
+          ),
+        )}
       </span>
       <span
         aria-hidden="true"
@@ -389,8 +514,14 @@ export function FilterChips<T extends string>({
   onChange: (value: T) => void;
   className?: string;
 }) {
+  useLanguage();
   return (
-    <div className={cn("no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 py-1 sm:mx-0 sm:px-0", className)}>
+    <div
+      className={cn(
+        "no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 py-1 sm:mx-0 sm:px-0",
+        className,
+      )}
+    >
       {options.map((option) => {
         const active = option.value === value;
         return (
@@ -400,14 +531,23 @@ export function FilterChips<T extends string>({
             onClick={() => onChange(option.value)}
             className={cn(
               "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-[12.5px] font-semibold transition",
-              active ? "bg-ink text-white shadow-sm" : "bg-white text-ink-soft ring-1 ring-line hover:bg-canvas",
+              active
+                ? "bg-ink text-white shadow-sm"
+                : "bg-white text-ink-soft ring-1 ring-line hover:bg-canvas",
             )}
           >
-            {option.label}
-            {typeof option.count === "number" && (
-              <span className={cn("tabular text-[10.5px]", active ? "text-white/60" : "text-muted")}>
-                {option.count}
-              </span>
+            {t(option.label)}
+            {t(
+              typeof option.count === "number" && (
+                <span
+                  className={cn(
+                    "tabular text-[10.5px]",
+                    active ? "text-white/60" : "text-muted",
+                  )}
+                >
+                  {t(option.count)}
+                </span>
+              ),
             )}
           </button>
         );
@@ -425,8 +565,9 @@ export function Tabs<T extends string>({
   value: T;
   onChange: (value: T) => void;
 }) {
+  useLanguage();
   return (
-    <div className="flex rounded-2xl bg-white p-1 ring-1 ring-line">
+    <div className="flex overflow-x-auto rounded-2xl bg-white p-1 ring-1 ring-line">
       {tabs.map((tab) => {
         const active = tab.value === value;
         return (
@@ -436,14 +577,23 @@ export function Tabs<T extends string>({
             onClick={() => onChange(tab.value)}
             className={cn(
               "flex h-9 flex-1 items-center justify-center gap-1.5 rounded-xl text-[13px] font-semibold transition",
-              active ? "bg-brand-700 text-white shadow-sm" : "text-muted hover:text-ink",
+              active
+                ? "bg-brand-700 text-white shadow-sm"
+                : "text-muted hover:text-ink",
             )}
           >
-            {tab.label}
-            {typeof tab.count === "number" && (
-              <span className={cn("tabular text-[10.5px]", active ? "text-white/65" : "text-muted/70")}>
-                {tab.count}
-              </span>
+            {t(tab.label)}
+            {t(
+              typeof tab.count === "number" && (
+                <span
+                  className={cn(
+                    "tabular text-[10.5px]",
+                    active ? "text-white/65" : "text-muted/70",
+                  )}
+                >
+                  {t(tab.count)}
+                </span>
+              ),
             )}
           </button>
         );
@@ -473,6 +623,7 @@ export function Stat({
   tone?: "brand" | "sun" | "coral" | "blue" | "neutral";
   className?: string;
 }) {
+  useLanguage();
   const tones = {
     brand: "bg-brand-50 text-brand-700",
     sun: "bg-amber-50 text-amber-600",
@@ -483,29 +634,51 @@ export function Stat({
   return (
     <div className={cn("card flex flex-col gap-3 p-4", className)}>
       <div className="flex items-start justify-between gap-2">
-        <p className="text-[11.5px] leading-tight font-medium tracking-[0.02em] text-muted">{label}</p>
-        {icon && (
-          <span className={cn("grid size-8 shrink-0 place-items-center rounded-xl", tones[tone])}>
-            <Icon name={icon} size={16} />
-          </span>
+        <p className="text-[11.5px] leading-tight font-medium tracking-[0.02em] text-muted">
+          {t(label)}
+        </p>
+        {t(
+          icon && (
+            <span
+              className={cn(
+                "grid size-8 shrink-0 place-items-center rounded-xl",
+                tones[tone],
+              )}
+            >
+              <Icon name={icon} size={16} />
+            </span>
+          ),
         )}
       </div>
       <div>
-        <p className="tabular text-[22px] leading-none font-semibold tracking-[-0.03em] text-ink">{value}</p>
+        <p className="tabular text-[22px] leading-none font-semibold tracking-[-0.03em] text-ink">
+          {value}
+        </p>
         <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1">
-          {trend && (
-            <span
-              className={cn(
-                "inline-flex items-center gap-1 text-[11px] font-semibold",
-                trend.value >= 0 ? "text-emerald-600" : "text-red-500",
-              )}
-            >
-              <Icon name={trend.value >= 0 ? "trending-up" : "trending-down"} size={12} />
-              {trend.value >= 0 ? "+" : ""}
-              {trend.value} %
-            </span>
+          {t(
+            trend && (
+              <span
+                className={cn(
+                  "inline-flex items-center gap-1 text-[11px] font-semibold",
+                  trend.value >= 0 ? "text-emerald-600" : "text-red-500",
+                )}
+              >
+                <Icon
+                  name={trend.value >= 0 ? "trending-up" : "trending-down"}
+                  size={12}
+                />
+                {t(trend.value >= 0 ? "+" : "")}
+                {t(trend.value)} %
+              </span>
+            ),
           )}
-          {hint && <span className="text-[11px] leading-tight text-muted">{hint}</span>}
+          {t(
+            hint && (
+              <span className="text-[11px] leading-tight text-muted">
+                {t(hint)}
+              </span>
+            ),
+          )}
         </div>
       </div>
     </div>
@@ -523,6 +696,7 @@ export function Avatar({
   tone?: number;
   className?: string;
 }) {
+  useLanguage();
   const initials = name
     .split(" ")
     .filter(Boolean)
@@ -537,7 +711,11 @@ export function Avatar({
     "bg-rose-100 text-rose-800",
     "bg-violet-100 text-violet-800",
   ];
-  const sizes = { sm: "size-8 text-[11px]", md: "size-10 text-[13px]", lg: "size-14 text-lg" };
+  const sizes = {
+    sm: "size-8 text-[11px]",
+    md: "size-10 text-[13px]",
+    lg: "size-14 text-lg",
+  };
   return (
     <span
       className={cn(
@@ -548,7 +726,7 @@ export function Avatar({
       )}
       aria-hidden="true"
     >
-      {initials}
+      {t(initials)}
     </span>
   );
 }
@@ -562,6 +740,7 @@ export function Progress({
   tone?: "brand" | "sun" | "coral" | "ink";
   className?: string;
 }) {
+  useLanguage();
   const tones = {
     brand: "bg-brand-500",
     sun: "bg-sun",
@@ -569,10 +748,20 @@ export function Progress({
     ink: "bg-ink",
   };
   return (
-    <div className={cn("h-1.5 w-full overflow-hidden rounded-full bg-ink/[0.07]", className)}>
+    <div
+      className={cn(
+        "h-1.5 w-full overflow-hidden rounded-full bg-ink/[0.07]",
+        className,
+      )}
+    >
       <div
-        className={cn("h-full rounded-full transition-[width] duration-500", tones[tone])}
-        style={{ width: `${Math.max(2, Math.min(100, Math.round(value * 100)))}%` }}
+        className={cn(
+          "h-full rounded-full transition-[width] duration-500",
+          tones[tone],
+        )}
+        style={{
+          width: `${Math.max(2, Math.min(100, Math.round(value * 100)))}%`,
+        }}
       />
     </div>
   );
@@ -591,23 +780,37 @@ export function EmptyState({
   action?: ReactNode;
   className?: string;
 }) {
+  useLanguage();
   return (
-    <div className={cn("flex flex-col items-center rounded-2xl border border-dashed border-line bg-white/60 px-6 py-10 text-center", className)}>
+    <div
+      className={cn(
+        "flex flex-col items-center rounded-2xl border border-dashed border-line bg-white/60 px-6 py-10 text-center",
+        className,
+      )}
+    >
       <span className="grid size-12 place-items-center rounded-2xl bg-brand-50 text-brand-700">
         <Icon name={icon} size={22} />
       </span>
-      <p className="mt-3 text-sm font-semibold text-ink">{title}</p>
-      {description && <p className="mt-1 max-w-xs text-xs leading-relaxed text-muted">{description}</p>}
-      {action && <div className="mt-4">{action}</div>}
+      <p className="mt-3 text-sm font-semibold text-ink">{t(title)}</p>
+      {t(
+        description && (
+          <p className="mt-1 max-w-xs text-xs leading-relaxed text-muted">
+            {t(description)}
+          </p>
+        ),
+      )}
+      {t(action && <div className="mt-4">{action}</div>)}
     </div>
   );
 }
 
 export function Skeleton({ className }: { className?: string }) {
+  useLanguage();
   return <div className={cn("shimmer rounded-xl", className)} />;
 }
 
 export function PageSkeleton() {
+  useLanguage();
   return (
     <div className="space-y-4">
       <Skeleton className="h-8 w-40" />
@@ -642,6 +845,7 @@ export function Sheet({
   footer?: ReactNode;
   size?: "md" | "lg";
 }) {
+  useLanguage();
   useEffect(() => {
     if (!open) return;
     const onKey = (event: KeyboardEvent) => {
@@ -663,7 +867,7 @@ export function Sheet({
     <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-6">
       <button
         type="button"
-        aria-label="Fermer"
+        aria-label={t("Fermer")}
         onClick={onClose}
         className="animate-fade absolute inset-0 bg-ink/45 backdrop-blur-[2px]"
       />
@@ -680,23 +884,40 @@ export function Sheet({
           <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-ink/15 sm:hidden" />
           <div className="flex items-start justify-between gap-4">
             <div>
-              <h2 id="sheet-title" className="text-lg font-semibold tracking-[-0.02em] text-ink">
-                {title}
+              <h2
+                id="sheet-title"
+                className="text-lg font-semibold tracking-[-0.02em] text-ink"
+              >
+                {t(title)}
               </h2>
-              {description && <p className="mt-1 text-xs leading-relaxed text-muted">{description}</p>}
+              {t(
+                description && (
+                  <p className="mt-1 text-xs leading-relaxed text-muted">
+                    {t(description)}
+                  </p>
+                ),
+              )}
             </div>
             <button
               type="button"
               onClick={onClose}
-              aria-label="Fermer"
+              aria-label={t("Fermer")}
               className="grid size-8 shrink-0 place-items-center rounded-full bg-canvas text-muted transition hover:text-ink"
             >
               <Icon name="close" size={16} />
             </button>
           </div>
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-4 sm:px-6">{children}</div>
-        {footer && <div className="shrink-0 border-t border-line px-5 py-4 sm:px-6">{footer}</div>}
+        <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-4 sm:px-6">
+          {children}
+        </div>
+        {t(
+          footer && (
+            <div className="shrink-0 border-t border-line px-5 py-4 sm:px-6">
+              {t(footer)}
+            </div>
+          ),
+        )}
       </div>
     </div>,
     document.body,
@@ -720,6 +941,7 @@ export function ConfirmDialog({
   confirmLabel?: string;
   tone?: "primary" | "danger";
 }) {
+  useLanguage();
   return (
     <Sheet
       open={open}
@@ -729,7 +951,7 @@ export function ConfirmDialog({
       footer={
         <div className="flex gap-2">
           <Button variant="outline" className="flex-1" onClick={onClose}>
-            Annuler
+            {t("Annuler")}
           </Button>
           <Button
             variant={tone === "danger" ? "danger" : "primary"}
@@ -739,7 +961,7 @@ export function ConfirmDialog({
               onClose();
             }}
           >
-            {confirmLabel}
+            {t(confirmLabel)}
           </Button>
         </div>
       }
@@ -759,9 +981,12 @@ interface ToastItem {
   tone: Tone;
 }
 
-const ToastContext = createContext<{ push: (message: string, tone?: Tone) => void } | null>(null);
+const ToastContext = createContext<{
+  push: (message: string, tone?: Tone) => void;
+} | null>(null);
 
 export function ToastProvider({ children }: { children: ReactNode }) {
+  useLanguage();
   const [toasts, setToasts] = useState<ToastItem[]>([]);
 
   const push = useCallback((message: string, tone: Tone = "success") => {
@@ -784,10 +1009,18 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             role="status"
             className="animate-slide-up pointer-events-auto flex w-full max-w-sm items-center gap-2.5 rounded-2xl bg-ink px-4 py-3 text-[13px] font-medium text-white shadow-xl"
           >
-            <span className={cn("grid size-6 shrink-0 place-items-center rounded-full", toneStyles[toast.tone])}>
-              <Icon name={toast.tone === "danger" ? "alert" : "check"} size={13} />
+            <span
+              className={cn(
+                "grid size-6 shrink-0 place-items-center rounded-full",
+                toneStyles[toast.tone],
+              )}
+            >
+              <Icon
+                name={toast.tone === "danger" ? "alert" : "check"}
+                size={13}
+              />
             </span>
-            <span className="leading-snug">{toast.message}</span>
+            <span className="leading-snug">{t(toast.message)}</span>
           </div>
         ))}
       </div>
@@ -815,23 +1048,32 @@ export function InfoRow({
   icon?: IconName;
   className?: string;
 }) {
+  useLanguage();
   return (
-    <div className={cn("flex items-start justify-between gap-4 py-2.5", className)}>
+    <div
+      className={cn("flex items-start justify-between gap-4 py-2.5", className)}
+    >
       <span className="flex items-center gap-2 text-[12.5px] text-muted">
-        {icon && <Icon name={icon} size={15} />}
-        {label}
+        {t(icon && <Icon name={icon} size={15} />)}
+        {t(label)}
       </span>
-      <span className="text-right text-[13px] font-medium text-ink">{value}</span>
+      <span className="text-right text-[13px] font-medium text-ink">
+        {t(value)}
+      </span>
     </div>
   );
 }
 
-export function Money({ value, precise = false, className }: { value: number; precise?: boolean; className?: string }) {
-  const formatted = new Intl.NumberFormat("fr-FR", {
-    style: "currency",
-    currency: "TND",
-    minimumFractionDigits: precise ? 2 : 0,
-    maximumFractionDigits: precise ? 2 : 0,
-  }).format(Number.isFinite(value) ? value : 0);
-  return <span className={cn("tabular", className)}>{formatted}</span>;
+export function Money({
+  value,
+  precise = false,
+  className,
+}: {
+  value: number;
+  precise?: boolean;
+  className?: string;
+}) {
+  useLanguage();
+  const formatted = formatMoney(value, precise);
+  return <span className={cn("tabular", className)}>{t(formatted)}</span>;
 }

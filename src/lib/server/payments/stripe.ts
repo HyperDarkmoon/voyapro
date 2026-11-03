@@ -2,6 +2,7 @@ import "server-only";
 
 import { createHmac, timingSafeEqual } from "node:crypto";
 import type { Payment } from "@/lib/types";
+import { CURRENCY } from "@/lib/format";
 import { mutateWorkspace } from "../repository";
 
 /**
@@ -235,7 +236,11 @@ export type RecordCheckoutResult =
   | { ok: true; duplicate: boolean; payment: Payment }
   | {
       ok: false;
-      reason: "missing_metadata" | "booking_not_found" | "not_paid";
+      reason:
+        | "missing_metadata"
+        | "booking_not_found"
+        | "not_paid"
+        | "currency_mismatch";
     };
 
 /**
@@ -248,6 +253,8 @@ export async function recordCheckoutSession(
 ): Promise<RecordCheckoutResult> {
   if (session.payment_status !== "paid")
     return { ok: false, reason: "not_paid" };
+  if (session.currency?.toUpperCase() !== CURRENCY)
+    return { ok: false, reason: "currency_mismatch" };
 
   const tenantId = session.metadata?.tenantId;
   const bookingId =

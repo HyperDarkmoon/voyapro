@@ -1,5 +1,7 @@
 # VoyaPro — Handoff
 
+> **3 November 2026:** Finance/data-integrity audit, expenses, internal staff Umrah dossiers, FR/EN interface and verified Gemini fallback. See [audit notes](docs/AUDIT_FINANCE_I18N.md) for behaviour, validation and remaining limits.
+
 > **2 November 2026 handoff:** see [Offline workspace and Umrah companion](docs/OFFLINE_AND_UMRAH.md). The new canonical Mongo collection is `workspace_snapshots`; include it in backups. Automatic sync replaces the simulated replay. The production offline client creation → reconnect → server persistence path was verified. The older snapshot below is retained for historical setup context.
 
 **Last updated:** 31 October 2026

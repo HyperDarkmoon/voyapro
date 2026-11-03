@@ -1,4 +1,7 @@
 "use client";
+import { LanguageSwitcher } from "./language";
+import { t } from "@/lib/locale";
+import { useLanguage } from "@/components/language";
 
 import Link from "next/link";
 import type { Route } from "next";
@@ -20,14 +23,54 @@ interface NavItem {
 
 const MAIN_NAV: NavItem[] = [
   { href: "/", label: "Accueil", icon: "home", description: "Vue d’ensemble" },
-  { href: "/reservations", label: "Réservations", icon: "calendar", description: "Séjours & options" },
-  { href: "/hotels", label: "Hôtels", icon: "building", description: "Tarifs & disponibilités" },
-  { href: "/clients", label: "Clients", icon: "users", description: "Fiches & historique" },
-  { href: "/agencies", label: "Agences", icon: "compass", description: "Partenaires B2B" },
-  { href: "/finance", label: "Finances", icon: "wallet", description: "Paiements & factures" },
-  { href: "/umrah", label: "Omra", icon: "moon", description: "Préparation & rites" },
-  { href: "/assistant", label: "Copilote IA", icon: "sparkles", description: "Analyses & prévisions" },
-  { href: "/settings", label: "Réglages", icon: "settings", description: "PWA & données" },
+  {
+    href: "/reservations",
+    label: "Réservations",
+    icon: "calendar",
+    description: "Séjours & options",
+  },
+  {
+    href: "/hotels",
+    label: "Hôtels",
+    icon: "building",
+    description: "Tarifs & disponibilités",
+  },
+  {
+    href: "/clients",
+    label: "Clients",
+    icon: "users",
+    description: "Fiches & historique",
+  },
+  {
+    href: "/agencies",
+    label: "Agences",
+    icon: "compass",
+    description: "Partenaires B2B",
+  },
+  {
+    href: "/finance",
+    label: "Finances",
+    icon: "wallet",
+    description: "Paiements & factures",
+  },
+  {
+    href: "/umrah",
+    label: "Omra",
+    icon: "moon",
+    description: "Préparation & rites",
+  },
+  {
+    href: "/assistant",
+    label: "Copilote IA",
+    icon: "sparkles",
+    description: "Analyses & prévisions",
+  },
+  {
+    href: "/settings",
+    label: "Réglages",
+    icon: "settings",
+    description: "PWA & données",
+  },
 ];
 
 const MOBILE_NAV = MAIN_NAV.slice(0, 4);
@@ -39,21 +82,27 @@ function isActive(pathname: string, href: string): boolean {
 }
 
 export function Logo({ compact = false }: { compact?: boolean }) {
+  useLanguage();
   return (
     <span className="flex items-center gap-2.5">
       <span className="cover-sea relative grid size-9 shrink-0 place-items-center rounded-[13px] shadow-sm">
-        <span className="relative -mt-0.5 text-[19px] leading-none font-bold tracking-[-0.08em] text-white">V</span>
+        <span className="relative -mt-0.5 text-[19px] leading-none font-bold tracking-[-0.08em] text-white">
+          V
+        </span>
         <span className="absolute right-1.5 bottom-1.5 size-1.5 rounded-full bg-sun ring-2 ring-brand-900/20" />
       </span>
-      {!compact && (
-        <span className="leading-none">
-          <span className="block text-[17px] font-semibold tracking-[-0.04em] text-ink">
-            Voya<span className="text-brand-600">Pro</span>
+      {t(
+        !compact && (
+          <span className="leading-none">
+            <span className="block text-[17px] font-semibold tracking-[-0.04em] text-ink">
+              {t("Voya")}
+              <span className="text-brand-600">{t("Pro")}</span>
+            </span>
+            <span className="mt-0.5 block text-[9px] font-medium tracking-[0.14em] text-muted uppercase">
+              {t(APP_TAGLINE)}
+            </span>
           </span>
-          <span className="mt-0.5 block text-[9px] font-medium tracking-[0.14em] text-muted uppercase">
-            {APP_TAGLINE}
-          </span>
-        </span>
+        ),
       )}
     </span>
   );
@@ -70,6 +119,7 @@ function NavLink({
   onNavigate?: () => void;
   variant?: "sidebar" | "mobile";
 }) {
+  useLanguage();
   const active = isActive(pathname, item.href);
   return (
     <Link
@@ -78,7 +128,9 @@ function NavLink({
       aria-current={active ? "page" : undefined}
       className={cn(
         "group flex items-center gap-3 rounded-xl transition",
-        variant === "sidebar" ? "px-3 py-2.5 text-[13.5px] font-medium" : "px-3 py-2.5 text-[13px]",
+        variant === "sidebar"
+          ? "px-3 py-2.5 text-[13.5px] font-medium"
+          : "px-3 py-2.5 text-[13px]",
         active
           ? "bg-brand-50 text-brand-800"
           : "text-ink-soft hover:bg-ink/[0.035] hover:text-ink",
@@ -87,25 +139,45 @@ function NavLink({
       <span
         className={cn(
           "grid size-8 shrink-0 place-items-center rounded-lg transition",
-          active ? "bg-white text-brand-700 shadow-sm" : "text-muted group-hover:text-ink-soft",
+          active
+            ? "bg-white text-brand-700 shadow-sm"
+            : "text-muted group-hover:text-ink-soft",
         )}
       >
         <Icon name={item.icon} size={17} />
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block truncate">{item.label}</span>
-        {item.description && variant === "sidebar" && (
-          <span className={cn("mt-0.5 block truncate text-[10.5px] font-normal", active ? "text-brand-600" : "text-muted/80")}>
-            {item.description}
-          </span>
+        <span className="block truncate">{t(item.label)}</span>
+        {t(
+          item.description && variant === "sidebar" && (
+            <span
+              className={cn(
+                "mt-0.5 block truncate text-[10.5px] font-normal",
+                active ? "text-brand-600" : "text-muted/80",
+              )}
+            >
+              {t(item.description)}
+            </span>
+          ),
         )}
       </span>
-      {active && <span className="size-1.5 shrink-0 rounded-full bg-brand-500" />}
+      {t(
+        active && (
+          <span className="size-1.5 shrink-0 rounded-full bg-brand-500" />
+        ),
+      )}
     </Link>
   );
 }
 
-function LogoutButton({ onDone, compact = false }: { onDone?: () => void; compact?: boolean }) {
+function LogoutButton({
+  onDone,
+  compact = false,
+}: {
+  onDone?: () => void;
+  compact?: boolean;
+}) {
+  useLanguage();
   const { logout } = useAuth();
   const toast = useToast();
   const router = useRouter();
@@ -119,7 +191,10 @@ function LogoutButton({ onDone, compact = false }: { onDone?: () => void; compac
       toast("Vous êtes déconnecté.");
       router.replace("/");
     } catch (cause) {
-      toast(cause instanceof Error ? cause.message : "Déconnexion impossible.", "danger");
+      toast(
+        cause instanceof Error ? cause.message : "Déconnexion impossible.",
+        "danger",
+      );
     } finally {
       setPending(false);
     }
@@ -131,8 +206,8 @@ function LogoutButton({ onDone, compact = false }: { onDone?: () => void; compac
         type="button"
         onClick={handleLogout}
         disabled={pending}
-        aria-label="Se déconnecter"
-        title="Se déconnecter"
+        aria-label={t("Se déconnecter")}
+        title={t("Se déconnecter")}
         className="grid size-8 shrink-0 place-items-center rounded-lg text-muted ring-1 ring-line transition hover:bg-white hover:text-ink disabled:opacity-50"
       >
         <Icon name="logout" size={14} />
@@ -148,34 +223,51 @@ function LogoutButton({ onDone, compact = false }: { onDone?: () => void; compac
       className="inline-flex h-8 w-full items-center justify-center gap-1.5 rounded-lg bg-white px-2.5 text-[11px] font-semibold text-ink-soft ring-1 ring-line transition hover:text-ink disabled:opacity-50"
     >
       <Icon name="logout" size={12} />
-      {pending ? "Déconnexion…" : "Se déconnecter"}
+      {t(pending ? "Déconnexion…" : "Se déconnecter")}
     </button>
   );
 }
 
-function Sidebar({ pathname, user }: { pathname: string; user: AuthUser | null }) {
+function Sidebar({
+  pathname,
+  user,
+}: {
+  pathname: string;
+  user: AuthUser | null;
+}) {
+  useLanguage();
   const displayName = user?.name ?? "Se connecter";
-  const displayRole = user ? AUTH_ROLE_LABELS[user.role] : "Mode local · sans compte";
+  const displayRole = user
+    ? AUTH_ROLE_LABELS[user.role]
+    : "Mode local · sans compte";
   const accountHref = user ? "/settings" : "/login";
 
   return (
     <aside className="no-print fixed inset-y-0 left-0 z-30 hidden w-[264px] flex-col border-r border-line bg-white/70 px-3.5 py-5 backdrop-blur-xl lg:flex">
       <div className="px-2">
-        <Link href="/" aria-label="VoyaPro — Accueil">
+        <Link href="/" aria-label={t("VoyaPro — Accueil")}>
           <Logo />
         </Link>
       </div>
 
-      <div className="mt-7 px-3 text-[10px] font-semibold tracking-[0.16em] text-muted uppercase">Pilotage</div>
+      <div className="mt-7 px-3 text-[10px] font-semibold tracking-[0.16em] text-muted uppercase">
+        {t("Pilotage")}
+      </div>
       <nav className="mt-2 space-y-0.5">
-        {MAIN_NAV.filter((item) => ["/", "/reservations", "/hotels", "/clients"].includes(item.href)).map((item) => (
+        {MAIN_NAV.filter((item) =>
+          ["/", "/reservations", "/hotels", "/clients"].includes(item.href),
+        ).map((item) => (
           <NavLink key={item.href} item={item} pathname={pathname} />
         ))}
       </nav>
 
-      <div className="mt-5 px-3 text-[10px] font-semibold tracking-[0.16em] text-muted uppercase">Business</div>
+      <div className="mt-5 px-3 text-[10px] font-semibold tracking-[0.16em] text-muted uppercase">
+        {t("Business")}
+      </div>
       <nav className="mt-2 space-y-0.5">
-        {MAIN_NAV.filter((item) => ["/agencies", "/finance", "/umrah"].includes(item.href)).map((item) => (
+        {MAIN_NAV.filter((item) =>
+          ["/agencies", "/finance", "/umrah"].includes(item.href),
+        ).map((item) => (
           <NavLink key={item.href} item={item} pathname={pathname} />
         ))}
       </nav>
@@ -183,16 +275,18 @@ function Sidebar({ pathname, user }: { pathname: string; user: AuthUser | null }
       <div className="mt-5 rounded-2xl bg-gradient-to-br from-brand-800 to-brand-950 p-3.5 text-white">
         <div className="flex items-center gap-2">
           <Icon name="sparkles" size={15} className="text-sun" />
-          <p className="text-[12px] font-semibold">Copilote local</p>
+          <p className="text-[12px] font-semibold">{t("Copilote local")}</p>
         </div>
         <p className="mt-1 text-[10.5px] leading-relaxed text-white/65">
-          Prévisions et recommandations calculées sur votre appareil, même hors ligne.
+          {t(
+            "Prévisions et recommandations calculées sur votre appareil, même hors ligne.",
+          )}
         </p>
         <Link
           href="/assistant"
           className="mt-2.5 inline-flex h-7 items-center gap-1 rounded-lg bg-white/12 px-2.5 text-[10.5px] font-semibold text-white ring-1 ring-white/15 transition hover:bg-white/20"
         >
-          Ouvrir l’assistant
+          {t("Ouvrir l’assistant")}
           <Icon name="arrow-right" size={11} />
         </Link>
       </div>
@@ -203,40 +297,68 @@ function Sidebar({ pathname, user }: { pathname: string; user: AuthUser | null }
             href={asRoute(accountHref)}
             className="flex min-w-0 flex-1 items-center gap-2.5 rounded-xl px-2 py-2 transition hover:bg-ink/[0.03]"
           >
-            <Avatar name={user?.name ?? GUEST_PROFILE.name} tone={0} size="sm" />
+            <Avatar
+              name={user?.name ?? GUEST_PROFILE.name}
+              tone={0}
+              size="sm"
+            />
             <span className="min-w-0 flex-1">
-              <span className="block truncate text-[12px] font-semibold text-ink">{displayName}</span>
-              <span className="block truncate text-[10px] text-muted">{displayRole}</span>
+              <span className="block truncate text-[12px] font-semibold text-ink">
+                {t(displayName)}
+              </span>
+              <span className="block truncate text-[10px] text-muted">
+                {t(displayRole)}
+              </span>
             </span>
-            <Icon name={user ? "settings" : "logout"} size={15} className="text-muted" />
+            <Icon
+              name={user ? "settings" : "logout"}
+              size={15}
+              className="text-muted"
+            />
           </Link>
-          {user && <LogoutButton compact />}
+          {t(user && <LogoutButton compact />)}
         </div>
         <div className="flex items-center justify-between px-2">
           <SyncChip />
-          <span className="text-[9.5px] text-muted">v0.3 · comptes</span>
+          <LanguageSwitcher />
+          <span className="text-[9.5px] text-muted">{t("v0.3 · comptes")}</span>
         </div>
       </div>
     </aside>
   );
 }
 
-function MobileHeader({ onOpenMore, user }: { onOpenMore: () => void; user: AuthUser | null }) {
+function MobileHeader({
+  onOpenMore,
+  user,
+}: {
+  onOpenMore: () => void;
+  user: AuthUser | null;
+}) {
+  useLanguage();
   return (
     <header className="app-header glass no-print safe-top sticky top-0 z-30 border-b border-line/70">
       <div className="flex h-14 items-center justify-between gap-3 px-4">
-        <Link href="/" aria-label="VoyaPro — Accueil">
+        <Link href="/" aria-label={t("VoyaPro — Accueil")}>
           <Logo />
         </Link>
         <div className="flex items-center gap-2">
-          <SyncChip />
+          <span className="hidden sm:block">
+            <SyncChip />
+          </span>
+          <LanguageSwitcher />
           <button
             type="button"
             onClick={onOpenMore}
-            aria-label="Ouvrir le menu"
+            aria-label={t("Ouvrir le menu")}
             className="grid size-9 place-items-center rounded-full bg-white text-ink-soft ring-1 ring-line transition active:scale-95"
           >
-            <Avatar name={user?.name ?? GUEST_PROFILE.name} tone={0} size="sm" className="size-9" />
+            <Avatar
+              name={user?.name ?? GUEST_PROFILE.name}
+              tone={0}
+              size="sm"
+              className="size-9"
+            />
           </button>
         </div>
       </div>
@@ -244,11 +366,18 @@ function MobileHeader({ onOpenMore, user }: { onOpenMore: () => void; user: Auth
   );
 }
 
-function BottomNav({ pathname, onOpenMore }: { pathname: string; onOpenMore: () => void }) {
+function BottomNav({
+  pathname,
+  onOpenMore,
+}: {
+  pathname: string;
+  onOpenMore: () => void;
+}) {
+  useLanguage();
   const moreActive = MORE_NAV.some((item) => isActive(pathname, item.href));
   return (
     <nav
-      aria-label="Navigation principale"
+      aria-label={t("Navigation principale")}
       className="no-print safe-bottom glass fixed inset-x-0 bottom-0 z-30 border-t border-line/80 lg:hidden"
     >
       <div className="grid grid-cols-5 gap-0.5 px-2 pt-1.5">
@@ -272,8 +401,13 @@ function BottomNav({ pathname, onOpenMore }: { pathname: string; onOpenMore: () 
               >
                 <Icon name={item.icon} size={20} />
               </span>
-              <span className={cn("text-[9.5px] leading-none", active ? "font-semibold" : "font-medium")}>
-                {item.label}
+              <span
+                className={cn(
+                  "text-[9.5px] leading-none",
+                  active ? "font-semibold" : "font-medium",
+                )}
+              >
+                {t(item.label)}
               </span>
             </Link>
           );
@@ -286,10 +420,22 @@ function BottomNav({ pathname, onOpenMore }: { pathname: string; onOpenMore: () 
             moreActive ? "text-brand-700" : "text-muted",
           )}
         >
-          <span className={cn("grid h-8 w-12 place-items-center rounded-xl transition", moreActive && "bg-brand-50")}>
+          <span
+            className={cn(
+              "grid h-8 w-12 place-items-center rounded-xl transition",
+              moreActive && "bg-brand-50",
+            )}
+          >
             <Icon name="more" size={20} />
           </span>
-          <span className={cn("text-[9.5px] leading-none", moreActive ? "font-semibold" : "font-medium")}>Plus</span>
+          <span
+            className={cn(
+              "text-[9.5px] leading-none",
+              moreActive ? "font-semibold" : "font-medium",
+            )}
+          >
+            {t("Plus")}
+          </span>
         </button>
       </div>
     </nav>
@@ -297,6 +443,7 @@ function BottomNav({ pathname, onOpenMore }: { pathname: string; onOpenMore: () 
 }
 
 export function AppShell({ children }: { children: React.ReactNode }) {
+  useLanguage();
   const pathname = usePathname();
   const [moreOpen, setMoreOpen] = useState(false);
   const { user, loading: authLoading } = useAuth();
@@ -344,7 +491,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <Sheet
         open={moreOpen}
         onClose={() => setMoreOpen(false)}
-        title="Plus"
+        title={t("Plus")}
         description={
           user
             ? `${user.name} · ${AUTH_ROLE_LABELS[user.role]}`
@@ -353,16 +500,26 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       >
         <div className="space-y-1 pb-2">
           {MORE_NAV.map((item) => (
-            <NavLink key={item.href} item={item} pathname={pathname} variant="mobile" onNavigate={() => setMoreOpen(false)} />
+            <NavLink
+              key={item.href}
+              item={item}
+              pathname={pathname}
+              variant="mobile"
+              onNavigate={() => setMoreOpen(false)}
+            />
           ))}
         </div>
         <div className="mt-2 flex items-center justify-between gap-3 rounded-2xl bg-canvas px-3.5 py-3">
           <div className="min-w-0">
             <p className="truncate text-[12px] font-semibold text-ink">
-              {user ? user.email : "Aucun compte connecté"}
+              {t(user ? user.email : "Aucun compte connecté")}
             </p>
             <p className="truncate text-[10.5px] text-muted">
-              {user ? AUTH_ROLE_LABELS[user.role] : "Données locales uniquement"}
+              {t(
+                user
+                  ? AUTH_ROLE_LABELS[user.role]
+                  : "Données locales uniquement",
+              )}
             </p>
           </div>
           <Link
@@ -371,20 +528,31 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             className="inline-flex h-8 shrink-0 items-center gap-1 rounded-lg bg-white px-2.5 text-[11px] font-semibold text-brand-700 ring-1 ring-line"
           >
             <Icon name={user ? "settings" : "shield"} size={12} />
-            {accountLabel}
+            {t(accountLabel)}
           </Link>
         </div>
-        {user && (
-          <div className="mt-2">
-            <LogoutButton onDone={() => setMoreOpen(false)} />
-          </div>
+        {t(
+          user && (
+            <div className="mt-2">
+              <LogoutButton onDone={() => setMoreOpen(false)} />
+            </div>
+          ),
         )}
       </Sheet>
     </div>
   );
 }
 
-export function Fab({ href, label, icon = "plus" }: { href: string; label: string; icon?: IconName }) {
+export function Fab({
+  href,
+  label,
+  icon = "plus",
+}: {
+  href: string;
+  label: string;
+  icon?: IconName;
+}) {
+  useLanguage();
   return (
     <Link
       href={asRoute(href)}
@@ -392,7 +560,7 @@ export function Fab({ href, label, icon = "plus" }: { href: string; label: strin
       className="no-print fixed right-4 bottom-[calc(5.2rem+env(safe-area-inset-bottom))] z-20 inline-flex h-12 items-center gap-2 rounded-2xl bg-brand-700 px-4 text-[13px] font-semibold text-white shadow-[0_14px_30px_-12px_rgba(10,102,89,0.7)] transition active:scale-95 lg:hidden"
     >
       <Icon name={icon} size={18} />
-      {label}
+      {t(label)}
     </Link>
   );
 }

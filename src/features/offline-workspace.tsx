@@ -1,4 +1,6 @@
 "use client";
+import { t } from "@/lib/locale";
+import { useLanguage } from "@/components/language";
 
 import { useSyncExternalStore } from "react";
 import Link from "next/link";
@@ -28,6 +30,7 @@ const subscribe = () => () => {};
 
 /** Bundled in one precached document, so even previously unseen record URLs work. */
 export function OfflineWorkspace() {
+  useLanguage();
   const path = useSyncExternalStore(
     subscribe,
     () => window.location.pathname,
@@ -92,7 +95,8 @@ export function OfflineWorkspace() {
     default:
       return (
         <p>
-          Page introuvable. <Link href="/">Revenir au tableau de bord</Link>
+          {t("Page introuvable.")}
+          <Link href="/">{t("Revenir au tableau de bord")}</Link>
         </p>
       );
   }

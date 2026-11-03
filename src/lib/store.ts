@@ -8,6 +8,7 @@ import { mergeDatabases } from "./sync-merge";
 import type { AuthUser } from "./auth";
 import {
   invoiceTotals,
+  roundMoney,
   isBookingActive,
   nextInvoiceNumber,
   refundQuote,
@@ -29,6 +30,8 @@ import type {
   Payment,
   PaymentMethod,
   Result,
+  Expense,
+  UmrahRegistration,
 } from "./types";
 
 /* ------------------------------------------------------------------ */
@@ -69,7 +72,11 @@ export function configureSync(user: AuthUser | null) {
         : canMigrate
           ? state
           : createSeedDatabase();
-      if (nextState.version !== DB_VERSION || !Array.isArray(nextState.bookings)) throw new Error("Snapshot invalide");
+      if (
+        nextState.version !== DB_VERSION ||
+        !Array.isArray(nextState.bookings)
+      )
+        throw new Error("Snapshot invalide");
       localStorage.setItem(`${STORAGE_KEY}:owner`, user.tenantId);
       activeStorageKey = key;
       state = nextState;
@@ -99,6 +106,119 @@ export function setUmrahValue(key: string, value: string) {
   db.umrah = { ...db.umrah, [key]: value };
   log(db, "booking", "update", "Préparation Omra enregistrée");
   commit(db);
+}
+
+export function saveExpense(
+  input: Omit<Expense, "id" | "createdAt">,
+  id?: string,
+): Result<Expense> {
+  const db = clone();
+  if (
+    !input.label.trim() ||
+    !Number.isFinite(input.amount) ||
+    input.amount <= 0 ||
+    !/^\d{4}-\d{2}-\d{2}$/.test(input.date)
+  )
+    return { ok: false, error: "Libellé, date et montant positif requis." };
+  const previous = db.expenses?.find((row) => row.id === id);
+  const expense: Expense = {
+    ...input,
+    label: input.label.trim(),
+    amount: roundMoney(input.amount),
+    id: id ?? uid("exp"),
+    createdAt: previous?.createdAt ?? new Date().toISOString(),
+  };
+  db.expenses = [
+    ...(db.expenses ?? []).filter((row) => row.id !== expense.id),
+    expense,
+  ];
+  log(db, "expense", id ? "update" : "create", `Dépense · ${expense.label}`);
+  commit(db);
+  return { ok: true, data: expense };
+}
+
+export function deleteExpense(id: string) {
+  const db = clone();
+  db.expenses = (db.expenses ?? []).filter((row) => row.id !== id);
+  log(db, "expense", "delete", "Dépense supprimée");
+  commit(db);
+}
+
+export function saveUmrahRegistration(
+  input: Omit<UmrahRegistration, "id" | "reference" | "createdAt">,
+  id?: string,
+): Result<UmrahRegistration> {
+  const db = clone();
+  if (!db.clients.some((client) => client.id === input.clientId))
+    return { ok: false, error: "Sélectionnez un client existant." };
+  if (
+    !input.packageName.trim() ||
+    !input.departureDate ||
+    input.returnDate <= input.departureDate ||
+    !Number.isInteger(input.travellers) ||
+    input.travellers < 1 ||
+    input.travellers > 100
+  )
+    return {
+      ok: false,
+      error: "Vérifiez la formule, les dates et le nombre de voyageurs.",
+    };
+  if (
+    input.bookingId &&
+    !db.bookings.some(
+      (booking) =>
+        booking.id === input.bookingId && booking.clientId === input.clientId,
+    )
+  )
+    return {
+      ok: false,
+      error: "La réservation liée doit appartenir au même client.",
+    };
+  const previous = db.umrahRegistrations?.find((row) => row.id === id);
+  const registrationId = id ?? uid("umr");
+  const row: UmrahRegistration = {
+    ...input,
+    packageName: input.packageName.trim(),
+    id: registrationId,
+    reference:
+      previous?.reference ?? `UMR-${registrationId.slice(-8).toUpperCase()}`,
+    createdAt: previous?.createdAt ?? new Date().toISOString(),
+  };
+  db.umrahRegistrations = [
+    ...(db.umrahRegistrations ?? []).filter((item) => item.id !== row.id),
+    row,
+  ];
+  log(
+    db,
+    "umrahRegistration",
+    id ? "update" : "create",
+    `Dossier Omra · ${row.reference}`,
+  );
+  commit(db);
+  return { ok: true, data: row };
+}
+
+export function deleteUmrahRegistration(id: string): Result<true> {
+  const db = clone();
+  const row = db.umrahRegistrations?.find((item) => item.id === id);
+  if (!row) return { ok: false, error: "Dossier introuvable." };
+  if (row.bookingId || !["draft", "cancelled"].includes(row.status))
+    return {
+      ok: false,
+      error:
+        "Annulez le dossier et retirez son lien financier avant de le supprimer.",
+    };
+  db.umrahRegistrations = db.umrahRegistrations?.filter(
+    (item) => item.id !== id,
+  );
+  log(
+    db,
+    "umrahRegistration",
+    "delete",
+    `Dossier Omra supprimé · ${row.reference}`,
+  );
+  commit(db);
+  return { ok: true, data: true };
 }
 const listeners = new Set<() => void>();
 
@@ -157,6 +277,8 @@ export function replaceDatabase(next: Database) {
     invoices: next.invoices ?? [],
     outbox: next.outbox ?? [],
     umrah: next.umrah ?? {},
+    expenses: next.expenses ?? [],
+    umrahRegistrations: next.umrahRegistrations ?? [],
   };
   hydrated = true;
   persist(state);
@@ -467,7 +589,7 @@ export function cancelBooking(
   const updated: Booking = {
     ...booking,
     status: "cancelled",
-    paid: booking.paid - refund,
+    paid: roundMoney(booking.paid - refund),
     cancellation: {
       at: new Date().toISOString(),
       reason: reason.trim() || "Annulation client",
@@ -476,17 +598,44 @@ export function cancelBooking(
   };
 
   if (refund > 0) {
-    const payment: Payment = {
-      id: uid("p"),
-      reference: `REF-${booking.reference.slice(-4)}`,
-      bookingId: booking.id,
-      amount: refund,
-      method: "card",
-      status: "refunded",
-      paidAt: new Date().toISOString(),
-      note: "Remboursement automatique (politique d’annulation)",
-    };
-    db.payments = [payment, ...db.payments];
+    // Reverse the recorded tender balances; agency credit is not a cash refund.
+    const available = new Map<PaymentMethod, number>();
+    for (const payment of db.payments.filter(
+      (row) => row.bookingId === id && row.status !== "pending",
+    )) {
+      available.set(
+        payment.method,
+        roundMoney(
+          (available.get(payment.method) ?? 0) +
+            (payment.status === "refunded" ? -payment.amount : payment.amount),
+        ),
+      );
+    }
+    let remainingRefund = refund;
+    const reversals: Payment[] = [];
+    for (const [method, balance] of available) {
+      const amount = roundMoney(
+        Math.min(Math.max(0, balance), remainingRefund),
+      );
+      if (!amount) continue;
+      reversals.push({
+        id: uid("p"),
+        reference: `REF-${booking.reference.slice(-4)}-${reversals.length + 1}`,
+        bookingId: booking.id,
+        amount,
+        method,
+        status: "refunded",
+        paidAt: new Date().toISOString(),
+        note: "Remboursement automatique (politique d’annulation)",
+      });
+      remainingRefund = roundMoney(remainingRefund - amount);
+    }
+    if (remainingRefund > 0.001)
+      return {
+        ok: false,
+        error: "Rapprochez le journal des paiements avant d’annuler ce séjour.",
+      };
+    db.payments = [...reversals, ...db.payments];
   }
 
   db.bookings = db.bookings.map((item) => (item.id === id ? updated : item));
@@ -518,7 +667,7 @@ export function recordPayment(
   const db = clone();
   const booking = db.bookings.find((item) => item.id === bookingId);
   if (!booking) return { ok: false, error: "Réservation introuvable." };
-  if (booking.status === "cancelled")
+  if (["cancelled", "no_show"].includes(booking.status))
     return {
       ok: false,
       error: "Impossible d’encaisser une réservation annulée.",
@@ -537,14 +686,14 @@ export function recordPayment(
     id: uid("p"),
     reference: `PAY-${booking.reference.slice(-4)}-${db.payments.length + 1}`,
     bookingId,
-    amount: Math.round(amount),
+    amount: roundMoney(amount),
     method,
     status: "paid",
     paidAt: new Date().toISOString(),
     note: note.trim(),
   };
 
-  const paid = booking.paid + payment.amount;
+  const paid = roundMoney(booking.paid + payment.amount);
   db.payments = [payment, ...db.payments];
   db.bookings = db.bookings.map((item) =>
     item.id === bookingId
@@ -559,7 +708,7 @@ export function recordPayment(
       : item,
   );
   db.invoices = db.invoices.map((invoice) =>
-    invoice.bookingId === bookingId
+    invoice.bookingId === bookingId && invoice.status !== "cancelled"
       ? {
           ...invoice,
           paid: invoice.paid + payment.amount,
@@ -581,6 +730,7 @@ export function recordPayment(
 }
 
 export interface GatewayPaymentInput {
+  currency?: string;
   id: string;
   reference: string;
   bookingId: string;
@@ -610,6 +760,12 @@ export function recordGatewayPayment(
   input: GatewayPaymentInput,
 ): Result<GatewayPaymentResult> {
   const db = clone();
+  if (input.currency && input.currency.toUpperCase() !== "TND")
+    return {
+      ok: false,
+      error:
+        "Le paiement externe n’est pas en TND. Une conversion vérifiée est nécessaire avant rapprochement.",
+    };
   const existing = db.payments.find(
     (item) =>
       item.id === input.id ||
@@ -820,6 +976,12 @@ export function saveClient(input: ClientInput, id?: string): Result<Client> {
 
 export function deleteClient(id: string): Result<null> {
   const db = clone();
+  if (db.umrahRegistrations?.some((row) => row.clientId === id))
+    return {
+      ok: false,
+      error:
+        "Ce client possède un dossier Omra. Conservez sa fiche pour préserver l’historique.",
+    };
   if (db.bookings.some((booking) => booking.clientId === id)) {
     return {
       ok: false,
