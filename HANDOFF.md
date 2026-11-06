@@ -61,6 +61,10 @@ npm run lint
 npm run build
 ```
 
+Deploying to Vercel (app on serverless functions, database on MongoDB Atlas) is covered by
+[`docs/VERCEL.md`](docs/VERCEL.md): Atlas setup, environment variables, Stripe webhook,
+service-worker stamping per deploy and preview-database isolation.
+
 ### Accounts
 
 | Account | Credentials |

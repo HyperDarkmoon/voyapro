@@ -19,6 +19,7 @@
 | [`docs/USER_STORIES.md`](docs/USER_STORIES.md) | Epics, acceptance criteria, status, backlog, free APIs, delivery order |
 | [`docs/BACKEND_PLAN.md`](docs/BACKEND_PLAN.md) | Backend decisions: auth, workspaces, Stripe, Gemini |
 | [`docs/UMRAH.md`](docs/UMRAH.md) | Umrah module: APIs, data model, flows |
+| [`docs/VERCEL.md`](docs/VERCEL.md) | Hosting run book: MongoDB Atlas, environment variables, Stripe webhook, PWA stamping, previews, rollback |
 
 ---
 
@@ -266,6 +267,17 @@ The scripts honor `APP_PORT`, `MONGO_PORT`, `MONGO_EXPRESS_PORT` and the credent
 | `npm run lint` | ESLint |
 | `npm run typecheck` | TypeScript, no emit |
 | `npm run icons` | Regenerate PWA icons into `public/icons` and `src/app/icon.png` |
+
+### 2.6 Hosting on Vercel
+
+Docker Compose is the reference way to run the full stack locally. To publish the app, Vercel serves the Next.js build and the database moves to a managed MongoDB — the rest of the app is unchanged.
+
+1. Create a free **MongoDB Atlas** cluster and copy its `mongodb+srv://…` URI.
+2. Import the repository into Vercel (Next.js preset, Node.js 22.x).
+3. Set at least `MONGODB_URI`, `MONGODB_DB`, `AUTH_SECRET`, `AUTH_COOKIE_SECURE=true` and `APP_URL` (the public `https://` origin) in the project's environment variables.
+4. Deploy, check `GET /api/health` (`database: "connected"`), then sign in with the `DEFAULT_ADMIN_*` credentials and set `AUTO_SEED=false`.
+
+The full run book — Atlas roles and networking, every environment variable, Stripe webhook wiring, service-worker stamping per deploy, preview-database isolation, rollback and troubleshooting — is in [`docs/VERCEL.md`](docs/VERCEL.md).
 
 ---
 
