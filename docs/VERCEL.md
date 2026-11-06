@@ -98,17 +98,28 @@ Runtime constraints that matter:
 ### CLI (equivalent)
 
 ```bash
-npm i -g vercel
-vercel login
-vercel link                     # link the local folder to a Vercel project
-vercel env add MONGODB_URI production
+npm i -g vercel                 # or: npx vercel@latest
+vercel login                    # device flow: approve in the browser once
+vercel link --yes --project voyapro
+vercel env add MONGODB_URI production       # values are read from stdin
 vercel env add AUTH_SECRET production
-# …repeat for each variable, or paste them in the dashboard
-vercel --prod
+vercel deploy --prod --yes
 ```
 
-`vercel env pull .env.vercel.local` is handy for inspecting what the deployment sees —
-never commit the file (`.env*` is ignored, except `.env.example`).
+`vercel env add` stores values as *secret* by default (visible in the dashboard as
+`Hidden`, not readable back). To change one, remove it first, then add it again:
+
+```bash
+vercel env rm AUTH_SECRET production --yes
+vercel env add AUTH_SECRET production < auth-secret.txt
+```
+
+`vercel env pull .env.vercel.local` is handy for inspecting non-secret values — never
+commit the file (`.env*` is ignored).
+
+`.vercelignore` keeps `.env*` and the Docker files out of the uploaded snapshot, and
+`vercel.json` pins the build command to `npm run build` so the npm lifecycle hooks that
+stamp the service worker actually run (see [§9](#9-service-worker-and-deploys)).
 
 ---
 
@@ -240,20 +251,27 @@ must stamp it, otherwise browsers keep the same cache name forever and can serve
 shell assets after a release.
 
 - **Docker/local build:** `postbuild` (`scripts/prepare-standalone.mjs`) stamps the copy
-  inside `.next/standalone`.
-- **Vercel:** the same script now also stamps `public/sw.js` when `VERCEL` is set, because
-  Vercel serves `public/` directly and never runs the standalone server.
+  inside `.next/standalone` with `.next/BUILD_ID`. The tracked `public/sw.js` keeps the
+  placeholder, so a local build never dirties the working tree.
+- **Vercel:** the case is different, and `postbuild` is too late. Vercel's Next.js builder
+  snapshots `public/` while `next build` runs (`onBuildComplete`), *before* npm's
+  `postbuild` hook executes — a `postbuild` rewrite of `public/sw.js` is never served. The
+  `prebuild` script therefore stamps `public/sw.js` first, using the deployment identity
+  from the environment (`VERCEL_DEPLOYMENT_ID`, falling back to the git commit SHA).
+- `vercel.json` pins `"buildCommand": "npm run build"`. Without it Vercel runs `next build`
+  directly and npm never fires `prebuild`/`postbuild` at all.
 
 Verify after a deploy:
 
 ```bash
 curl -s https://<domain>/sw.js | head -8
-# const VERSION = "voyapro-v4-<build-id>";
+# const VERSION = "voyapro-v4-<deployment-id>";
 ```
 
-If you see the literal `__BUILD_ID__`, the stamping step did not run — check the build
-logs for the `postbuild` output. Users who cached an older worker can force a refresh with
-**DevTools → Application → Service Workers → Unregister** and **Clear site data**.
+If you see the literal `__BUILD_ID__`, the lifecycle hook did not run — check the build
+logs for the `prebuild` line and confirm the build command is `npm run build`. Users who
+cached an older worker can force a refresh with **DevTools → Application → Service Workers
+→ Unregister** and **Clear site data**.
 
 `/sw.js` is served with `Cache-Control: no-cache` and `Service-Worker-Allowed: /` from
 `next.config.ts`, so the update check itself is never cached.

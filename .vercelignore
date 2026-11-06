@@ -1,0 +1,11 @@
+# Files that must never reach a Vercel build.
+# `.env*` is already git-ignored locally, but Vercel CLI uploads the working
+# tree, so ignore the files explicitly here as well.
+.env
+.env.*
+!.env.example
+
+# Local Docker stack: not used by the Vercel build.
+Dockerfile
+.dockerignore
+docker-compose.yml
