@@ -20,6 +20,7 @@ RUN node node_modules/next/dist/bin/next typegen \
     && node scripts/verify-business.cjs \
     && node scripts/verify-umrah-copilot.cjs \
     && node scripts/verify-finance-charts.cjs \
+    && node scripts/verify-stripe-demo.cjs \
     && node scripts/verify-localization.cjs \
     && npm run test:offline \
     && VOYAPRO_TYPES_CHECKED=1 npm run build

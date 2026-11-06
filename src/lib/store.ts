@@ -760,12 +760,6 @@ export function recordGatewayPayment(
   input: GatewayPaymentInput,
 ): Result<GatewayPaymentResult> {
   const db = clone();
-  if (input.currency && input.currency.toUpperCase() !== "TND")
-    return {
-      ok: false,
-      error:
-        "Le paiement externe n’est pas en TND. Une conversion vérifiée est nécessaire avant rapprochement.",
-    };
   const existing = db.payments.find(
     (item) =>
       item.id === input.id ||

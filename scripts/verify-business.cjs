@@ -230,7 +230,7 @@ assert.equal(
     amount: 10,
     currency: "EUR",
   }).ok,
-  false,
+  true,
 );
 const { redactCopilotQuestion } = require("../src/lib/server/ai/privacy.ts");
 assert(
@@ -239,7 +239,7 @@ assert(
   ),
 );
 console.log(
-  "PASS: fresh demo consistency, expense validation, CSV escaping, internal Umrah CRUD and client protection, currency guard and copilot redaction",
+  "PASS: fresh demo consistency, expense validation, CSV escaping, internal Umrah CRUD and client protection, demo currency reconciliation and copilot redaction",
 );
 
 const creditDb = structuredClone(db);
