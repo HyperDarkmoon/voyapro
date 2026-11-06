@@ -98,6 +98,7 @@ export interface StripeCheckoutSession {
   sessionId: string;
   /** Hosted Stripe Checkout URL the browser must be sent to. */
   url: string | null;
+  /** TND workspace amount; Stripe's configured currency is unchanged for demos. */
   amount: number;
   currency: string;
 }

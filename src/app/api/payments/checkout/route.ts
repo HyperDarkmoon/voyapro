@@ -3,15 +3,14 @@ import { requireUser } from "@/lib/server/auth/guards";
 import { errorMessage, jsonResponse } from "@/lib/server/http";
 import {
   appOrigin,
+  checkoutAppAmount,
   createCheckoutSession,
-  fromMinorUnits,
   isStripeEnabled,
   recordCheckoutSession,
   retrieveCheckoutSession,
   stripeCurrency,
 } from "@/lib/server/payments/stripe";
 import { getRecord } from "@/lib/server/repository";
-import { CURRENCY } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
 
@@ -47,15 +46,6 @@ function checkoutFailure(error: unknown): string {
 export async function POST(request: Request): Promise<NextResponse> {
   const auth = await requireUser();
   if (!auth.ok) return auth.response;
-  if (stripeCurrency().toUpperCase() !== CURRENCY)
-    return jsonResponse(
-      {
-        error:
-          "La devise Stripe doit être TND pour correspondre aux réservations. Aucune conversion automatique n’est configurée.",
-      },
-      { status: 409 },
-    );
-
   if (!isStripeEnabled()) {
     return jsonResponse(
       { error: "Le paiement en ligne n’est pas configuré sur ce serveur." },
@@ -196,7 +186,7 @@ export async function GET(request: Request): Promise<NextResponse> {
       sessionId: session.id,
       status: session.status,
       paymentStatus: session.payment_status,
-      amount: fromMinorUnits(session.amount_total ?? 0, currency),
+      amount: checkoutAppAmount(session),
       currency,
       bookingId:
         session.metadata?.bookingId ?? session.client_reference_id ?? null,

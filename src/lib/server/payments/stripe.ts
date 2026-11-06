@@ -59,12 +59,12 @@ export function minorUnitFactor(currency: string): number {
   return 100;
 }
 
-/** App amounts are whole major units (TND dinars, EUR...). */
+/** Major units to the configured Stripe currency's smallest units. */
 export function toMinorUnits(
   amount: number,
   currency = stripeCurrency(),
 ): number {
-  return Math.round(amount) * minorUnitFactor(currency);
+  return Math.round(amount * minorUnitFactor(currency));
 }
 
 export function fromMinorUnits(
@@ -145,7 +145,9 @@ export async function createCheckoutSession(
   input: CreateCheckoutInput,
 ): Promise<{ id: string; url: string; amount: number; currency: string }> {
   const currency = (input.currency ?? stripeCurrency()).toLowerCase();
-  const amount = Math.round(input.amount);
+  // Demo mapping: retain the requested TND ledger amount, while Stripe uses
+  // its configured currency and precision. This is not an FX conversion.
+  const amount = Math.round(input.amount * 1_000) / 1_000;
   const unitAmount = toMinorUnits(amount, currency);
 
   const params = new URLSearchParams();
@@ -165,6 +167,8 @@ export async function createCheckoutSession(
   );
   params.set("metadata[tenantId]", input.tenantId);
   params.set("metadata[bookingId]", input.bookingId);
+  params.set("metadata[voyaproAmountTnd]", String(amount));
+  params.set("metadata[voyaproCurrency]", CURRENCY);
   params.set("payment_intent_data[metadata][tenantId]", input.tenantId);
   params.set("payment_intent_data[metadata][bookingId]", input.bookingId);
   if (input.clientEmail) params.set("customer_email", input.clientEmail);
@@ -185,6 +189,20 @@ export async function retrieveCheckoutSession(
   return stripeRequest<CheckoutSession>(
     `/checkout/sessions/${encodeURIComponent(sessionId)}`,
   );
+}
+
+/** One source of truth for webhook and browser-return reconciliation. */
+export function checkoutAppAmount(session: CheckoutSession): number {
+  const currency = (session.currency ?? stripeCurrency()).toLowerCase();
+  const original = session.metadata?.voyaproAmountTnd;
+  // Older demo sessions predate the ledger metadata and use the same numeric
+  // amount in the Stripe currency and the TND workspace.
+  if (original === undefined)
+    return fromMinorUnits(session.amount_total ?? 0, currency);
+  const amount = Number(original);
+  if (!Number.isFinite(amount) || amount <= 0 || toMinorUnits(amount, currency) !== session.amount_total)
+    throw new Error("Stripe checkout amount does not match its ledger metadata.");
+  return Math.round(amount * 1_000) / 1_000;
 }
 
 /**
@@ -239,8 +257,7 @@ export type RecordCheckoutResult =
       reason:
         | "missing_metadata"
         | "booking_not_found"
-        | "not_paid"
-        | "currency_mismatch";
+        | "not_paid";
     };
 
 /**
@@ -253,16 +270,13 @@ export async function recordCheckoutSession(
 ): Promise<RecordCheckoutResult> {
   if (session.payment_status !== "paid")
     return { ok: false, reason: "not_paid" };
-  if (session.currency?.toUpperCase() !== CURRENCY)
-    return { ok: false, reason: "currency_mismatch" };
-
   const tenantId = session.metadata?.tenantId;
   const bookingId =
     session.metadata?.bookingId ?? session.client_reference_id ?? undefined;
   if (!tenantId || !bookingId) return { ok: false, reason: "missing_metadata" };
 
   const currency = (session.currency ?? stripeCurrency()).toLowerCase();
-  const amount = fromMinorUnits(session.amount_total ?? 0, currency);
+  const amount = checkoutAppAmount(session);
   const intentId = paymentIntentId(session);
   const payment: Payment = {
     id: `p_stripe_${session.id}`,

@@ -2,6 +2,8 @@
 
 ## Follow-up: operational copilot and Finance charts
 
+Demo Stripe override (user-requested): the workspace continues to display and record TND while Checkout uses the existing `STRIPE_CURRENCY`. The TND-only blockers were removed from checkout creation, webhook recording and local reconciliation. This is a numeric demo mapping, not an exchange-rate conversion. Checkout metadata retains the original TND amount so Stripe currency precision cannot change the app's millimes; both webhook and return URL use that same amount. Legacy sessions retain the original numeric mapping. `node scripts/verify-stripe-demo.cjs` checks this with mock Stripe/repository fixtures and makes no real payment.
+
 After restarting the PC and starting Docker Desktop, run `.\scripts\rebuild.ps1` from PowerShell. It builds the images, updates the complete Compose stack and waits for healthy services while preserving MongoDB volumes and `.env`. Optional flags: `-NoCache` and `-WaitTimeout 300`. It exits with a failure code if a Docker step fails.
 
 Docker builds limit Node's heap and Rust build threads and use two Next build workers. Generated route types, TypeScript, lint and regression checks run sequentially before compilation; the Docker-only `VOYAPRO_TYPES_CHECKED=1` flag then avoids repeating the same type check while the compiler graph is resident. A normal `npm run build` still checks types. The basic Dockerfile uses the built-in frontend rather than downloading an external frontend.
@@ -22,7 +24,7 @@ Docker builds limit Node's heap and Rust build threads and use two Next build wo
 - FR/EN switching covers the landing page, navigation, forms, operational modules, finance, guide and copilot. The static catalog and language preference work offline. User-entered names and notes are retained. Arabic devotional text is retained. English Quran text uses Sahih International attribution.
 - Copilot uses the current browser snapshot, including unsynced edits. Only aggregates and a question with known client identifiers masked go to Gemini. The interface identifies local fallback; arbitrary personal information in free text cannot be guaranteed absent, so users are told not to include it.
 - Gemini retries one configured fallback model on transient/unavailable/retired-model responses. The primary model returned 503 during this audit; `gemini-3.5-flash-lite` answered successfully. Both models remain configurable.
-- Stripe reconciliation refuses non-TND sessions rather than silently treating EUR as TND. No exchange-rate conversion is implemented.
+- The earlier non-TND reconciliation guard is superseded by the user-requested demo mapping described above. No exchange-rate conversion is implemented.
 
 ## Read-only live data audit
 
