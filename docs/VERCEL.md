@@ -11,6 +11,27 @@ Aladhan, the PWA — works unchanged.
 > instructions in [`README.md`](../README.md) and [`HANDOFF.md`](../HANDOFF.md) are
 > unaffected.
 
+## 0. Current deployment (6 November 2026)
+
+| Piece | Value |
+| --- | --- |
+| Production URL | <https://voyapro.vercel.app> |
+| Vercel project | `hyperdarkmoons-projects/voyapro` (`prj_JBEO5EGDTxqdJJw0kQoAHMYf3I8L`) |
+| Vercel region | `iad1` (Washington, D.C.), Node.js 26.x |
+| Git integration | `github.com/HyperDarkmoon/voyapro`, production branch `master` |
+| Database | Atlas project `voyapro` (`6aedd38aa162e235b5b5bd4c`), cluster `voyapro`, AWS `eu-west-3`, tier **M0** |
+| Database user | `voyapro-app`, role `readWriteAnyDatabase` |
+| Atlas network access | `0.0.0.0/0` (Vercel function egress IPs are dynamic) |
+| Seeding | `AUTO_SEED=false` — the demo dataset is already loaded (71 records) |
+
+Environment variables live only in Vercel; the generated `AUTH_SECRET`, the admin
+password and the Atlas URI are kept in the git-ignored `.env.deploy` file. Nothing
+sensitive is committed.
+
+Because the GitHub production branch is `master` while development happens on `dev`,
+pushes to `dev` create **preview** deployments. Either switch the production branch in
+**Settings → Git**, or publish with `vercel deploy --prod` from the `dev` checkout.
+
 ---
 
 ## 1. What Vercel needs
