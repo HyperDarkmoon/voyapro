@@ -5,15 +5,23 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "start": "next start",
+    "prebuild": "node scripts/prepare-standalone.mjs --stamp-public",
+    "postbuild": "node scripts/prepare-standalone.mjs",
+    "start": "node .next/standalone/server.js",
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
+    "test:offline": "node scripts/verify-offline.cjs",
     "icons": "node scripts/generate-icons.mjs"
   },
   "dependencies": {
+    "@huggingface/transformers": "^4.3.1",
+    "jose": "^6.2.13",
+    "mongodb": "^7.7.0",
     "next": "16.4.2",
     "react": "19.3.0",
-    "react-dom": "19.3.0"
+    "react-dom": "19.3.0",
+    "server-only": "^0.0.1",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@tailwindcss/turbopack": "^4",

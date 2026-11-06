@@ -1,4 +1,13 @@
-import { addDays, daysBetween, formatMoney, formatPercent, parseDate, toISODate } from "./format";
+import { getLocale } from "./locale";
+import { umrahWorkspaceAnswer } from "./umrah-copilot";
+import {
+  addDays,
+  daysBetween,
+  formatMoney,
+  formatPercent,
+  parseDate,
+  toISODate,
+} from "./format";
 import {
   agencyStats,
   clientStats,
@@ -27,23 +36,38 @@ export interface OccupancyPoint {
   capacity: number;
 }
 
-export function occupancyForecast(db: Database, hotelId?: string, days = 7): OccupancyPoint[] {
+export function occupancyForecast(
+  db: Database,
+  hotelId?: string,
+  days = 7,
+): OccupancyPoint[] {
   const today = new Date();
-  const hotels = db.hotels.filter((hotel) => (hotelId ? hotel.id === hotelId : hotel.status === "active"));
-  const capacity = hotels.reduce((sum, hotel) => sum + hotel.roomsTotal, 0) || 1;
+  const hotels = db.hotels.filter((hotel) =>
+    hotelId ? hotel.id === hotelId : hotel.status === "active",
+  );
+  const capacity =
+    hotels.reduce((sum, hotel) => sum + hotel.roomsTotal, 0) || 1;
 
   return Array.from({ length: days }, (_, index) => {
     const date = addDays(today, index);
     const iso = toISODate(date);
-    const rooms = hotels.reduce((sum, hotel) => sum + roomsOccupiedOn(db, hotel.id, iso), 0);
+    const rooms = hotels.reduce(
+      (sum, hotel) => sum + roomsOccupiedOn(db, hotel.id, iso),
+      0,
+    );
     const occupancy = Math.min(1, rooms / capacity);
     const weekday = date.getDay();
     const weekendLift = weekday === 5 || weekday === 6 ? 0.06 : 0;
-    const pickup = Math.max(0, (1 - occupancy) * 0.14 * (1 - index / (days + 3)));
+    const pickup = Math.max(
+      0,
+      (1 - occupancy) * 0.14 * (1 - index / (days + 3)),
+    );
     const projected = Math.min(1, occupancy + pickup + weekendLift);
     return {
       date: iso,
-      label: new Intl.DateTimeFormat("fr-FR", { weekday: "short" }).format(date).replace(".", ""),
+      label: new Intl.DateTimeFormat(getLocale(), { weekday: "short" })
+        .format(date)
+        .replace(".", ""),
       occupancy,
       projected,
       rooms,
@@ -79,34 +103,72 @@ const SEASON_FACTOR: Record<number, { label: string; value: number }> = {
   11: { label: "Fêtes (décembre)", value: 0.04 },
 };
 
-export function recommendPrice(db: Database, hotelId: string, date = new Date()): PriceAdvice | null {
+export function recommendPrice(
+  db: Database,
+  hotelId: string,
+  date = new Date(),
+): PriceAdvice | null {
   const hotel = db.hotels.find((item) => item.id === hotelId);
   if (!hotel) return null;
 
   const nextWeek = occupancyForecast(db, hotel.id, 7);
-  const occupancy = nextWeek.reduce((sum, point) => sum + point.projected, 0) / Math.max(1, nextWeek.length);
+  const occupancy =
+    nextWeek.reduce((sum, point) => sum + point.projected, 0) /
+    Math.max(1, nextWeek.length);
   const season = SEASON_FACTOR[date.getMonth()];
   const weekend = [5, 6].includes(date.getDay()) ? 0.08 : 0;
   const ratingLift = (hotel.rating - 4) * 0.12;
-  const occupancyLift = occupancy > 0.8 ? 0.16 : occupancy > 0.6 ? 0.08 : occupancy < 0.3 ? -0.1 : 0;
+  const occupancyLift =
+    occupancy > 0.8
+      ? 0.16
+      : occupancy > 0.6
+        ? 0.08
+        : occupancy < 0.3
+          ? -0.1
+          : 0;
   const sameCity = db.hotels.filter(
-    (item) => item.city === hotel.city && item.status === "active" && item.id !== hotel.id,
+    (item) =>
+      item.city === hotel.city &&
+      item.status === "active" &&
+      item.id !== hotel.id,
   );
   const marketPrice = sameCity.length
     ? sameCity.reduce((sum, item) => sum + item.basePrice, 0) / sameCity.length
     : hotel.basePrice;
-  const marketLift = sameCity.length ? (marketPrice - hotel.basePrice) / hotel.basePrice : 0;
+  const marketLift = sameCity.length
+    ? (marketPrice - hotel.basePrice) / hotel.basePrice
+    : 0;
 
-  const total = season.value + weekend + ratingLift + occupancyLift + marketLift * 0.35;
+  const total =
+    season.value + weekend + ratingLift + occupancyLift + marketLift * 0.35;
   const recommended = Math.round((hotel.basePrice * (1 + total)) / 5) * 5;
-  const confidence = Math.min(0.94, 0.62 + Math.min(0.2, db.bookings.length / 200) + Math.min(0.12, nextWeek.length / 60));
+  const confidence = Math.min(
+    0.94,
+    0.62 +
+      Math.min(0.2, db.bookings.length / 200) +
+      Math.min(0.12, nextWeek.length / 60),
+  );
 
   const factors = [
     { label: season.label, impact: Math.round(season.value * 100) },
-    { label: "Taux d’occupation projeté 7 jours", impact: Math.round(occupancyLift * 100) },
-    { label: weekend ? "Week-end (ven./sam.)" : "Jour de semaine", impact: Math.round(weekend * 100) },
-    { label: `Note client ${hotel.rating.toFixed(1)}/5`, impact: Math.round(ratingLift * 100) },
-    { label: sameCity.length ? `Positionnement vs ${sameCity.length} hôtel(s) de ${hotel.city}` : "Pas de comparatif local", impact: Math.round(marketLift * 35) },
+    {
+      label: "Taux d’occupation projeté 7 jours",
+      impact: Math.round(occupancyLift * 100),
+    },
+    {
+      label: weekend ? "Week-end (ven./sam.)" : "Jour de semaine",
+      impact: Math.round(weekend * 100),
+    },
+    {
+      label: `Note client ${hotel.rating.toFixed(1)}/5`,
+      impact: Math.round(ratingLift * 100),
+    },
+    {
+      label: sameCity.length
+        ? `Positionnement vs ${sameCity.length} hôtel(s) de ${hotel.city}`
+        : "Pas de comparatif local",
+      impact: Math.round(marketLift * 35),
+    },
   ].sort((a, b) => Math.abs(b.impact) - Math.abs(a.impact));
 
   return {
@@ -129,7 +191,10 @@ export interface RiskAssessment {
   factors: { label: string; points: number }[];
 }
 
-export function cancellationRisk(db: Database, booking: Booking): RiskAssessment {
+export function cancellationRisk(
+  db: Database,
+  booking: Booking,
+): RiskAssessment {
   const client = db.clients.find((item) => item.id === booking.clientId);
   const history = client ? clientStats(db, client.id) : null;
   const leadTime = daysBetween(toISODate(new Date()), booking.checkIn);
@@ -173,7 +238,10 @@ export function cancellationRisk(db: Database, booking: Booking): RiskAssessment
   if (history && history.cancelled > 0) {
     const points = Math.min(24, history.cancelled * 8);
     score += points;
-    factors.push({ label: `${history.cancelled} annulation(s) passée(s)`, points });
+    factors.push({
+      label: `${history.cancelled} annulation(s) passée(s)`,
+      points,
+    });
   }
 
   score = Math.max(2, Math.min(98, Math.round(score)));
@@ -181,16 +249,28 @@ export function cancellationRisk(db: Database, booking: Booking): RiskAssessment
   return {
     score,
     level,
-    label: level === "high" ? "Risque élevé" : level === "medium" ? "À surveiller" : "Risque faible",
+    label:
+      level === "high"
+        ? "Risque élevé"
+        : level === "medium"
+          ? "À surveiller"
+          : "Risque faible",
     factors: factors.sort((a, b) => Math.abs(b.points) - Math.abs(a.points)),
   };
 }
 
-export function revenueForecast(db: Database): { next30: number; confirmed: number; expected: number } {
+export function revenueForecast(db: Database): {
+  next30: number;
+  confirmed: number;
+  expected: number;
+} {
   const today = new Date();
   const horizon = toISODate(addDays(today, 30));
   const upcoming = db.bookings.filter(
-    (booking) => isBookingActive(booking) && booking.checkIn >= toISODate(today) && booking.checkIn <= horizon,
+    (booking) =>
+      isBookingActive(booking) &&
+      booking.checkIn >= toISODate(today) &&
+      booking.checkIn <= horizon,
   );
   const confirmed = upcoming
     .filter((booking) => booking.status !== "pending")
@@ -198,7 +278,11 @@ export function revenueForecast(db: Database): { next30: number; confirmed: numb
   const pending = upcoming
     .filter((booking) => booking.status === "pending")
     .reduce((sum, booking) => sum + booking.total, 0);
-  return { next30: confirmed + Math.round(pending * 0.55), confirmed, expected: Math.round(pending * 0.55) };
+  return {
+    next30: confirmed + Math.round(pending * 0.55),
+    confirmed,
+    expected: Math.round(pending * 0.55),
+  };
 }
 
 export interface Insight {
@@ -214,9 +298,14 @@ export function businessInsights(db: Database): Insight[] {
   const today = toISODate(new Date());
   const insights: Insight[] = [];
 
-  const overdue = db.invoices.filter((invoice) => resolveInvoiceStatus(invoice) === "overdue");
+  const overdue = db.invoices.filter(
+    (invoice) => resolveInvoiceStatus(invoice) === "overdue",
+  );
   if (overdue.length) {
-    const amount = overdue.reduce((sum, invoice) => sum + (invoice.total - invoice.paid), 0);
+    const amount = overdue.reduce(
+      (sum, invoice) => sum + (invoice.total - invoice.paid),
+      0,
+    );
     insights.push({
       id: "overdue",
       tone: "danger",
@@ -241,7 +330,8 @@ export function businessInsights(db: Database): Insight[] {
       id: "availability",
       tone: "warning",
       title: `${first.hotel.name} : ${first.free} chambre${first.free > 1 ? "s" : ""} libre${first.free > 1 ? "s" : ""}`,
-      description: "La demande dépasse l’offre ce soir. Activez le tarif dynamique conseillé.",
+      description:
+        "La demande dépasse l’offre ce soir. Activez le tarif dynamique conseillé.",
       href: `/hotels/${first.hotel.id}`,
       cta: "Ajuster le tarif",
     });
@@ -253,19 +343,23 @@ export function businessInsights(db: Database): Insight[] {
       id: "pending",
       tone: "info",
       title: `${pending.length} option${pending.length > 1 ? "s" : ""} à confirmer`,
-      description: "Sans acompte sous 24 h, ces réservations risquent d’être perdues.",
+      description:
+        "Sans acompte sous 24 h, ces réservations risquent d’être perdues.",
       href: "/reservations?status=pending",
       cta: "Confirmer",
     });
   }
 
-  const suspended = db.agencies.filter((agency) => agency.status === "suspended");
+  const suspended = db.agencies.filter(
+    (agency) => agency.status === "suspended",
+  );
   if (suspended.length) {
     insights.push({
       id: "agency",
       tone: "neutral",
       title: `${suspended[0].name} suspendue`,
-      description: "Contactez le partenaire pour régulariser avant de réactiver son compte.",
+      description:
+        "Contactez le partenaire pour régulariser avant de réactiver son compte.",
       href: `/agencies/${suspended[0].id}`,
       cta: "Ouvrir la fiche",
     });
@@ -302,14 +396,37 @@ function normalize(value: string): string {
     .replace(/[’']/g, " ");
 }
 
-export function assistantAnswer(db: Database, question: string): AssistantAnswer {
+export function assistantAnswer(
+  db: Database,
+  question: string,
+): AssistantAnswer {
+  const workspace = umrahWorkspaceAnswer(db, question);
+  if (workspace) return workspace;
   const metrics = dashboardMetrics(db);
   const query = normalize(question);
-  const has = (...words: string[]) => words.some((word) => query.includes(word));
+  const has = (...words: string[]) =>
+    words.some((word) => query.includes(word));
 
-  if (has("chiffre", "ca ", "revenu", "gagn", "marge", "benefice")) {
+  if (
+    has(
+      "chiffre",
+      "ca ",
+      "revenu",
+      "gagn",
+      "marge",
+      "benefice",
+      "revenue",
+      "cash",
+      "income",
+      "collected",
+    )
+  ) {
     const delta = metrics.revenueMonthBefore
-      ? Math.round(((metrics.revenueMonth - metrics.revenueMonthBefore) / metrics.revenueMonthBefore) * 100)
+      ? Math.round(
+          ((metrics.revenueMonth - metrics.revenueMonthBefore) /
+            metrics.revenueMonthBefore) *
+            100,
+        )
       : 0;
     const forecast = revenueForecast(db);
     return {
@@ -319,11 +436,24 @@ export function assistantAnswer(db: Database, question: string): AssistantAnswer
         `Projection 30 jours : ${formatMoney(forecast.next30)} dont ${formatMoney(forecast.expected)} d’options à convertir.`,
         `Reste à encaisser sur les séjours actifs : ${formatMoney(metrics.pendingRevenue)}.`,
       ],
-      chips: ["Factures impayées", "Meilleur hôtel", "Réservations à confirmer"],
+      chips: [
+        "Factures impayées",
+        "Meilleur hôtel",
+        "Réservations à confirmer",
+      ],
     };
   }
 
-  if (has("occupation", "remplissage", "complet", "disponib")) {
+  if (
+    has(
+      "occupation",
+      "remplissage",
+      "complet",
+      "disponib",
+      "occupancy",
+      "availability",
+    )
+  ) {
     const points = occupancyForecast(db, undefined, 7);
     const best = [...points].sort((a, b) => b.projected - a.projected)[0];
     const worst = [...points].sort((a, b) => a.projected - b.projected)[0];
@@ -338,7 +468,7 @@ export function assistantAnswer(db: Database, question: string): AssistantAnswer
     };
   }
 
-  if (has("confirmer", "attente", "option", "pending")) {
+  if (has("confirmer", "attente", "option", "pending", "confirm")) {
     const pending = db.bookings
       .filter((booking) => booking.status === "pending")
       .sort((a, b) => a.checkIn.localeCompare(b.checkIn));
@@ -352,48 +482,96 @@ export function assistantAnswer(db: Database, question: string): AssistantAnswer
     };
   }
 
-  if (has("impaye", "facture", "retard", "recouvr", "paiement")) {
+  if (
+    has(
+      "impaye",
+      "facture",
+      "retard",
+      "recouvr",
+      "paiement",
+      "invoice",
+      "overdue",
+      "payment",
+      "unpaid",
+    )
+  ) {
     const invoices = db.invoices
       .map((invoice) => ({ invoice, status: resolveInvoiceStatus(invoice) }))
       .filter((item) => item.status === "overdue" || item.status === "sent");
-    const due = invoices.reduce((sum, item) => sum + (item.invoice.total - item.invoice.paid), 0);
+    const due = invoices.reduce(
+      (sum, item) => sum + (item.invoice.total - item.invoice.paid),
+      0,
+    );
     return {
       text: `${invoices.length} facture(s) restent à encaisser pour ${formatMoney(due)}.`,
       bullets: invoices
         .filter((item) => item.status === "overdue")
         .slice(0, 3)
-        .map((item) => `${item.invoice.number} · ${formatMoney(item.invoice.total - item.invoice.paid)} en retard depuis le ${item.invoice.dueAt}.`),
+        .map(
+          (item) =>
+            `${item.invoice.number} · ${formatMoney(item.invoice.total - item.invoice.paid)} en retard depuis le ${item.invoice.dueAt}.`,
+        ),
       chips: ["Chiffre d’affaires du mois", "Meilleur hôtel", "Prix conseillé"],
     };
   }
 
-  if (has("agence", "partenaire", "b2b", "commission")) {
+  if (has("agence", "partenaire", "b2b", "commission", "agency", "partner")) {
     const active = db.agencies.filter((agency) => agency.status === "active");
-    const total = active.reduce((sum, agency) => sum + agencyStats(db, agency.id).revenue, 0);
-    const top = [...active].sort((a, b) => agencyStats(db, b.id).revenue - agencyStats(db, a.id).revenue)[0];
+    const total = active.reduce(
+      (sum, agency) => sum + agencyStats(db, agency.id).revenue,
+      0,
+    );
+    const top = [...active].sort(
+      (a, b) => agencyStats(db, b.id).revenue - agencyStats(db, a.id).revenue,
+    )[0];
     return {
       text: `${metrics.activeAgencies} agence(s) partenaire(s) sont actives.`,
       bullets: [
         `Volume généré : ${formatMoney(total)}.`,
-        top ? `Meilleure agence : ${top.name} (${formatMoney(agencyStats(db, top.id).revenue)}, commission ${formatPercent(top.commissionRate)}).` : "Aucune agence active.",
+        top
+          ? `Meilleure agence : ${top.name} (${formatMoney(agencyStats(db, top.id).revenue)}, commission ${formatPercent(top.commissionRate)}).`
+          : "Aucune agence active.",
         `${db.agencies.filter((agency) => agency.status === "pending").length} dossier(s) en attente de validation.`,
       ],
-      chips: ["Factures impayées", "Réservations à confirmer", "Chiffre d’affaires du mois"],
+      chips: [
+        "Factures impayées",
+        "Réservations à confirmer",
+        "Chiffre d’affaires du mois",
+      ],
     };
   }
 
   if (has("hotel", "meilleur", "top", "classement")) {
     const ranking = db.hotels
-      .map((hotel) => ({ hotel, revenue: db.bookings.filter((booking) => booking.hotelId === hotel.id && isBookingActive(booking)).reduce((sum, booking) => sum + booking.total, 0) }))
+      .map((hotel) => ({
+        hotel,
+        revenue: db.bookings
+          .filter(
+            (booking) =>
+              booking.hotelId === hotel.id && isBookingActive(booking),
+          )
+          .reduce((sum, booking) => sum + booking.total, 0),
+      }))
       .sort((a, b) => b.revenue - a.revenue);
     return {
-      text: ranking[0] ? `${ranking[0].hotel.name} est votre hôtel le plus performant.` : "Aucun hôtel enregistré.",
-      bullets: ranking.slice(0, 3).map((item, index) => `${index + 1}. ${item.hotel.name} · ${formatMoney(item.revenue)} · note ${item.hotel.rating}/5`),
-      chips: ["Prix conseillé", "Taux d’occupation", "Chiffre d’affaires du mois"],
+      text: ranking[0]
+        ? `${ranking[0].hotel.name} est votre hôtel le plus performant.`
+        : "Aucun hôtel enregistré.",
+      bullets: ranking
+        .slice(0, 3)
+        .map(
+          (item, index) =>
+            `${index + 1}. ${item.hotel.name} · ${formatMoney(item.revenue)} · note ${item.hotel.rating}/5`,
+        ),
+      chips: [
+        "Prix conseillé",
+        "Taux d’occupation",
+        "Chiffre d’affaires du mois",
+      ],
     };
   }
 
-  if (has("risque", "annul", "annuler", "fiable")) {
+  if (has("risque", "annul", "annuler", "fiable", "risk", "cancel")) {
     const scored = db.bookings
       .filter((booking) => ["pending", "confirmed"].includes(booking.status))
       .map((booking) => ({ booking, risk: cancellationRisk(db, booking) }))
@@ -405,25 +583,53 @@ export function assistantAnswer(db: Database, question: string): AssistantAnswer
         const client = db.clients.find((item) => item.id === booking.clientId);
         return `${booking.reference} · ${client ? `${client.firstName} ${client.lastName}` : "client"} · ${risk.score} % de risque (${risk.label}).`;
       }),
-      chips: ["Réservations à confirmer", "Prix conseillé", "Factures impayées"],
+      chips: [
+        "Réservations à confirmer",
+        "Prix conseillé",
+        "Factures impayées",
+      ],
     };
   }
 
-  if (has("prix", "tarif", "augmenter", "recommand")) {
+  if (
+    has("prix", "tarif", "augmenter", "recommand", "price", "rate", "recommend")
+  ) {
     const hotel = [...db.hotels]
       .filter((item) => item.status === "active")
-      .map((item) => ({ item, revenue: db.bookings.filter((booking) => booking.hotelId === item.id && isBookingActive(booking)).reduce((sum, booking) => sum + booking.total, 0) }))
+      .map((item) => ({
+        item,
+        revenue: db.bookings
+          .filter(
+            (booking) =>
+              booking.hotelId === item.id && isBookingActive(booking),
+          )
+          .reduce((sum, booking) => sum + booking.total, 0),
+      }))
       .sort((a, b) => b.revenue - a.revenue)[0]?.item;
     const advice = hotel ? recommendPrice(db, hotel.id) : null;
-    if (!advice) return { text: "Aucun hôtel actif à analyser pour le moment.", bullets: [], chips: CHIPS };
+    if (!advice)
+      return {
+        text: "Aucun hôtel actif à analyser pour le moment.",
+        bullets: [],
+        chips: CHIPS,
+      };
     return {
       text: `Tarif conseillé pour ${advice.hotelName} : ${formatMoney(advice.recommendedPrice)} / nuit.`,
       bullets: [
         `Fourchette : ${formatMoney(advice.low)} – ${formatMoney(advice.high)} (actuel ${formatMoney(advice.currentPrice)}).`,
-        ...advice.factors.slice(0, 3).map((factor) => `${factor.impact > 0 ? "+" : ""}${factor.impact} % · ${factor.label}.`),
+        ...advice.factors
+          .slice(0, 3)
+          .map(
+            (factor) =>
+              `${factor.impact > 0 ? "+" : ""}${factor.impact} % · ${factor.label}.`,
+          ),
         `Confiance du modèle local : ${formatPercent(advice.confidence)}.`,
       ],
-      chips: ["Taux d’occupation", "Meilleur hôtel", "Chiffre d’affaires du mois"],
+      chips: [
+        "Taux d’occupation",
+        "Meilleur hôtel",
+        "Chiffre d’affaires du mois",
+      ],
     };
   }
 
@@ -433,12 +639,21 @@ export function assistantAnswer(db: Database, question: string): AssistantAnswer
       .sort((a, b) => b.stats.spend - a.stats.spend);
     return {
       text: `${db.clients.length} clients sont enregistrés, dont ${db.clients.filter((client) => client.tier === "gold").length} en tier Gold.`,
-      bullets: ranking.slice(0, 3).map((item, index) => `${index + 1}. ${item.client.firstName} ${item.client.lastName} · ${formatMoney(item.stats.spend)} · ${item.stats.count} séjour(s)`),
-      chips: ["Chiffre d’affaires du mois", "Réservations à confirmer", "Factures impayées"],
+      bullets: ranking
+        .slice(0, 3)
+        .map(
+          (item, index) =>
+            `${index + 1}. ${item.client.firstName} ${item.client.lastName} · ${formatMoney(item.stats.spend)} · ${item.stats.count} séjour(s)`,
+        ),
+      chips: [
+        "Chiffre d’affaires du mois",
+        "Réservations à confirmer",
+        "Factures impayées",
+      ],
     };
   }
 
-  if (has("aide", "peux", "comment", "bonjour", "salut")) {
+  if (has("aide", "peux", "comment", "bonjour", "salut", "help", "hello")) {
     return {
       text: "Je suis Voya, votre copilote local. Je lis vos données sans les envoyer sur Internet.",
       bullets: [
@@ -466,5 +681,8 @@ export function hotelLabel(hotel: Hotel): string {
 }
 
 export function checkInLabel(booking: Booking): string {
-  return new Intl.DateTimeFormat("fr-FR", { day: "2-digit", month: "short" }).format(parseDate(booking.checkIn));
+  return new Intl.DateTimeFormat(getLocale(), {
+    day: "2-digit",
+    month: "short",
+  }).format(parseDate(booking.checkIn));
 }

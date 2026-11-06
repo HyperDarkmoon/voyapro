@@ -1,3 +1,6 @@
+"use client";
+import { t } from "@/lib/locale";
+import { useLanguage } from "@/components/language";
 import type { ReactNode, SVGProps } from "react";
 
 export type IconName =
@@ -6,6 +9,7 @@ export type IconName =
   | "building"
   | "users"
   | "wallet"
+  | "database"
   | "sparkles"
   | "plus"
   | "search"
@@ -44,10 +48,12 @@ export type IconName =
   | "info"
   | "plane"
   | "compass"
+  | "moon"
   | "shield"
   | "bell"
   | "user"
   | "lock"
+  | "logout"
   | "chart"
   | "coins"
   | "menu";
@@ -85,6 +91,13 @@ const paths: Record<IconName, ReactNode> = {
     <>
       <path d="M4 7.5A2.5 2.5 0 0 1 6.5 5H18a3 3 0 0 1 3 3v9a3 3 0 0 1-3 3H6.5A2.5 2.5 0 0 1 4 17.5Z" />
       <path d="M4 8h14.5M16 13h2.5" />
+    </>
+  ),
+  database: (
+    <>
+      <ellipse cx="12" cy="5.5" rx="8" ry="3" />
+      <path d="M4 5.5v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6" />
+      <path d="M4 11.5v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6" />
     </>
   ),
   sparkles: (
@@ -126,7 +139,9 @@ const paths: Record<IconName, ReactNode> = {
       <circle cx="12" cy="10.2" r="2.4" />
     </>
   ),
-  star: <path d="m12 3.8 2.5 5.2 5.7.8-4.1 4 1 5.7-5.1-2.7-5.1 2.7 1-5.7-4.1-4 5.7-.8Z" />,
+  star: (
+    <path d="m12 3.8 2.5 5.2 5.7.8-4.1 4 1 5.7-5.1-2.7-5.1 2.7 1-5.7-4.1-4 5.7-.8Z" />
+  ),
   "wifi-off": (
     <>
       <path d="M3 4l18 16" />
@@ -233,7 +248,9 @@ const paths: Record<IconName, ReactNode> = {
       <path d="M21 20v-5h-5" />
     </>
   ),
-  cloud: <path d="M7 18a4.5 4.5 0 0 1-.5-9A6 6 0 0 1 18 9.5a4.25 4.25 0 0 1-.5 8.5Z" />,
+  cloud: (
+    <path d="M7 18a4.5 4.5 0 0 1-.5-9A6 6 0 0 1 18 9.5a4.25 4.25 0 0 1-.5 8.5Z" />
+  ),
   "cloud-off": (
     <>
       <path d="M3 3l18 18" />
@@ -246,7 +263,9 @@ const paths: Record<IconName, ReactNode> = {
       <path d="M12 11v5M12 8v.5" />
     </>
   ),
-  plane: <path d="M10.5 13.5 3 11V8.5l6 1.5 4-4.5V2l3 1.5v5.5l4.5 4v3L16 14.5l-1.5 5L12 21l-1.5-7.5Z" />,
+  plane: (
+    <path d="M10.5 13.5 3 11V8.5l6 1.5 4-4.5V2l3 1.5v5.5l4.5 4v3L16 14.5l-1.5 5L12 21l-1.5-7.5Z" />
+  ),
   compass: (
     <>
       <circle cx="12" cy="12" r="9" />
@@ -277,6 +296,12 @@ const paths: Record<IconName, ReactNode> = {
       <path d="M4 20V10M10 20V4M16 20v-7M22 20H2" />
     </>
   ),
+  logout: (
+    <>
+      <path d="M10 5H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h4" />
+      <path d="m15 8 4 4-4 4M9 12h10" />
+    </>
+  ),
   coins: (
     <>
       <ellipse cx="9" cy="6.5" rx="5.5" ry="2.8" />
@@ -286,6 +311,11 @@ const paths: Record<IconName, ReactNode> = {
     </>
   ),
   menu: <path d="M4 7h16M4 12h16M4 17h16" />,
+  moon: (
+    <>
+      <path d="M20.5 14.6A8.5 8.5 0 1 1 9.4 3.5a7 7 0 0 0 11.1 11.1z" />
+    </>
+  ),
 };
 
 export interface IconProps extends SVGProps<SVGSVGElement> {
@@ -295,6 +325,7 @@ export interface IconProps extends SVGProps<SVGSVGElement> {
 }
 
 export function Icon({ name, size = 20, filled = false, ...props }: IconProps) {
+  useLanguage();
   return (
     <svg
       viewBox="0 0 24 24"
@@ -308,7 +339,7 @@ export function Icon({ name, size = 20, filled = false, ...props }: IconProps) {
       aria-hidden="true"
       {...props}
     >
-      {paths[name]}
+      {t(paths[name])}
     </svg>
   );
 }

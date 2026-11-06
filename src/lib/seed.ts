@@ -1,5 +1,10 @@
 import { addDays, daysBetween, toISODate } from "./format";
-import { invoiceTotals, quoteStay, resolveInvoiceStatus } from "./domain";
+import {
+  invoiceTotals,
+  quoteStay,
+  resolveInvoiceStatus,
+  roundMoney,
+} from "./domain";
 import type {
   Agency,
   Booking,
@@ -33,7 +38,14 @@ const hotels: Hotel[] = [
     stars: 5,
     description:
       "Palace contemporain au cœur de Tunis, rooftop panoramique, spa et accès direct au quartier d’affaires.",
-    amenities: ["Wi-Fi", "Spa", "Piscine", "Rooftop", "Parking", "Salle de réunion"],
+    amenities: [
+      "Wi-Fi",
+      "Spa",
+      "Piscine",
+      "Rooftop",
+      "Parking",
+      "Salle de réunion",
+    ],
     basePrice: 320,
     roomsTotal: 60,
     rating: 4.8,
@@ -67,7 +79,14 @@ const hotels: Hotel[] = [
     stars: 5,
     description:
       "Resort familial en bord de mer : trois piscines, club enfants, animation et accès plage privée.",
-    amenities: ["Wi-Fi", "Plage privée", "Piscine", "Club enfants", "All-inclusive", "Salle de sport"],
+    amenities: [
+      "Wi-Fi",
+      "Plage privée",
+      "Piscine",
+      "Club enfants",
+      "All-inclusive",
+      "Salle de sport",
+    ],
     basePrice: 280,
     roomsTotal: 120,
     rating: 4.5,
@@ -408,24 +427,271 @@ interface BookingSeed {
 }
 
 const bookingSeeds: BookingSeed[] = [
-  { id: "b_1001", ref: "VPY-2026-1001", clientId: "c_benali", hotelId: "h_azur", checkIn: -2, checkOut: 1, guests: 2, rooms: 1, status: "checked_in", paidRate: 0.5, createdAt: -18, notes: "Chambre haute demandée, arrivée tardive." },
-  { id: "b_1002", ref: "VPY-2026-1002", clientId: "c_dupont", hotelId: "h_yasmine", agencyId: "a_carthage", checkIn: 3, checkOut: 6, guests: 2, rooms: 1, status: "confirmed", channel: "agency", paidRate: 0.3, createdAt: -12 },
-  { id: "b_1003", ref: "VPY-2026-1003", clientId: "c_khemiri", hotelId: "h_djerba", agencyId: "a_medina", checkIn: 10, checkOut: 14, guests: 4, rooms: 2, status: "confirmed", channel: "agency", paidRate: 0.3, createdAt: -9, notes: "Séminaire équipe commerciale." },
-  { id: "b_1004", ref: "VPY-2026-1004", clientId: "c_moreau", hotelId: "h_medina", agencyId: "a_carthage", checkIn: 1, checkOut: 4, guests: 2, rooms: 1, status: "pending", channel: "agency", paidRate: 0, createdAt: -2, notes: "Option posée jusqu’à demain." },
-  { id: "b_1005", ref: "VPY-2026-1005", clientId: "c_farah", hotelId: "h_sousse", checkIn: -6, checkOut: -3, guests: 3, rooms: 1, status: "checked_out", paidRate: 1, createdAt: -30, notes: "Lit d’appoint ajouté." },
-  { id: "b_1006", ref: "VPY-2026-1006", clientId: "c_lefevre", hotelId: "h_paris", agencyId: "a_carthage", checkIn: -20, checkOut: -17, guests: 2, rooms: 1, status: "checked_out", channel: "agency", paidRate: 1, createdAt: -60 },
-  { id: "b_1007", ref: "VPY-2026-1007", clientId: "c_rossi", hotelId: "h_azur", checkIn: 6, checkOut: 8, guests: 1, rooms: 1, status: "cancelled", paidRate: 0.3, createdAt: -14, cancel: { reason: "Vol annulé par la compagnie.", refundRate: 1 } },
-  { id: "b_1008", ref: "VPY-2026-1008", clientId: "c_bouzid", hotelId: "h_azur", checkIn: -1, checkOut: 1, guests: 2, rooms: 1, status: "no_show", paidRate: 0.3, createdAt: -10, notes: "Aucune présentation, chambre libérée à 18 h." },
-  { id: "b_1009", ref: "VPY-2026-1009", clientId: "c_trabelsi", hotelId: "h_azur", agencyId: "a_sahara", checkIn: 0, checkOut: 2, guests: 2, rooms: 2, status: "confirmed", channel: "agency", paidRate: 0.3, createdAt: -4 },
-  { id: "b_1010", ref: "VPY-2026-1010", clientId: "c_gharbi", hotelId: "h_yasmine", agencyId: "a_sahara", checkIn: -45, checkOut: -40, guests: 4, rooms: 2, status: "checked_out", channel: "agency", paidRate: 1, createdAt: -75 },
-  { id: "b_1011", ref: "VPY-2026-1011", clientId: "c_wagner", hotelId: "h_yasmine", checkIn: 5, checkOut: 8, guests: 2, rooms: 1, status: "confirmed", channel: "online", paidRate: 0.3, createdAt: -20 },
-  { id: "b_1012", ref: "VPY-2026-1012", clientId: "c_baccouche", hotelId: "h_paris", agencyId: "a_medina", checkIn: 12, checkOut: 15, guests: 2, rooms: 1, status: "pending", channel: "agency", paidRate: 0, createdAt: -3 },
-  { id: "b_1013", ref: "VPY-2026-1013", clientId: "c_benali", hotelId: "h_djerba", agencyId: "a_medina", checkIn: -90, checkOut: -85, guests: 2, rooms: 1, status: "checked_out", channel: "agency", paidRate: 1, createdAt: -120 },
-  { id: "b_1014", ref: "VPY-2026-1014", clientId: "c_dupont", hotelId: "h_azur", agencyId: "a_carthage", checkIn: 2, checkOut: 5, guests: 1, rooms: 1, status: "confirmed", channel: "agency", paidRate: 1, createdAt: -6, notes: "Facture société demandée." },
-  { id: "b_1015", ref: "VPY-2026-1015", clientId: "c_khemiri", hotelId: "h_sousse", checkIn: -10, checkOut: -8, guests: 2, rooms: 1, status: "cancelled", paidRate: 0.3, createdAt: -22, cancel: { reason: "Report du déplacement professionnel.", refundRate: 0.5 } },
-  { id: "b_1016", ref: "VPY-2026-1016", clientId: "c_moreau", hotelId: "h_medina", agencyId: "a_carthage", checkIn: -30, checkOut: -27, guests: 2, rooms: 1, status: "checked_out", channel: "agency", paidRate: 1, createdAt: -55 },
-  { id: "b_1017", ref: "VPY-2026-1017", clientId: "c_farah", hotelId: "h_sousse", checkIn: 7, checkOut: 9, guests: 2, rooms: 1, status: "confirmed", paidRate: 0.3, createdAt: -5 },
-  { id: "b_1018", ref: "VPY-2026-1018", clientId: "c_lefevre", hotelId: "h_yasmine", agencyId: "a_sahara", checkIn: 18, checkOut: 21, guests: 3, rooms: 1, status: "pending", channel: "agency", paidRate: 0, createdAt: -1 },
+  {
+    id: "b_1001",
+    ref: "VPY-2026-1001",
+    clientId: "c_benali",
+    hotelId: "h_azur",
+    checkIn: -2,
+    checkOut: 1,
+    guests: 2,
+    rooms: 1,
+    status: "checked_in",
+    paidRate: 0.5,
+    createdAt: -18,
+    notes: "Chambre haute demandée, arrivée tardive.",
+  },
+  {
+    id: "b_1002",
+    ref: "VPY-2026-1002",
+    clientId: "c_dupont",
+    hotelId: "h_yasmine",
+    agencyId: "a_carthage",
+    checkIn: 3,
+    checkOut: 6,
+    guests: 2,
+    rooms: 1,
+    status: "confirmed",
+    channel: "agency",
+    paidRate: 0.3,
+    createdAt: -12,
+  },
+  {
+    id: "b_1003",
+    ref: "VPY-2026-1003",
+    clientId: "c_khemiri",
+    hotelId: "h_djerba",
+    agencyId: "a_medina",
+    checkIn: 10,
+    checkOut: 14,
+    guests: 4,
+    rooms: 2,
+    status: "confirmed",
+    channel: "agency",
+    paidRate: 0.3,
+    createdAt: -9,
+    notes: "Séminaire équipe commerciale.",
+  },
+  {
+    id: "b_1004",
+    ref: "VPY-2026-1004",
+    clientId: "c_moreau",
+    hotelId: "h_medina",
+    agencyId: "a_carthage",
+    checkIn: 1,
+    checkOut: 4,
+    guests: 2,
+    rooms: 1,
+    status: "pending",
+    channel: "agency",
+    paidRate: 0,
+    createdAt: -2,
+    notes: "Option posée jusqu’à demain.",
+  },
+  {
+    id: "b_1005",
+    ref: "VPY-2026-1005",
+    clientId: "c_farah",
+    hotelId: "h_sousse",
+    checkIn: -6,
+    checkOut: -3,
+    guests: 3,
+    rooms: 1,
+    status: "checked_out",
+    paidRate: 1,
+    createdAt: -30,
+    notes: "Lit d’appoint ajouté.",
+  },
+  {
+    id: "b_1006",
+    ref: "VPY-2026-1006",
+    clientId: "c_lefevre",
+    hotelId: "h_paris",
+    agencyId: "a_carthage",
+    checkIn: -20,
+    checkOut: -17,
+    guests: 2,
+    rooms: 1,
+    status: "checked_out",
+    channel: "agency",
+    paidRate: 1,
+    createdAt: -60,
+  },
+  {
+    id: "b_1007",
+    ref: "VPY-2026-1007",
+    clientId: "c_rossi",
+    hotelId: "h_azur",
+    checkIn: 6,
+    checkOut: 8,
+    guests: 1,
+    rooms: 1,
+    status: "cancelled",
+    paidRate: 0.3,
+    createdAt: -14,
+    cancel: { reason: "Vol annulé par la compagnie.", refundRate: 1 },
+  },
+  {
+    id: "b_1008",
+    ref: "VPY-2026-1008",
+    clientId: "c_bouzid",
+    hotelId: "h_azur",
+    checkIn: -1,
+    checkOut: 1,
+    guests: 2,
+    rooms: 1,
+    status: "no_show",
+    paidRate: 0.3,
+    createdAt: -10,
+    notes: "Aucune présentation, chambre libérée à 18 h.",
+  },
+  {
+    id: "b_1009",
+    ref: "VPY-2026-1009",
+    clientId: "c_trabelsi",
+    hotelId: "h_azur",
+    agencyId: "a_sahara",
+    checkIn: 0,
+    checkOut: 2,
+    guests: 2,
+    rooms: 2,
+    status: "confirmed",
+    channel: "agency",
+    paidRate: 0.3,
+    createdAt: -4,
+  },
+  {
+    id: "b_1010",
+    ref: "VPY-2026-1010",
+    clientId: "c_gharbi",
+    hotelId: "h_yasmine",
+    agencyId: "a_sahara",
+    checkIn: -45,
+    checkOut: -40,
+    guests: 4,
+    rooms: 2,
+    status: "checked_out",
+    channel: "agency",
+    paidRate: 1,
+    createdAt: -75,
+  },
+  {
+    id: "b_1011",
+    ref: "VPY-2026-1011",
+    clientId: "c_wagner",
+    hotelId: "h_yasmine",
+    checkIn: 5,
+    checkOut: 8,
+    guests: 2,
+    rooms: 1,
+    status: "confirmed",
+    channel: "online",
+    paidRate: 0.3,
+    createdAt: -20,
+  },
+  {
+    id: "b_1012",
+    ref: "VPY-2026-1012",
+    clientId: "c_baccouche",
+    hotelId: "h_paris",
+    agencyId: "a_medina",
+    checkIn: 12,
+    checkOut: 15,
+    guests: 2,
+    rooms: 1,
+    status: "pending",
+    channel: "agency",
+    paidRate: 0,
+    createdAt: -3,
+  },
+  {
+    id: "b_1013",
+    ref: "VPY-2026-1013",
+    clientId: "c_benali",
+    hotelId: "h_djerba",
+    agencyId: "a_medina",
+    checkIn: -90,
+    checkOut: -85,
+    guests: 2,
+    rooms: 1,
+    status: "checked_out",
+    channel: "agency",
+    paidRate: 1,
+    createdAt: -120,
+  },
+  {
+    id: "b_1014",
+    ref: "VPY-2026-1014",
+    clientId: "c_dupont",
+    hotelId: "h_azur",
+    agencyId: "a_carthage",
+    checkIn: 2,
+    checkOut: 5,
+    guests: 1,
+    rooms: 1,
+    status: "confirmed",
+    channel: "agency",
+    paidRate: 1,
+    createdAt: -6,
+    notes: "Facture société demandée.",
+  },
+  {
+    id: "b_1015",
+    ref: "VPY-2026-1015",
+    clientId: "c_khemiri",
+    hotelId: "h_sousse",
+    checkIn: -10,
+    checkOut: -8,
+    guests: 2,
+    rooms: 1,
+    status: "cancelled",
+    paidRate: 0.3,
+    createdAt: -22,
+    cancel: { reason: "Report du déplacement professionnel.", refundRate: 0.5 },
+  },
+  {
+    id: "b_1016",
+    ref: "VPY-2026-1016",
+    clientId: "c_moreau",
+    hotelId: "h_medina",
+    agencyId: "a_carthage",
+    checkIn: -30,
+    checkOut: -27,
+    guests: 2,
+    rooms: 1,
+    status: "checked_out",
+    channel: "agency",
+    paidRate: 1,
+    createdAt: -55,
+  },
+  {
+    id: "b_1017",
+    ref: "VPY-2026-1017",
+    clientId: "c_farah",
+    hotelId: "h_sousse",
+    checkIn: 7,
+    checkOut: 9,
+    guests: 2,
+    rooms: 1,
+    status: "confirmed",
+    paidRate: 0.3,
+    createdAt: -5,
+  },
+  {
+    id: "b_1018",
+    ref: "VPY-2026-1018",
+    clientId: "c_lefevre",
+    hotelId: "h_yasmine",
+    agencyId: "a_sahara",
+    checkIn: 18,
+    checkOut: 21,
+    guests: 3,
+    rooms: 1,
+    status: "pending",
+    channel: "agency",
+    paidRate: 0,
+    createdAt: -1,
+  },
 ];
 
 const hotelById = new Map(hotels.map((hotel) => [hotel.id, hotel]));
@@ -436,8 +702,8 @@ const bookings: Booking[] = bookingSeeds.map((seed) => {
   const checkIn = day(seed.checkIn);
   const checkOut = day(seed.checkOut);
   const quote = quoteStay(hotel, checkIn, checkOut, seed.rooms);
-  const paid = Math.round(quote.total * (seed.paidRate ?? 0));
-  const refund = seed.cancel ? Math.round(paid * seed.cancel.refundRate) : 0;
+  const paid = roundMoney(quote.total * (seed.paidRate ?? 0));
+  const refund = seed.cancel ? roundMoney(paid * seed.cancel.refundRate) : 0;
   return {
     id: seed.id,
     reference: seed.ref,
@@ -453,12 +719,16 @@ const bookings: Booking[] = bookingSeeds.map((seed) => {
     subtotal: quote.subtotal,
     taxes: quote.taxes,
     total: quote.total,
-    paid: seed.status === "cancelled" ? refund : paid,
+    paid: seed.status === "cancelled" ? roundMoney(paid - refund) : paid,
     channel: seed.channel ?? (seed.agencyId ? "agency" : "direct"),
     notes: seed.notes ?? "",
     createdAt: stamp(seed.createdAt),
     cancellation: seed.cancel
-      ? { at: stamp(seed.createdAt + 2, 14), reason: seed.cancel.reason, refund }
+      ? {
+          at: stamp(seed.createdAt + 2, 14),
+          reason: seed.cancel.reason,
+          refund,
+        }
       : null,
   };
 });
@@ -468,28 +738,55 @@ function makePayments(): Payment[] {
   let index = 0;
 
   for (const booking of bookings) {
-    const amount = booking.paid;
+    const amount = roundMoney(
+      booking.paid + (booking.cancellation?.refund ?? 0),
+    );
     if (amount <= 0) continue;
     index += 1;
 
-    const createdOffset = daysBetween(toISODate(NOW), booking.createdAt.slice(0, 10));
+    const createdOffset = daysBetween(
+      toISODate(NOW),
+      booking.createdAt.slice(0, 10),
+    );
     const checkOutOffset = daysBetween(toISODate(NOW), booking.checkOut);
     let at = Math.min(-1, createdOffset + 2);
     if (booking.status === "checked_out") at = Math.min(-2, checkOutOffset - 1);
     if (booking.status === "checked_in") at = Math.min(-1, checkOutOffset - 4);
     if (booking.status === "cancelled") at = Math.min(-1, createdOffset + 2);
 
-    const methods: Payment["method"][] = ["card", "transfer", "card", "agency_credit"];
+    const methods: Payment["method"][] = [
+      "card",
+      "transfer",
+      "card",
+      "agency_credit",
+    ];
     payments.push({
       id: `p_${index}`,
       reference: `PAY-${booking.reference.slice(-4)}-${index}`,
       bookingId: booking.id,
       amount,
-      method: booking.agencyId ? "agency_credit" : methods[index % methods.length],
-      status: booking.status === "cancelled" ? "refunded" : "paid",
+      method: booking.agencyId
+        ? "agency_credit"
+        : methods[index % methods.length],
+      status: "paid",
       paidAt: stamp(at, 11),
-      note: booking.status === "cancelled" ? "Remboursement après annulation" : "",
+      note: "",
     });
+    if (booking.cancellation?.refund) {
+      index += 1;
+      payments.push({
+        id: `p_${index}`,
+        reference: `REF-${booking.reference.slice(-4)}-${index}`,
+        bookingId: booking.id,
+        amount: booking.cancellation.refund,
+        method: booking.agencyId
+          ? "agency_credit"
+          : methods[(index - 1) % methods.length],
+        status: "refunded",
+        paidAt: booking.cancellation.at,
+        note: "Remboursement après annulation",
+      });
+    }
   }
 
   return payments;
@@ -501,7 +798,12 @@ function makeInvoices(): Invoice[] {
   const invoices: Invoice[] = [];
   let counter = 0;
   for (const booking of bookings) {
-    if (booking.status === "pending" || booking.status === "cancelled" || booking.status === "no_show") continue;
+    if (
+      booking.status === "pending" ||
+      booking.status === "cancelled" ||
+      booking.status === "no_show"
+    )
+      continue;
     const hotel = hotelById.get(booking.hotelId);
     if (!hotel) continue;
     counter += 1;
@@ -515,10 +817,15 @@ function makeInvoices(): Invoice[] {
       },
     ];
     const totals = invoiceTotals(lines);
-    const createdOffset = daysBetween(toISODate(NOW), booking.createdAt.slice(0, 10));
+    const createdOffset = daysBetween(
+      toISODate(NOW),
+      booking.createdAt.slice(0, 10),
+    );
     const checkOutOffset = daysBetween(toISODate(NOW), booking.checkOut);
     const issuedOffset =
-      booking.status === "checked_out" ? Math.min(-2, checkOutOffset - 1) : Math.min(-1, createdOffset + 2);
+      booking.status === "checked_out"
+        ? Math.min(-2, checkOutOffset - 1)
+        : Math.min(-1, createdOffset + 2);
     const issuedAt = day(issuedOffset);
     const dueAt = toISODate(addDays(new Date(issuedAt), 15));
     const draft: Invoice = {
@@ -552,7 +859,10 @@ export function createSeedDatabase(): Database {
     hotels: hotels.map((hotel) => ({ ...hotel })),
     bookings: bookings.map((booking) => ({ ...booking })),
     payments: payments.map((payment) => ({ ...payment })),
-    invoices: invoices.map((invoice) => ({ ...invoice, lines: invoice.lines.map((line) => ({ ...line })) })),
+    invoices: invoices.map((invoice) => ({
+      ...invoice,
+      lines: invoice.lines.map((line) => ({ ...line })),
+    })),
     outbox: [],
   };
 }

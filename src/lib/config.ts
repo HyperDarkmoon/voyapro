@@ -16,8 +16,8 @@ export const COMPANY = {
 export const STORAGE_KEY = "voyapro.db.v1";
 export const DB_VERSION = 1;
 
-export const DEMO_USER = {
-  name: "Chedly Badri",
-  role: "Responsable opérations",
-  initials: "CB",
-};
+/** Shown when no account is signed in (local-only mode). */
+export const GUEST_PROFILE = {
+  name: "Visiteur",
+  role: "Mode local",
+} as const;

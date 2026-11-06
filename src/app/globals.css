@@ -89,6 +89,24 @@
     display: none;
   }
 
+  .sidebar-scroll {
+    scrollbar-width: thin;
+    scrollbar-color: rgb(11 31 42 / 0.16) transparent;
+  }
+
+  .sidebar-scroll::-webkit-scrollbar {
+    width: 6px;
+  }
+
+  .sidebar-scroll::-webkit-scrollbar-thumb {
+    background: rgb(11 31 42 / 0.16);
+    border-radius: 999px;
+  }
+
+  .sidebar-scroll::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
   .tabular {
     font-variant-numeric: tabular-nums;
     font-feature-settings: "tnum";
@@ -230,3 +248,143 @@
     border-radius: 0 !important;
   }
 }
+
+/* Landing page motion */
+@keyframes float-y {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-9px); }
+}
+
+@keyframes drift {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  50% { transform: translate3d(14px, -18px, 0) scale(1.06); }
+}
+
+@keyframes grow-bar {
+  from { transform: scaleY(0.05); }
+  to { transform: scaleY(1); }
+}
+
+@keyframes sheen {
+  from { transform: translateX(-120%); }
+  to { transform: translateX(220%); }
+}
+
+@keyframes pan-x {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+
+.reveal {
+  animation: slide-up 0.75s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation-timeline: view();
+  animation-range: entry 0% cover 26%;
+}
+
+.reveal-now {
+  animation: slide-up 0.75s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.hero-orb {
+  animation: drift 16s ease-in-out infinite;
+}
+
+.float-chip {
+  animation: float-y 6s ease-in-out infinite;
+}
+
+.grow-bar {
+  transform-origin: bottom;
+  animation: grow-bar 1.1s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.sheen {
+  position: relative;
+  overflow: hidden;
+}
+
+.sheen::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 45%;
+  background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.45), transparent);
+  animation: sheen 4.5s ease-in-out infinite;
+}
+
+.marquee-track {
+  animation: pan-x 28s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reveal,
+  .reveal-now,
+  .hero-orb,
+  .float-chip,
+  .grow-bar,
+  .sheen::after,
+  .marquee-track {
+    animation: none !important;
+  }
+}
+/* Public travel editorial */
+.landing-page { background:#fbfaf6; color:#153d38; }
+.landing-header { max-width:1320px; margin:auto; padding:24px 5%; display:flex; align-items:center; justify-content:space-between; gap:20px; }
+.landing-header a { transition:color .2s; }
+.landing-header nav a:hover { color:#14937c; }
+.landing-hero { max-width:1440px; margin:auto; display:grid; grid-template-columns:1fr 1fr; min-height:640px; }
+.landing-hero-copy { padding:75px 8% 45px 12%; align-self:center; }
+.landing-eyebrow { display:flex; align-items:center; gap:9px; font-size:10px; font-weight:600; letter-spacing:.19em; color:#5d7770; }
+.landing-hero h1 { margin:28px 0 22px; font-size:clamp(42px,4.7vw,72px); line-height:1.08; letter-spacing:-.065em; font-weight:500; }
+.landing-hero h1 span,.landing-cta-title span { color:#8a9b7e; }
+.landing-intro { max-width:430px; font-size:15px; line-height:1.9; color:#64756c; }
+.landing-mini-stats { display:flex; gap:28px; margin-top:55px; padding-top:25px; border-top:1px solid #dfe4d9; }
+.landing-mini-stats div { display:flex; flex-direction:column; gap:6px; }
+.landing-mini-stats strong { font-size:26px; font-weight:500; letter-spacing:-.05em; }
+.landing-mini-stats span { max-width:100px; font-size:10px; line-height:1.6; color:#6c7c73; }
+.landing-flight-scene { position:relative; isolation:isolate; overflow:hidden; border-radius:140px 0 0 0; margin:15px 22px 22px 0; min-height:590px; background:#aec4ce; }
+.landing-sky-photo { object-fit:cover; object-position:35% center; opacity:.65; animation:sky-drift 25s ease-in-out infinite alternate; }
+.landing-flight-shade { position:absolute; inset:0; background:linear-gradient(180deg,#b1d4df99,transparent 45%,#10394088); }
+.landing-flight-label { position:absolute; top:44px; right:30px; left:65px; display:flex; justify-content:space-between; gap:10px; color:#164439; font-size:9px; letter-spacing:.15em; }
+.landing-flight-path { position:absolute; inset:0; width:100%; height:100%; }
+.landing-airplane { position:absolute; width:112%; top:16%; left:-6%; animation:plane-cruise 8s ease-in-out infinite; filter:drop-shadow(0 25px 20px #16495b22); }
+.landing-boarding { position:absolute; bottom:72px; left:35px; width:250px; padding:22px; border:1px solid #ffffffbb; border-radius:16px; background:#fffcf3ed; box-shadow:0 15px 50px #113e4320; transform:rotate(-5deg); animation:boarding-float 7s ease-in-out infinite; }
+.landing-boarding strong { display:block; font-size:25px; font-weight:500; letter-spacing:-.04em; }
+.landing-boarding small { display:block; color:#819087; font-size:10px; }
+.boarding-line { display:grid; place-items:center; color:#226c5c; width:50px; border-bottom:1px dashed #aab9aa; padding-bottom:5px; }
+.landing-scene-caption { position:absolute; bottom:22px; right:24px; color:#fff; font-size:10px; letter-spacing:.08em; }
+.landing-ribbon { border-block:1px solid #dfe4d9; padding:24px 5%; display:flex; align-items:center; justify-content:center; gap:clamp(20px,3vw,50px); flex-wrap:wrap; color:#4f6c61; font-size:12px; }
+.landing-ribbon span:first-child { font-size:8px; letter-spacing:.15em; color:#8b9689; }
+.landing-section { max-width:1230px; margin:auto; padding:85px 5%; scroll-margin-top:30px; }
+.landing-section-heading { display:flex; justify-content:space-between; align-items:end; gap:30px; margin-bottom:35px; }
+.landing-section h2,.landing-umrah h2 { font-size:clamp(30px,3.5vw,46px); letter-spacing:-.05em; line-height:1.15; font-weight:500; margin-top:17px; }
+.landing-section-heading>p { color:#768175; font-size:13px; line-height:1.9; max-width:310px; }
+.landing-destinations { display:grid; grid-template-columns:repeat(3,1fr); gap:20px; }
+.landing-destination { position:relative; height:360px; overflow:hidden; border-radius:10px; background:#294a3c; }
+.landing-destination img { object-fit:cover; transition:transform .7s; }
+.landing-destination:hover img { transform:scale(1.05); }
+.landing-destination::after { content:''; position:absolute; inset:0; background:linear-gradient(transparent 30%,#102f2ccf); }
+.landing-destination-content { position:absolute; bottom:25px; left:24px; right:45px; color:#fff; z-index:1; }
+.landing-destination-content span { font-size:8px; letter-spacing:.2em; }
+.landing-destination-content h3 { font-size:22px; font-weight:500; letter-spacing:-.04em; margin:10px 0 7px; }
+.landing-destination-content p { font-size:11px; opacity:.75; }
+.landing-destination-arrow { position:absolute; right:18px; bottom:28px; z-index:1; color:#fff; }
+.landing-module { padding:28px; border:1px solid #dfe4d9; border-radius:12px; background:#f4f5ed; }
+.landing-module>div>span { color:#95a38e; font-size:11px; }
+.landing-module h3 { margin:35px 0 14px; font-size:19px; letter-spacing:-.03em; font-weight:500; }
+.landing-module p { color:#758071; font-size:12px; line-height:1.85; }
+.landing-umrah { margin:0 auto; max-width:1440px; display:grid; grid-template-columns:1fr 1fr; background:#123e36; color:#f8faed; }
+.landing-umrah-image { position:relative; min-height:400px; }
+.landing-umrah-image img { object-fit:cover; }
+.landing-umrah-copy { padding:60px 14%; }
+.landing-umrah-copy>p:not(:first-child) { margin-top:20px; font-size:13px; line-height:1.9; color:#b6c7b9; }
+.landing-cta-title { font-size:clamp(36px,4vw,52px)!important; }
+.landing-footer { max-width:1230px; margin:auto; border-top:1px solid #dfe4d9; padding:30px 5%; display:flex; align-items:center; justify-content:space-between; gap:22px; font-size:10px; color:#7e887b; }
+@keyframes plane-cruise { 0%,100% { transform:translate(-6px,7px) rotate(-2deg); } 50% { transform:translate(13px,-16px) rotate(1deg); } }
+@keyframes sky-drift { from { transform:scale(1.08) translateX(-1%); } to { transform:scale(1.16) translateX(2%); } }
+@keyframes boarding-float { 0%,100% { transform:rotate(-5deg) translateY(0); } 50% { transform:rotate(-3deg) translateY(-9px); } }
+@media(max-width:900px) { .landing-hero { grid-template-columns:1fr; } .landing-hero-copy { padding:45px 7%; } .landing-flight-scene { margin:0 5% 30px; min-height:480px; border-radius:80px 12px 12px 12px; } .landing-airplane { width:85%; left:8%; top:5%; } .landing-mini-stats { margin-top:30px; } }
+@media(max-width:640px) { .landing-header { padding:18px 5%; } .landing-hero-copy { padding-top:30px; } .landing-hero h1 { font-size:46px; } .landing-flight-scene { min-height:380px; } .landing-flight-label { left:35px; font-size:8px; } .landing-airplane { width:110%; left:-5%; top:12%; } .landing-boarding { width:215px; padding:16px; bottom:48px; left:25px; } .landing-boarding strong { font-size:21px; } .landing-section { padding:55px 6%; } .landing-section-heading { display:block; } .landing-section-heading>p { margin-top:20px; } .landing-destinations { grid-template-columns:1fr; } .landing-destination { height:320px; } .landing-umrah { grid-template-columns:1fr; } .landing-umrah-image { min-height:300px; } .landing-umrah-copy { padding:40px 7%; } .landing-footer { flex-wrap:wrap; } }
+@media(prefers-reduced-motion:reduce) { .landing-page *, .landing-page *::before, .landing-page *::after { animation:none!important; transition:none!important; } }
+.landing-header-cta { display:block; flex-shrink:0; white-space:nowrap; }
+@media(max-width:640px) { .landing-header-cta, .landing-mini-stats { display:none; } .landing-hero-copy { padding-bottom:30px; } }

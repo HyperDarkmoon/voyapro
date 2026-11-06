@@ -1,7 +1,13 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  output: "standalone",
   reactStrictMode: true,
+  // Bound build workers so Docker rebuilds fit smaller local machines.
+  experimental: { cpus: 2 },
+  // Docker validates generated types before compilation, in a separate process.
+  // Ordinary builds continue to run Next's integrated type check.
+  typescript: { ignoreBuildErrors: process.env.VOYAPRO_TYPES_CHECKED === "1" },
   turbopack: {
     rules: {
       "*.css": {

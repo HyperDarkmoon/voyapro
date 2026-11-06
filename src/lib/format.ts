@@ -1,28 +1,34 @@
+import { getLocale, t } from "./locale";
 import type { ID, ISODate, ISODateTime } from "./types";
 
 export const CURRENCY = "TND";
 export const LOCALE = "fr-FR";
-
-const money = new Intl.NumberFormat(LOCALE, {
-  style: "currency",
-  currency: CURRENCY,
-  maximumFractionDigits: 0,
-});
-
-const moneyPrecise = new Intl.NumberFormat(LOCALE, {
-  style: "currency",
-  currency: CURRENCY,
-  minimumFractionDigits: 2,
-});
-
-const decimal = new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 1 });
-
-export function formatMoney(value: number, precise = false): string {
-  return (precise ? moneyPrecise : money).format(Number.isFinite(value) ? value : 0);
+export const BUSINESS_TIME_ZONE = "Africa/Tunis";
+export function businessDate(value: string): string {
+  if (value.length === 10) return value;
+  const date = new Date(value);
+  return Number.isNaN(date.getTime())
+    ? ""
+    : new Intl.DateTimeFormat("en-CA", {
+        timeZone: BUSINESS_TIME_ZONE,
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+      }).format(date);
 }
 
+export function formatMoney(value: number, precise = false): string {
+  return new Intl.NumberFormat(getLocale(), {
+    style: "currency",
+    currency: CURRENCY,
+    minimumFractionDigits: precise ? 3 : 0,
+    maximumFractionDigits: 3,
+  }).format(Number.isFinite(value) ? value : 0);
+}
 export function formatNumber(value: number): string {
-  return decimal.format(Number.isFinite(value) ? value : 0);
+  return new Intl.NumberFormat(getLocale(), {
+    maximumFractionDigits: 1,
+  }).format(Number.isFinite(value) ? value : 0);
 }
 
 export function formatPercent(value: number, digits = 0): string {
@@ -54,8 +60,11 @@ export function daysBetween(from: ISODate, to: ISODate): number {
 }
 
 /** Human readable date: "mar. 22 oct." */
-export function formatDate(value: ISODate | ISODateTime, withYear = false): string {
-  return new Intl.DateTimeFormat(LOCALE, {
+export function formatDate(
+  value: ISODate | ISODateTime,
+  withYear = false,
+): string {
+  return new Intl.DateTimeFormat(getLocale(), {
     weekday: "short",
     day: "numeric",
     month: "short",
@@ -64,7 +73,7 @@ export function formatDate(value: ISODate | ISODateTime, withYear = false): stri
 }
 
 export function formatLongDate(value: ISODate | ISODateTime): string {
-  return new Intl.DateTimeFormat(LOCALE, {
+  return new Intl.DateTimeFormat(getLocale(), {
     weekday: "long",
     day: "numeric",
     month: "long",
@@ -73,7 +82,7 @@ export function formatLongDate(value: ISODate | ISODateTime): string {
 }
 
 export function formatDateTime(value: ISODateTime): string {
-  return new Intl.DateTimeFormat(LOCALE, {
+  return new Intl.DateTimeFormat(getLocale(), {
     day: "numeric",
     month: "short",
     hour: "2-digit",
@@ -83,9 +92,9 @@ export function formatDateTime(value: ISODateTime): string {
 
 export function relativeDays(value: ISODate, today = new Date()): string {
   const diff = daysBetween(toISODate(today), value);
-  if (diff === 0) return "Aujourd’hui";
-  if (diff === 1) return "Demain";
-  if (diff === -1) return "Hier";
+  if (diff === 0) return t("Aujourd’hui");
+  if (diff === 1) return t("Demain");
+  if (diff === -1) return t("Hier");
   if (diff > 1) return `Dans ${diff} jours`;
   return `Il y a ${Math.abs(diff)} jours`;
 }
@@ -94,12 +103,18 @@ export function initials(first: string, last: string): string {
   return `${first.charAt(0)}${last.charAt(0)}`.toUpperCase();
 }
 
-export function plural(count: number, singular: string, pluralForm = `${singular}s`): string {
+export function plural(
+  count: number,
+  singular: string,
+  pluralForm = `${singular}s`,
+): string {
   return `${count} ${count > 1 ? pluralForm : singular}`;
 }
 
 export function nightsLabel(nights: number): string {
-  return `${nights} nuit${nights > 1 ? "s" : ""}`;
+  return getLocale() === "en-GB"
+    ? `${nights} night${nights === 1 ? "" : "s"}`
+    : `${nights} nuit${nights > 1 ? "s" : ""}`;
 }
 
 export function uid(prefix: string): ID {
