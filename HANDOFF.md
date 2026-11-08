@@ -1,186 +1,62 @@
-# VoyaPro — Handoff
+# VoyaPro handoff
 
-> **3 November 2026:** Finance/data-integrity audit, expenses, internal staff Umrah dossiers, FR/EN interface and verified Gemini fallback. See [audit notes](docs/AUDIT_FINANCE_I18N.md) for behaviour, validation and remaining limits.
+Updated 8 November 2026. Day-to-day development is on `dev`. The Vercel run book records `master` as the production branch, with `dev` pushes creating previews. [Deployment details](docs/VERCEL.md)
 
-> **2 November 2026 handoff:** see [Offline workspace and Umrah companion](docs/OFFLINE_AND_UMRAH.md). The new canonical Mongo collection is `workspace_snapshots`; include it in backups. Automatic sync replaces the simulated replay. The production offline client creation → reconnect → server persistence path was verified. The older snapshot below is retained for historical setup context.
+## Run the app
 
-**Last updated:** 31 October 2026
-**Branch:** `dev` — four commits ahead of `origin/dev` (`4864523`): docs, logout, landing, Umrah
-**Stack:** Next.js 16 (App Router, Turbopack) · TypeScript · Tailwind 4 · MongoDB 7 · Docker Compose
+On Windows, open Docker Desktop and run this from the repository:
 
-This document is the short path for someone picking the project up. The long references are
-[`README.md`](README.md) (how it works), [`docs/BLUEPRINT.md`](docs/BLUEPRINT.md) (French functional
-spec), [`docs/BACKEND_PLAN.md`](docs/BACKEND_PLAN.md) (backend decisions) and
-[`docs/USER_STORIES.md`](docs/USER_STORIES.md) (epics and backlog).
+```powershell
+.\scripts\rebuild.ps1
+```
 
----
+The rebuild script expects an existing `.env`, builds images before updating containers, and waits for the stack to become healthy. It preserves the MongoDB volume and configuration. For a fresh checkout, copy `.env.example` to `.env` first and configure the values you need. The default ports are app 3000, MongoDB 27017 and Mongo Express 8081.
 
-## 1. Where the product stands
+For host development, run `npm ci` and `npm run dev`. To test the service worker, use `npm run build` and `npm start`, or the Docker build. Open the production build online and wait for the service worker to activate before testing a disconnect. [Offline setup and recovery](docs/OFFLINE_AND_UMRAH.md)
 
-| Area | State |
+## Where the important pieces live
+
+| Area | Implementation |
 | --- | --- |
-| Local-first domain (bookings, hotels, clients, agencies, finance) | ✅ Working, editable offline, persisted in `localStorage` |
-| Accounts (register / login / JWT cookie / roles / logout) | ✅ Working — `/settings`, sidebar account row and mobile “Plus” sheet |
-| Mongo persistence | ✅ Explicit snapshot push / restore from Settings |
-| Stripe Checkout | ✅ Hosted session from Finance → Encaisser, return-flow confirmation, server-side reconciliation, optional webhook |
-| Gemini copilot | ✅ `gemini-3.1-flash-lite`, anonymised aggregates, local fallback |
-| Daily briefing | ✅ Local by default, optional rewrite by Groq/OpenAI with tokenised PII |
-| MiniLM hotel recommendation | ✅ In-browser embeddings, filtered by real availability |
-| PWA / offline | ✅ Installable, service worker, offline page |
-| Umrah | ✅ Preparation screen: Hijri, prayer times Makkah/Madinah, qibla, persisted checklist, offline cache. Departures/pilgrim files are still roadmap — see `docs/UMRAH.md` |
+| Workspace | `src/lib/store.ts` writes locally, queues edits and syncs through `POST /api/sync/auto`. `src/lib/sync-merge.ts` handles the three-way merge. |
+| Persistence | `src/lib/server/repository.ts` uses revisioned `workspace_snapshots`. Back up that collection and `users`. |
+| Finance | `src/features/finance` contains expenses, date-filtered charts and CSVs, receivables aging, payment entry and invoices. `src/lib/finance.ts` calculates ledger totals. |
+| Stripe | `src/app/api/payments/checkout` creates and retrieves Checkout sessions. `src/lib/server/payments/stripe.ts` shares reconciliation between the return route and signed webhook. |
+| Umrah | `src/features/umrah` contains staff dossiers, guide, preparation, itinerary and discovery. `src/lib/umrah-copilot.ts` answers client/status questions locally. |
+| Language | `src/lib/locale.ts` and `src/lib/locales/en.json` provide French/English switching. |
+| Offline PWA | `/offline-app` bundles local business views. `public/sw.js` serves it for offline navigation. Local standalone and Vercel builds stamp the worker cache version. |
+| Portals (planned) | Multi-role portals, Umrah badge with QR and pilgrim/guide chat rooms — plan only, no code yet. See `docs/ROLES_PORTALS_PLAN.md`. |
 
-Recent work (newest first):
+## Operational details
 
-```
-feat(umrah): add the preparation screen with cached prayer times
-b3a8e87 feat(landing): animate the landing page with local SVG destinations
-475972f feat(shell): add logout to the sidebar and mobile sheet
-d7b91c3 docs: add handoff run book and Umrah API research
-4864523 fix(bookings): only recommend hotels with free rooms for the dates
-a06ca5f fix(ai): authenticate and anonymise the daily briefing
-f356077 fix(ai): default to gemini-3.1-flash-lite, the id that answers in time
-```
+- **Sync.** Signed-in workspaces upload pending edits after changes, on reconnect and while the app stays open. HTTP 409 means a conflict or invalid merged snapshot. Export local data before restoring a conflicting server copy. Admin Push replaces the remote workspace.
+- **Demo card payments.** Keep `STRIPE_CURRENCY` set to the demo account's presentment currency, such as EUR. Finance displays and records TND. Checkout uses the same numeric amount at Stripe's currency precision and saves the original TND amount in metadata. The return route and webhook reconcile by Checkout session ID. The demo mapping has no exchange rate.
+- **Copilot.** Umrah client identity, recorded dossier/visa/permit status and linked balances come from the browser workspace. Gemini handles aggregate questions with known identifiers masked and can retry the configured fallback model. `GEMINI_MODEL` and `GEMINI_FALLBACK_MODEL` control model selection.
+- **Umrah.** Staff create dossiers for existing clients. The dossier tracks package, dates, travellers, hotels and staff-entered visa/permit status. An optional booking link connects Finance. Official permit applications happen through Nusuk.
+- **Configuration.** Use `.env` locally and Vercel environment variables for hosted builds. Keep secrets in those environments. Compose uses the Docker service hostname for MongoDB. If a Windows Mongo service occupies port 27017, choose a different `MONGO_PORT` for host tools. [Vercel and Atlas run book](docs/VERCEL.md)
 
----
+## Hosting (live)
 
-## 2. Run it
+- **Production URL:** <https://voyapro.vercel.app> — Vercel project `hyperdarkmoons-projects/voyapro`, region `iad1`, Node 26.x. The GitHub production branch is `master`; pushes to `dev` create preview deployments.
+- **Database:** MongoDB Atlas project `voyapro`, cluster `voyapro` (AWS `eu-west-3`, M0 free tier), DB user `voyapro-app`, network allowlist `0.0.0.0/0`.
+- **Environment:** `AUTH_SECRET`, `AUTH_COOKIE_SECURE=true`, `APP_URL=https://voyapro.vercel.app`, `MONGODB_URI` (Atlas), `MONGODB_DB=voyapro`, `AUTO_SEED=false`, `DEFAULT_ADMIN_*` (admin `admin@voyapro.tn`), `STRIPE_SECRET_KEY`, `STRIPE_CURRENCY=eur`, `GEMINI_API_KEY`, `GROQ_API_KEY`. `STRIPE_WEBHOOK_SECRET` is intentionally unset — the webhook route answers `503` until the endpoint is configured in the Stripe dashboard.
+- **Service worker:** `public/sw.js` is stamped in `prebuild` with the deployment id (`vercel.json` pins the build command to `npm run build`); the served version is `voyapro-v4-dpl_…`.
+- **Seeded data:** 12 clients, 5 agencies, 7 hotels, 18 bookings, 17 payments, 12 invoices (71 records).
+- **Secrets** live only in Vercel and in the git-ignored `.env.deploy` file on the developer machine; nothing sensitive is committed.
 
-```powershell
-# Full stack (app :3000, Mongo :27017, Mongo Express :8081)
-Copy-Item .env.example .env      # then fill the keys you need
-docker compose up -d --build
-```
-
-Host-side development instead of Docker:
+## Verification and open items
 
 ```powershell
-npm ci
-npm run dev            # http://localhost:3000
 npm run typecheck
 npm run lint
-npm run build
+npm run test:offline
+node scripts/verify-business.cjs
+node scripts/verify-umrah-copilot.cjs
+node scripts/verify-finance-charts.cjs
+node scripts/verify-stripe-demo.cjs
+node scripts/verify-localization.cjs
 ```
 
-Deploying to Vercel (app on serverless functions, database on MongoDB Atlas) is covered by
-[`docs/VERCEL.md`](docs/VERCEL.md): Atlas setup, environment variables, Stripe webhook,
-service-worker stamping per deploy and preview-database isolation.
+Docker runs type generation, TypeScript, lint and regressions before compilation. The Stripe regression uses fixtures for the configured-currency Checkout, exact TND reconciliation and duplicate delivery. A fresh Docker rebuild and browser checkout test remain pending after the local Docker interruptions.
 
-### Accounts
-
-| Account | Credentials |
-| --- | --- |
-| Default admin | `admin@admin.com` / `admin` |
-| Demo user | `demo@voyapro.tn` / `demo1234` (if seeded) |
-| Mongo Express | `admin` / `voyapro_admin` |
-
-### Database
-
-- Compose publishes Mongo on `MONGO_PORT` (default `27017`).
-- **Known conflict:** a locally installed Windows *MongoDB 8.2* service also listens on
-  `127.0.0.1:27017`. Compass and host-side tools then reach the wrong server and fail auth.
-  Use `mongodb://voyapro:voyapro_dev@[::1]:27017/voyapro?authSource=admin`, or stop the Windows
-  service (`Stop-Service MongoDB`), or change `MONGO_PORT` to `27018`.
-- Root credentials: `voyapro` / `voyapro_dev` (from `.env`).
-
----
-
-## 3. Environment
-
-`.env` is git-ignored. Never commit real keys.
-
-| Variable | Meaning |
-| --- | --- |
-| `AUTH_SECRET` | JWT signing key — replace the dev fallback |
-| `MONGODB_URI`, `MONGODB_DB` | Mongo connection (Compose overrides the host) |
-| `DEFAULT_ADMIN_*` | First-run admin |
-| `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_CURRENCY` | Cards. Keys and webhook secret are empty in Git |
-| `APP_URL` | Checkout success/cancel base URL |
-| `GEMINI_API_KEY`, `GEMINI_MODEL` | Copilot. Model default: `gemini-3.1-flash-lite` |
-| `GROQ_API_KEY`, `OPENAI_API_KEY` | Optional daily-briefing rewrite (Groq wins) |
-
-Two practical notes:
-
-1. `docker compose` forwards `GROQ_API_KEY` from the **Windows user environment** if it exists, even
-   when it is not in `.env`. That is why the briefing may answer `source: "model"` on a machine where
-   `.env` only lists Gemini.
-2. Stripe is a French test account with `charges_enabled=false`: creating sessions in **EUR** works,
-   **TND is rejected** (`Invalid currency: tnd`). A real card payment has not been completed.
-
----
-
-## 4. What is verified
-
-- `npm run typecheck`, `npm run lint`, `npm run build` clean on `dev`.
-- Docker image builds and starts (`/api/health` 200), Mongo healthy, demo seed present.
-- Gemini: `POST /api/ai/ask` → **200**, `source=gemini`, 2–3 s; UI badge “Gemini · agrégats”;
-  `gemini-3.1-flash-lite` measured at 1.9–5.4 s from inside the container (the 12 s timeout holds).
-- Briefing: anonymous `POST /api/reservations/briefing` → **401**; signed-in → 200, five lines;
-  names/references/amounts tokenised before the provider call; token and digit drift rejected.
-- MiniLM recommendation: browser download, three scored hotels, budget and availability respected.
-- Stripe: session creation tested with test keys; success-return confirmation tested with a mocked
-  API and with the real session id; replay is idempotent.
-- Logout: sidebar icon and mobile “Plus” sheet both clear the session (`/api/auth/me` → `user: null`),
-  show the toast and land on `/`.
-- Landing: hero orbs, marquee, three SVG destination cards, scroll reveal opacity 0 → 1, reduced-motion
-  respected, zero console errors.
-- Umrah: `/api/umrah/times` → `source=aladhan` (Fajr 05:06, Hijri 20 Joumada al-oula 1448); checklist
-  toggles persist in `localStorage` and survive reload; the container serves `/umrah` with no console
-  errors, even with the service worker cache cleared first.
-
----
-
-## 5. Architecture in one screen
-
-```
-src/app/                 routes (pages + route handlers)
-  api/ai/ask             Gemini copilot
-  api/reservations/briefing   daily briefing (session, rate-limited)
-  api/payments/checkout  Stripe session create/retrieve
-  api/webhooks/stripe    signed webhook
-src/lib/store.ts         local-first domain store + sync
-src/lib/domain.ts        business rules (availability, pricing, statuses)
-src/lib/api.ts           client HTTP helpers (ApiError, Stripe, copilot)
-src/lib/server/          server-only: auth, repository, Stripe, AI
-src/features/            screens and feature components
-src/components/          shell, UI kit, PWA, auth provider
-```
-
-Local-first rule: **domain writes happen in the browser**; the server is used for accounts, the
-snapshot (`/api/sync`), Stripe and AI. Keep that boundary when adding features.
-
----
-
-## 6. Conventions and guardrails
-
-- French UI, TND, mobile-first, offline-first. Do not add a network round-trip to a domain write.
-- Every AI call keeps the local fallback and never receives names, emails, phones or booking refs.
-- Server routes: `requireUser()` + rate limit when they cost money or call a model.
-- One topic per commit, conventional messages (`feat(area): …`, `fix(area): …`, `docs: …`).
-- No secrets in Git; `.env` stays ignored.
-- Verify with `typecheck`, `lint`, `build`, then the Docker stack and a browser pass.
-
----
-
-## 7. Next tasks (in order)
-
-1. **Umrah departures** — implement the `UmrahDeparture` / `Pilgrim` model from `docs/UMRAH.md`
-   in the local store (capacity, room types, passport expiry), then link each departure to bookings.
-2. **Pilgrim documents** — visa/Nusuk/permit status, expiry alerts, rooming list, printable dossier.
-3. **Umrah programme** — ziyarat stops, transport, pricing per room type, agency commission.
-4. **Backlog** — password reset/change, invoice PDF, per-user rate-limit store, Stripe webhook secret
-   in production, E2E tests.
-
----
-
-## 8. Gotchas that cost time
-
-| Symptom | Cause / fix |
-| --- | --- |
-| Compass “Authentication failed” | Windows MongoDB on `127.0.0.1:27017`; use `[::1]` or stop the service |
-| `POST /api/ai/ask` 502 + timeout | Wrong/overloaded model; use `gemini-3.1-flash-lite` |
-| Copilot `503` | `GEMINI_API_KEY` not passed to the container |
-| Stripe `Invalid currency: tnd` | French test account; set `STRIPE_CURRENCY=eur` |
-| Webhook `503` | `STRIPE_WEBHOOK_SECRET` empty (expected locally) |
-| Briefing answers `source: "local"` | No `GROQ_API_KEY`/`OPENAI_API_KEY`, or the model drifted from the tokens |
-| MiniLM first run is slow | One-time model download from Hugging Face; cached afterwards |
-| Umrah times unavailable | Aladhan unreachable and no cached payload yet; Hijri and qibla still work offline |
+The earlier audit flagged two historical cancelled demo bookings with inconsistent balances. Review them before changing ledger records. Invoice issuer details are still demo values in `src/lib/config.ts`. The hotel-module PR was reviewed separately and remains outside this handoff's shipped feature list. [Audit and remaining limits](docs/AUDIT_FINANCE_I18N.md)
