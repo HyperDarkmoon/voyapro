@@ -1,5 +1,7 @@
 # VoyaPro — backend plan (phase 1)
 
+> Historical design snapshot. For the current persistence and sync model, see [Offline workspace and Umrah companion](OFFLINE_AND_UMRAH.md).
+
 > Status: **24 October 2026**, `dev`. Phase 1 is implemented, built and smoke-tested
 > against the Docker stack. Payments and Gemini stay optional: the app works
 > without either key.

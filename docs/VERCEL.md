@@ -184,7 +184,7 @@ collection is empty; it is a no-op once an account exists.
 | --- | --- |
 | `STRIPE_SECRET_KEY` | `sk_live_…` or `sk_test_…`. Empty disables hosted checkout (manual payments keep working). |
 | `STRIPE_WEBHOOK_SECRET` | `whsec_…` from the endpoint created in [§8](#8-stripe-webhook). |
-| `STRIPE_CURRENCY` | `tnd` by default. TND is a 3-decimal currency; the code maps amounts accordingly. Test with your Stripe account's supported presentment currency (EUR is known to work in the FR test account; TND is rejected by Stripe). |
+| `STRIPE_CURRENCY` | Checkout presentment currency. Keep the demo account's configured currency, such as `eur`. Finance uses TND, and Checkout metadata preserves the original ledger amount. The demo maps the numeric amount at the configured currency's precision. |
 
 ### AI (optional)
 

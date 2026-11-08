@@ -1,14 +1,10 @@
 # VoyaPro
 
-> **3 November 2026:** Finance/data-integrity audit, expenses, internal staff Umrah dossiers, FR/EN interface and verified Gemini fallback. See [audit notes](docs/AUDIT_FINANCE_I18N.md) for behaviour, validation and remaining limits.
+VoyaPro is a French/English travel agency workspace for reservations, hotels, clients, B2B agencies, finances and staff-managed Umrah dossiers. The browser stores edits locally and automatically syncs them to MongoDB for signed-in users when the connection is available.
 
-> **Update — 2 November 2026:** redesigned photographic landing page with animated aircraft; full precached offline workspace; real automatic sync with conflict detection; expanded Umrah guide, counters, itinerary, weather and Quran reading. Read [Offline workspace and Umrah companion](docs/OFFLINE_AND_UMRAH.md) for the current architecture, migration, verification and online-only boundaries. The 31 October snapshot below describes the preceding release; its explicit-only sync and per-collection storage descriptions are historical.
+The November release includes a photo-led landing page with an animated aircraft, an installable offline workspace, interactive Finance charts and a copilot that looks up Umrah clients and their dossier statuses directly from the workspace. See the [offline architecture](docs/OFFLINE_AND_UMRAH.md) and [Finance, language and copilot audit](docs/AUDIT_FINANCE_I18N.md).
 
-**Travel operations, under control** — a mobile-first PWA for bookings, hotels, clients, B2B agencies, payments and invoices, with a local analytics copilot, an optional Gemini layer, an optional Stripe checkout, and full offline mode.
-
-> **Status snapshot — 31 October 2026.** Everything described in [What works today](#1-what-works-today) is implemented and manually verified against the Docker stack. Stripe Checkout was exercised with a real test-mode session (EUR; the French test account rejects TND). Gemini was verified live from the container with `gemini-3.1-flash-lite`. The optional daily-briefing rewrite was verified live through Groq; it needs no key to work locally.
->
-> **The product is local-first by design.** Domain edits happen in the browser (`localStorage`); MongoDB receives an explicit snapshot through **Push**/**Restore**. Finance can start a server-side Stripe Checkout for a booking and reconciles the result locally. The other per-collection CRUD and seed routes are not called by the UI; they exist for automation, integrations and the next persistence phase.
+Local development uses Docker Compose. The hosted deployment uses Vercel and MongoDB Atlas. See the [hosting run book](docs/VERCEL.md) for the recorded production URL, branch and deployment details.
 
 **Documentation**
 
@@ -20,6 +16,7 @@
 | [`docs/BACKEND_PLAN.md`](docs/BACKEND_PLAN.md) | Backend decisions: auth, workspaces, Stripe, Gemini |
 | [`docs/UMRAH.md`](docs/UMRAH.md) | Umrah module: APIs, data model, flows |
 | [`docs/VERCEL.md`](docs/VERCEL.md) | Hosting run book: MongoDB Atlas, environment variables, Stripe webhook, PWA stamping, previews, rollback |
+| [`docs/ROLES_PORTALS_PLAN.md`](docs/ROLES_PORTALS_PLAN.md) | Plan: multi-role portals, Umrah badge with QR, pilgrim/guide chat rooms (documentation only) |
 
 ---
 
@@ -55,14 +52,14 @@
 | **Hotels** | Catalogue CRUD, archive/reactivate, capacity guard, search/filter, live availability, occupancy forecast, revenue stats, price advice display | Browser |
 | **Clients** | CRUD, unique email, delete guard, stay history, nights/spend stats, search/filter | Browser |
 | **B2B agencies** | CRUD, 0–50 % commission guard, activation requires a contract date, suspend/reactivate, delete guard, volumes/revenue/commission stats, attached clients and bookings | Browser |
-| **Finance** | Payments list, invoice list, search, record payment (cash, transfer, agency credit or hosted Stripe Checkout), mark invoice paid/sent/cancelled, overdue status, printable invoice, VAT summary | Browser + optional Stripe |
-| **Copilot** | Offline heuristics (forecasts, pricing, cancellation risk, business insights, Q&A) plus optional Gemini enrichment with local fallback | Browser + optional Gemini |
+| **Finance** | Payments, printable invoices, expense CRUD, date-filtered cash flow, expense categories, receivables aging and CSV exports | Browser + MongoDB + optional Stripe |
+| **Copilot** | Offline analytics, forecasts and private Umrah client/status lookups, with optional Gemini for aggregate questions | Browser + optional Gemini |
 | **Daily briefing** | Five priority actions rebuilt server-side from the workspace; local by default, optional anonymised rewrite through Groq/OpenAI | Browser + optional model |
-| **Umrah** | Hijri date (Umm al-Qura), prayer times for Makkah and Madinah, qibla from the device or Tunis, persisted rites/documents checklist, cached for offline use | Browser + Aladhan |
+| **Umrah** | Staff-managed client dossiers, virtual rite guide and counters, prayer times, weather, Quran readings, checklist and itinerary | Browser + MongoDB + public APIs |
 | **Accounts** | Register, login, logout, current user, 7-day JWT cookie, scrypt hashes, default admin seeding, admin/operations roles | MongoDB `users` |
 | **Backend persistence** | Health check, full snapshot read, admin snapshot push, admin/API-token seed reset, tenant-scoped CRUD | MongoDB |
 | **Payments** | Stripe Checkout session for a booking balance, started from Finance → Encaisser; status retrieval and local reconciliation on return; optional signed webhook | Stripe + MongoDB + Browser |
-| **PWA** | Installable manifest, shortcuts, service worker, precached shell, full-screen offline page, update flow | Browser |
+| **PWA** | Installable manifest, service worker, precached workspace and offline detail links | Browser |
 | **Launch** | Docker Compose stack (app + MongoDB + Mongo Express), one-command Windows/macOS/Linux scripts, automatic first-run seed | Docker |
 
 ### 1.2 Public site and onboarding
@@ -71,7 +68,7 @@
 - `/register` creates an account (name, unique email, password ≥ 8 characters with a letter and a digit), starts a session and redirects into the app.
 - `/login` verifies credentials and starts a session.
 - `/settings` shows the account panel, session state, PWA controls, local data counters, JSON export, cache clearing, demo reset and the backend panel. **Logout is also available from the sidebar account row and the mobile “Plus” sheet.**
-- `/umrah` is the Omra preparation screen: Hijri date, prayer times for Makkah and Madinah, qibla and the pilgrim checklist. It is reachable from the **Omra** navigation entry.
+- `/umrah` opens staff dossiers, the virtual guide, preparation, itinerary and discovery. Staff register existing clients and track their visa and permit statuses.
 - No password change, password reset or email verification endpoint exists yet (see [TODOs](#12-known-limitations-and-todos)).
 
 ### 1.3 Dashboard
@@ -121,6 +118,9 @@
 
 ### 1.8 Finance (`/finance`)
 
+- Date filters control the cash-flow chart and expense breakdown. Hover, tap or focus a chart point to read exact amounts, or open the data table.
+- Current receivables aging is independent of the selected flow dates. Agency credit is shown separately from cash receipts. Export payments, invoices and expenses as CSV.
+
 - Tabs for payments and invoices, with search across references, clients and bookings.
 - Record a payment against an open booking: amount, method (card, cash, transfer, agency credit), note; overpayment is refused.
 - A fully paid `pending` booking becomes `confirmed` automatically.
@@ -131,12 +131,14 @@
 
 ### 1.9 Copilot (`/assistant`)
 
+- Ask who your Umrah clients are, what their dossier statuses are, or follow up about a visa, permit or linked payment. The assistant reads the current browser workspace.
+
 - Fully local chat over the workspace: revenue, occupancy, pending bookings, unpaid invoices, recommended price, cancellation risk, priority insights.
 - 7/30-day occupancy and revenue outlooks.
 - Price advisor per hotel with factors and confidence; applying it updates the hotel's base price.
 - When `GEMINI_API_KEY` is set **and** the user is signed in, `POST /api/ai/ask` answers from anonymised aggregates. Answers are labelled `Gemini · agrégats` or `Local · hors ligne`.
-- Any Gemini failure (not configured, rate-limited, timeout, upstream error) silently falls back to the local answer.
-- Only aggregates leave the deployment: no client name, email, phone, notes or booking reference.
+- Gemini can retry the configured fallback model on provider errors. The UI shows the local answer and its fallback reason if Gemini is unavailable.
+- Gemini receives workspace aggregates and the question with known identifiers masked. Umrah client names, dossier statuses and linked balances are looked up directly in the browser.
 
 ### 1.10 Settings and data (`/settings`)
 
@@ -151,7 +153,7 @@
 - MongoDB connection with a cached client and 5 s server-selection timeout.
 - Tenant-scoped indexes and queries; every account and document has a `tenantId`.
 - Startup auto-seed of the default workspace when all domain collections are empty.
-- Explicit last-write-wins snapshot push/restore.
+- Automatic three-way snapshot sync with conflict detection. Settings retains admin Push and signed-in Restore for manual recovery.
 - Per-collection CRUD with Zod validation.
 - Health endpoint that hides collection counts from anonymous callers.
 - Optional Stripe and Gemini features advertised through `/api/health`.
@@ -161,7 +163,7 @@
 - Installable manifest with 192/512/maskable icons and shortcuts.
 - One-click install from the dashboard/Settings card, with a platform-aware help sheet when the native prompt is unavailable.
 - Hand-written service worker: network-first navigation/RSC, stale-while-revalidate assets, precached shell and `/offline`.
-- Full-screen offline experience with connection state, local snapshot, quick links and sync queue.
+- Precached `/offline-app` renders the workspace at the requested URL, including previously unvisited record detail and edit URLs.
 - Windows PowerShell and macOS/Linux launch/stop scripts, Docker healthchecks, automatic `.env` creation.
 - MongoDB, Mongo Express and the Next.js app (UI + API) start together; the app container serves both.
 
@@ -183,7 +185,7 @@ npm install
 npm run dev
 ```
 
-Open <http://localhost:3000>. The app works without MongoDB or an account. The backend panel reports MongoDB as offline, and the copilot stays fully local.
+Open <http://localhost:3000>. The app can run in local demo mode without MongoDB or an account. The backend panel reports MongoDB as offline, and the copilot stays fully local.
 
 ### 2.2 App + local MongoDB
 
@@ -229,6 +231,14 @@ If port `3000` is busy, set `APP_PORT=3001` in `.env` and restart Compose. The a
 
 ### 2.4 One-command launch scripts
 
+For an existing Windows setup, open Docker Desktop and run:
+
+```powershell
+.\scripts\rebuild.ps1
+```
+
+This builds the images before updating the stack and waits for service health checks. It preserves MongoDB volumes and `.env`. Use `-NoCache` for a clean image build or `-WaitTimeout 300` for more startup time.
+
 The scripts check Docker, start Docker Desktop when possible, copy `.env.example` to `.env` on first run, build and start all services, wait for `/api/health`, then print the URLs and optionally open the browser.
 
 **Windows (PowerShell 5.1+):**
@@ -262,6 +272,7 @@ The scripts honor `APP_PORT`, `MONGO_PORT`, `MONGO_EXPRESS_PORT` and the credent
 | Command | Purpose |
 | --- | --- |
 | `npm run dev` | Next.js development server (service worker disabled) |
+| `npm run prebuild` | Stamps `public/sw.js` with the deployment id on Vercel (no-op locally) |
 | `npm run build` | Production build, then `postbuild` copies `public/` and static assets into `.next/standalone` |
 | `npm start` | Serve the standalone bundle (required to test the service worker) |
 | `npm run lint` | ESLint |
@@ -368,7 +379,7 @@ Browser (local source of truth)                Next.js 16 route handlers
                                                  │ users, clients, agencies,    │
                                                  │ hotels, bookings, payments,  │
                                                  │ invoices, outbox,            │
-                                                 │ webhook_events               │
+                                                 │ workspace_snapshots          │
                                                  └──────────────────────────────┘
 ```
 
@@ -383,33 +394,21 @@ UI → business action → validation → immutable mutation
 
 - State is read with `useSyncExternalStore`.
 - Store functions return `Result<T>`: `{ ok: true, data }` or `{ ok: false, error }`.
-- The outbox is a **local journal**. When connectivity returns, `flushOutbox()` marks entries as `synced`; it does **not** replay writes to MongoDB. Server persistence happens only through explicit Push/Restore.
+- The outbox keeps edits pending until the server acknowledges them. The browser sends the local snapshot and last acknowledged base to `POST /api/sync/auto` after edits, on reconnect and periodically while open.
 - `localStorage` is unencrypted and typically capped around 5 MB per origin.
 
 ### 4.3 MongoDB collections
 
-| Collection | Contents | Exposed by generic CRUD? |
-| --- | --- | --- |
-| `clients` | Customer profiles, agency link, tier | Yes |
-| `agencies` | B2B partners, commission, contract | Yes |
-| `hotels` | Catalogue, capacity, base price | Yes |
-| `bookings` | Stays, pricing snapshot, lifecycle, cancellation | Yes |
-| `payments` | Manual payments, refunds, Stripe gateway fields | Yes |
-| `invoices` | Numbered invoices, lines, VAT, status | Yes |
-| `outbox` | Local write journal mirrored in snapshots | Yes |
-| `users` | Accounts, scrypt hash, role, tenant | **No** |
-| `webhook_events` | Stripe event ids for idempotency | **No** |
-
-Every domain document carries `tenantId`. Queries always filter on it. The current product uses a single workspace, `DEFAULT_TENANT_ID = "default"`.
-
-Indexes are created lazily: tenant-tagged legacy documents are migrated, old global unique indexes are dropped, then tenant-scoped indexes are created. Unique indexes cover client email per tenant, booking reference per tenant, invoice number per tenant and user email globally.
+- `workspace_snapshots` is the canonical business store. Each tenant has a revisioned snapshot with clients, agencies, hotels, bookings, payments, invoices, expenses, Umrah dossiers and outbox data.
+- `users` holds accounts and scrypt password hashes. Back up both collections.
+- The repository imports legacy domain collections on first access. Generic CRUD endpoints read and mutate the canonical snapshot, and workspace writes use compare-and-swap.
 
 ### 4.4 Snapshot synchronization
 
 - **Restore** (`GET /api/bootstrap`, any signed-in user) replaces the local database with the latest MongoDB snapshot for the caller's tenant.
 - **Push** (`PUT /api/sync`, admin only) replaces the server snapshot with the local database.
-- Synchronization is explicit and **last-write-wins**: no merge, no per-entity sync, no conflict resolution, no version check.
-- Pushing deletes and reinserts the tenant's domain collections; it does not touch `users` or `webhook_events`.
+- Automatic sync merges independent records and returns HTTP 409 for conflicting changes. Pending edits remain on the device.
+- Manual admin Push replaces the workspace snapshot. Export local data before restoring a conflicting remote copy.
 
 ### 4.5 Startup seed
 
@@ -453,6 +452,7 @@ All routes are **Next.js route handlers** under `src/app/api`. There is no separ
 | --- | --- | --- | --- |
 | `GET` | `/api/health` | public | Database ping, feature flags; counts only for a signed-in caller |
 | `GET` | `/api/bootstrap` | session | Full workspace snapshot; seeds when all collections are empty |
+| `POST` | `/api/sync/auto` | session | Merge local edits against the last acknowledged snapshot |
 | `PUT` | `/api/sync` | **admin** | Replace the tenant snapshot with `{ "database": { ... } }` |
 | `POST` | `/api/seed` | **admin** or `SEED_TOKEN` | Reset the demo dataset |
 | `GET` | `/api/{collection}` | session | List tenant records |
@@ -535,7 +535,7 @@ Status codes: `200`, `401`, `503`.
 
 ### 5.5 `PUT /api/sync`
 
-Admin only. The body must be a complete `Database` object; the schema is strict, so unknown fields are rejected.
+Admin only. Send the complete `Database` snapshot in the `database` property. The schema rejects unknown fields.
 
 ```json
 {
@@ -547,6 +547,8 @@ Admin only. The body must be a complete `Database` object; the schema is strict,
     "bookings": [],
     "payments": [],
     "invoices": [],
+    "expenses": [],
+    "umrahRegistrations": [],
     "outbox": []
   }
 }
@@ -563,6 +565,11 @@ Success:
 ```
 
 Status codes: `200`, `400` invalid JSON/schema, `401` anonymous, `403` non-admin, `503`.
+
+The regular browser sync path is `POST /api/sync/auto`. A signed-in caller sends
+`{ "base": <last acknowledged snapshot>, "database": <local snapshot> }`.
+The server merges that pair against the current workspace and returns the
+acknowledged snapshot. HTTP 409 leaves local edits pending for recovery.
 
 ### 5.6 `POST /api/seed`
 
@@ -702,7 +709,7 @@ Both methods are session-protected and require `STRIPE_SECRET_KEY`; otherwise `5
 - `amount` is optional; it defaults to the booking balance `total - paid`.
 - The booking must exist in the caller's tenant, must not be `cancelled` or `no_show`, and must have a positive balance.
 - `amount` must be a finite positive number and cannot exceed the remaining balance.
-- The charge is rounded to whole TND (see [limitations](#12-known-limitations-and-todos)).
+- `amount` represents the TND ledger amount. Stripe charges the same numeric amount in `STRIPE_CURRENCY`, rounded to that currency's minor units. The original amount is saved in Checkout metadata for reconciliation.
 
 Success:
 
@@ -712,7 +719,7 @@ Success:
   "sessionId": "cs_test_...",
   "url": "https://checkout.stripe.com/...",
   "amount": 450,
-  "currency": "tnd"
+  "currency": "eur"
 }
 ```
 
@@ -728,7 +735,7 @@ Retrieves the session and checks that its `metadata.tenantId` matches the caller
   "status": "complete",
   "paymentStatus": "paid",
   "amount": 450,
-  "currency": "tnd",
+  "currency": "eur",
   "bookingId": "b_...",
   "url": "https://checkout.stripe.com/..."
 }
@@ -751,10 +758,10 @@ On a paid session, the handler:
 
 1. Validates `metadata.tenantId` and `metadata.bookingId`.
 2. Loads the booking for that tenant.
-3. Inserts a `payments` document `p_stripe_<sessionId>` if it does not already exist.
+3. Appends `p_stripe_<sessionId>` to the workspace payments if it does not already exist.
 4. Adds the amount to `booking.paid`, capped at `booking.total`; a fully paid `pending` booking becomes `confirmed`.
 5. Adds the amount to the linked non-cancelled invoice and updates its status.
-6. Records the event id in `webhook_events`.
+6. Commits the payment and balance changes in one revisioned workspace update.
 
 Responses:
 
@@ -784,6 +791,7 @@ There is no Stripe SDK: signature verification and REST calls use `node:crypto` 
 | `GET /api/health` | Backend panel |
 | `GET /api/bootstrap` | **Restore** button |
 | `PUT /api/sync` | **Push** button (admin) |
+| `POST /api/sync/auto` | Browser outbox and reconnect handling |
 | `POST /api/auth/register` | `/register` |
 | `POST /api/auth/login` | `/login` |
 | `POST /api/auth/logout` | Settings account panel |
@@ -856,16 +864,15 @@ Beyond the services above there are **no other outbound calls at runtime**: no a
 
 - Hosted **Checkout Sessions** only; card data never reaches VoyaPro.
 - **Where it lives:** Finance → **Encaisser** → choose a booking. The card method shows **Payer X en ligne** when `/api/health` reports `payments.enabled`; the amount defaults to the remaining balance.
-- **Local-first guard:** if Stripe replies `404` because the booking only exists in `localStorage`, the sheet pushes one snapshot and retries. A non-admin gets an explicit message that an administrator must sync first.
+- If Checkout returns `404` for a local-only booking, the sheet attempts automatic sync and retries.
 - **Return flow:** `/finance?stripe=success&session_id=...` reads the session back, records `p_stripe_<sessionId>` locally (idempotent per session), and removes the return parameters. `stripe=cancel` only reports the cancellation.
 - `mode=payment`, one line item named `Solde de réservation VoyaPro`.
 - `success_url` → `${APP_URL}/finance?stripe=success&session_id={CHECKOUT_SESSION_ID}`; `cancel_url` → `${APP_URL}/finance?stripe=cancel`.
 - Metadata: `tenantId`, `bookingId` on the session and the PaymentIntent; `client_reference_id` is the booking id.
 - `customer_email` is set when the booking has a client with an email.
-- TND uses **3 decimals** in Stripe, so the API multiplies the dinar amount by 1000 and divides on webhook.
-- The app **rounds the charged amount to whole dinars** before conversion (`Math.round(amount) * 1000`). A balance of 450.750 TND is charged 451 TND.
+- The demo keeps Finance in TND and uses the configured Stripe presentment currency. A 100.125 TND payment produces an EUR 100.13 Checkout charge when configured for EUR, and the app records 100.125 TND. The numeric demo mapping has no exchange rate.
 - Webhook signature: `t=<unix>,v1=<hex>`; the app rejects timestamps more than 300 s away and compares digests in constant time.
-- Idempotency: the payment id is derived from the Checkout Session id, and the webhook event id is stored in `webhook_events`. A retry of the same session does not create a second payment.
+- Idempotency: the payment ID comes from the Checkout session ID. The return endpoint and webhook use the same atomic workspace update, so retries credit the booking once.
 - Refunds, disputes, payment-method updates and the Stripe Customer Portal are **not** handled.
 
 ### 6.3 Gemini
@@ -939,7 +946,7 @@ Docker Compose overrides `MONGODB_URI` with the internal `mongo` hostname. If yo
 | --- | --- | --- |
 | `STRIPE_SECRET_KEY` | empty | Enables Checkout; empty → `503` |
 | `STRIPE_WEBHOOK_SECRET` | empty | Verifies `Stripe-Signature`; empty → webhook `503` |
-| `STRIPE_CURRENCY` | `tnd` | Presentment currency; TND uses 3 decimals |
+| `STRIPE_CURRENCY` | `tnd` | Checkout presentment currency. Use the demo account's supported currency, such as `eur`. The workspace ledger uses TND. |
 | `APP_URL` | request origin | Base URL for success/cancel redirects; must be `http(s)` |
 
 ### 7.4 Gemini
@@ -992,8 +999,8 @@ npm start
 1. Open `http://localhost:3000` and browse a few pages.
 2. DevTools → **Application → Service workers** → **Offline**.
 3. Reload: the app stays usable and local writes are kept.
-4. Open a page you never visited, or `/offline`: the full-screen offline experience appears.
-5. Go back online: the sync log marks queued entries as synced.
+4. Open a previously unvisited workspace page. The service worker serves the precached workspace.
+5. Go online with a valid session and confirm the queued edit reaches MongoDB before it is marked synced.
 
 ---
 
@@ -1133,7 +1140,7 @@ sleep 5
 curl http://localhost:3011/api/health
 docker logs voyapro-seedcheck | grep "\[seed\]"
 
-# Expect: clients 12, agencies 5, hotels 7, bookings 18, payments 15, invoices 12
+# Check that the demo clients, hotels, bookings, payments and invoices are present.
 
 docker rm -f voyapro-seedcheck
 ```
@@ -1146,9 +1153,7 @@ Then drop the test database in `mongosh`. `AUTO_SEED=false` must leave it empty;
 
 ### 12.1 Product and data
 
-- [ ] **Server-side domain persistence is not wired.** Every domain edit is local; MongoDB only receives a snapshot. `PLT-05`.
-- [ ] **No per-entity sync.** Push/Restore replaces whole collections.
-- [ ] **Last-write-wins only.** No version field, `If-Match`, conflict detection or merge proposal. `PLT-09`.
+- [ ] Sync uses full workspace snapshots with record-level merge. Large workspaces are constrained by browser quota and MongoDB's document size limit.
 - [ ] **Single workspace.** `DEFAULT_TENANT_ID = "default"`; no workspace creation, invitation, selector or per-workspace branding. `AUTH-07`.
 - [ ] **Roles are coarse.** `finance` and `partnerships` are stored and displayed but behave like `operations`. No per-collection permissions.
 - [ ] **No team management.** Cannot invite, deactivate or re-role teammates. `AUTH-10`.
@@ -1157,8 +1162,7 @@ Then drop the test database in `mongosh`. `AUTO_SEED=false` must leave it empty;
 - [ ] **No audit log.** Actor, before/after and timestamps are not recorded server-side. `PLT-06`.
 - [ ] **No pagination or server-side search.** `GET /api/{collection}` returns the whole tenant collection.
 - [ ] **Generic CRUD bypasses business rules.** Direct API calls can create states the UI refuses.
-- [ ] **Outbox is cosmetic.** `flushOutbox()` marks entries as synced; it does not replay them to the server.
-- [ ] **No automated tests or CI.** No unit, integration or Playwright suite. `PLT-07`.
+- [ ] Reconnection sync requires the app to be open. Automated regression scripts cover the store, charts, localization, Stripe demo and offline behavior.
 - [ ] **In-app roadmap copy is stale.** `/settings` still lists the LLM assistant as "Prévu" and names OpenAI/Ollama; Gemini is implemented. README and `docs/` are authoritative.
 - [ ] **`docs/USER_STORIES.md` has one stale sentence** claiming domain APIs are unprotected; they require a session.
 
@@ -1171,12 +1175,9 @@ Then drop the test database in `mongosh`. `AUTO_SEED=false` must leave it empty;
 
 ### 12.3 Finance and payments
 
-- [ ] No server-side PDF, QR code, email delivery, reminder ladder, aging/dunning, credit notes, daily cash close, multi-currency/FX, payment-to-invoice allocation, bank import. `PAY-09`…`PAY-17`.
-- [ ] **Stripe cannot onboard a Tunisian entity.** Real TND card collection needs a foreign legal entity with a Stripe account or a local PSP adapter (Konnect/Flouci/Paymee). `PAY-15`.
-- [ ] Checkout rounds the charge to **whole TND**; partial-dinar balances are not charged exactly.
+- [ ] No server-side PDF, QR code, email delivery, reminder ladder, automated collections, credit notes, daily cash close, multi-currency/FX, payment-to-invoice allocation, bank import. `PAY-09`…`PAY-17`.
+- [ ] Stripe demo payments use a numeric mapping into TND. Real foreign currency settlement and exchange-rate accounting are outside the demo flow.
 - [ ] Stripe refunds, disputes, PaymentIntent failures and the Customer Portal are not handled.
-- [ ] Webhook idempotency relies on a pre-check plus a unique `_id`; a concurrent duplicate insert is absorbed as a duplicate, but MongoDB standalone has no multi-document transactions, so the payment insert and balance updates are not atomic.
-- [ ] `webhook_events` has no TTL and grows indefinitely.
 - [ ] No subscription billing or multi-tenant billing.
 
 ### 12.4 Copilot and AI
@@ -1208,7 +1209,7 @@ Then drop the test database in `mongosh`. `AUTO_SEED=false` must leave it empty;
 | Phase | Scope | Why it matters |
 | --- | --- | --- |
 | **P0 — Shipped** | Local MVP, auth, tenant scoping, snapshot sync, auto-seed, default admin, landing page, Stripe Checkout + webhooks, Gemini copilot, PWA, Umrah preparation (prayer times, qibla, checklist), one-command launch | A coherent, demoable product today |
-| **P1 — Trust** | Wire bookings/payments/invoices to the server, optimistic concurrency (`version`/`If-Match`), workspace onboarding, invitations, per-action roles, audit log, tests + CI | Safe multi-user use without lost writes |
+| **P1 — Trust** | Workspace onboarding, invitations, per-action roles, audit log and CI | Build on revisioned workspace sync |
 | **P2 — Money** | Server-side PDF + QR, email delivery (Brevo/Resend), reminder ladder, aging/dunning, credit notes, payment allocation | Collect cash without manual work |
 | **P3 — Revenue** | Calendar + drag, holds with expiry, seasonal/date-range rates, room types, block-outs, min-stay/CTA/CTD, apply price advice everywhere | Sell the right room at the right price |
 | **P4 — Partners** | Contract expiry, credit limits, agency statements, performance scorecard, agency portal, allotments | Make B2B partnerships profitable and enforceable |

@@ -32,7 +32,7 @@ The existing Docker MongoDB workspace contained 12 clients, 18 bookings, 15 paym
 
 ## Verification
 
-- `node scripts/verify-business.cjs`: refunds, cash versus agency credit, matching ADR cohorts, room nights, TND precision, invoice status, expense validation, CSV formula escaping, internal Umrah CRUD, client-reference protection, currency guard and identifier masking.
+- `node scripts/verify-business.cjs`: refunds, cash versus agency credit, matching ADR cohorts, room nights, TND precision, invoice status, expense validation, CSV formula escaping, internal Umrah CRUD, client-reference protection, demo currency reconciliation and identifier masking.
 - `node scripts/verify-localization.cjs`: catalog coverage, parameter preservation, literal user text, English landing server render and locale switching.
 - `npm run test:offline`: durable outbox, failed upload/retry, in-flight edits/conflicts, tenant isolation, local prayer estimates, hotel recommendations and deep-link offline workspace shell.
 - `VOYAPRO_TEST_URL=http://localhost:3001 node scripts/verify-sync-server.mjs`: real MongoDB CAS, concurrent merge, conflict preservation, idempotent retry, CRUD visibility and exactly-once synthetic Stripe webhook reconciliation.

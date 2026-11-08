@@ -1,6 +1,6 @@
 # Umrah module — research and design
 
-> **Updated implementation — 2 November 2026:** four tabs now provide the virtual guide, saved rite counters, preparation, a synced itinerary and place references. Open-Meteo weather and Al Quran Cloud readings are implemented, as is an optional authenticated Gemini guide. See [the current delivery notes](OFFLINE_AND_UMRAH.md). Departures, pilgrim passports and package pricing remain future work; the original proposal below is historical context.
+> **Current implementation, 8 November 2026.** Staff manage client dossiers alongside the virtual guide, preparation, itinerary and discovery. Dossiers track package, dates, travellers, hotels, visa and Nusuk permit statuses, with an optional linked financial booking. The assistant can answer dossier questions from the local workspace. The original proposal below covers future group departures, passport records and package pricing. [Offline delivery notes](OFFLINE_AND_UMRAH.md) · [Finance and copilot audit](AUDIT_FINANCE_I18N.md)
 
 **Status:** preparation screen shipped (`/umrah`). This document records the API research, the data
 model and the decisions, so the next slices can grow without redoing the groundwork.
