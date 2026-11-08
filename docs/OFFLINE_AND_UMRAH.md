@@ -77,19 +77,20 @@ after the browser has closed. Reopen the application online to resume.
 
 ## Umrah companion
 
-Four tabs replace the original preparation-only screen:
+The Umrah workspace has five tabs:
 
-1. **Guide virtuel** — four rite stages, saved completion and seven-step counters
+1. **Dossiers agence** — staff manage existing clients' registrations, dates, packages, travellers, visa and permit statuses, and an optional financial booking. Dossiers and expenses join the same offline sync as bookings. The assistant reads these dossiers locally.
+2. **Guide virtuel** — four rite stages, saved completion and seven-step counters
    for Tawaf and Sa‘i. A local topic guide answers common practical questions.
    Optional Gemini explanations use the existing `GEMINI_API_KEY` and model.
    Only an allowlisted topic and curated guide content are sent; typed questions,
    itinerary data and client/pilgrim records are never included. The server
    authenticates and rate-limits this optional action, with local fallback.
-2. **Préparation** — Hijri calendar, Aladhan times, offline prayer estimates,
+3. **Préparation** — Hijri calendar, Aladhan times, offline prayer estimates,
    qibla, synced checklist, three-day weather and Quran reading.
-3. **Mon carnet** — date, local time, city and programme entries, saved locally,
+4. **Mon carnet** — date, local time, city and programme entries, saved locally,
    synced and printable. Each itinerary entry has its own merge key.
-4. **Découvrir** — saved place descriptions and coordinates, explicit online
+5. **Découvrir** — saved place descriptions and coordinates, explicit online
    OpenStreetMap links, and access to Nusuk for official services.
 
 Public server-side proxies use fixed upstream URLs and bounded timeouts:
@@ -98,7 +99,7 @@ Public server-side proxies use fixed upstream URLs and bounded timeouts:
 | --- | --- | --- |
 | [Aladhan](https://aladhan.com/prayer-times-api) | Makkah / Madinah prayer times | Existing one-hour cache; dated client cache; local estimates |
 | [Open-Meteo](https://open-meteo.com/en/docs) | Current / apparent temperature and three-day min/max | One hour; dated browser copy; CC BY 4.0 attribution in UI |
-| [Al Quran Cloud](https://alquran.cloud/api) | 2:201 Arabic and M. Hamidullah French translation | Browser copy retained on partial API failure |
+| [Al Quran Cloud](https://alquran.cloud/api) | 2:201 Arabic, M. Hamidullah French translation and Sahih International English translation | Browser copy retained on partial API failure |
 | [Nusuk](https://umrah.nusuk.sa/Journey) | Curated practical rite summaries and official services | Guide content is bundled locally |
 | [OpenStreetMap](https://www.openstreetmap.org/copyright) | User-opened map links | Coordinates and place descriptions stay available offline |
 
