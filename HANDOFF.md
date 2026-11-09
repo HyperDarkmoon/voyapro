@@ -55,6 +55,7 @@ the server. [Role boundaries and implementation](docs/ROLES_PORTALS_PLAN.md)
 - **Environment:** `AUTH_SECRET`, `AUTH_COOKIE_SECURE=true`, `APP_URL=https://voyapro.vercel.app`, `MONGODB_URI` (Atlas), `MONGODB_DB=voyapro`, `AUTO_SEED=false`, `DEFAULT_ADMIN_*` (admin `admin@voyapro.tn`), `STRIPE_SECRET_KEY`, `STRIPE_CURRENCY=eur`, `GEMINI_API_KEY`, `GROQ_API_KEY`. `UMRAH_BADGE_PRIVATE_KEY` is unset, so badge signing uses a generated key stored in the `umrah_badge_signing` collection; set the variable to pin the key outside MongoDB. `DEMO_PORTAL_ACCOUNTS` stays false. `STRIPE_WEBHOOK_SECRET` is intentionally unset — the webhook route answers `503` until the endpoint is configured in the Stripe dashboard.
 - **Service worker:** `public/sw.js` is stamped in `prebuild` with the deployment id (`vercel.json` pins the build command to `npm run build`); the served version is `voyapro-v4-dpl_…`.
 - **Seeded data:** 12 clients, 5 agencies, 7 hotels, 18 bookings, 17 payments, 12 invoices (71 records).
+- **Portals:** deployed 9 November 2026 from `master` `7e47f0d`. Admin login verified; `/api/portals` returns the portal payload, and the badge verification endpoint generated and persisted an ES256 key in `umrah_badge_signing`. No departures or assignments are seeded yet; create them in **Réglages → Départs et affectations**.
 - **Secrets** live only in Vercel and in the git-ignored `.env.deploy` file on the developer machine; nothing sensitive is committed.
 
 ## Verification and open items
