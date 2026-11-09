@@ -124,7 +124,7 @@ export const hotelSchema = z
     rateRules: z.array(hotelRateRuleSchema).optional(),
     blockouts: z.array(hotelBlockoutSchema).optional(),
     costProfile: hotelCostProfileSchema.optional(),
-    location: hotelLocationSchema.optional(),
+    location: hotelLocationSchema.nullable().optional(),
   })
   .strict();
 
