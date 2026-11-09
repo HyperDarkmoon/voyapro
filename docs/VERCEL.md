@@ -11,11 +11,12 @@ Aladhan, the PWA — works unchanged.
 > instructions in [`README.md`](../README.md) and [`HANDOFF.md`](../HANDOFF.md) are
 > unaffected.
 
-## 0. Current deployment (6 November 2026)
+## 0. Current deployment (9 November 2026)
 
 | Piece | Value |
 | --- | --- |
 | Production URL | <https://voyapro.vercel.app> |
+| Portal release | `master` `7e47f0d` — guide, pilgrim, client and business portals, ES256 badges and chat. Badge signing key generated on first use in `umrah_badge_signing`; no departures or assignments seeded yet. |
 | Vercel project | `hyperdarkmoons-projects/voyapro` (`prj_JBEO5EGDTxqdJJw0kQoAHMYf3I8L`) |
 | Vercel region | `iad1` (Washington, D.C.), Node.js 26.x |
 | Git integration | `github.com/HyperDarkmoon/voyapro`, production branch `master` |
