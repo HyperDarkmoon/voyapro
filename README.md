@@ -17,6 +17,7 @@ Local development uses Docker Compose. The hosted deployment uses Vercel and Mon
 | [`docs/UMRAH.md`](docs/UMRAH.md) | Umrah module: APIs, data model, flows |
 | [`docs/VERCEL.md`](docs/VERCEL.md) | Hosting run book: MongoDB Atlas, environment variables, Stripe webhook, PWA stamping, previews, rollback |
 | [`docs/ROLES_PORTALS_PLAN.md`](docs/ROLES_PORTALS_PLAN.md) | Plan: multi-role portals, Umrah badge with QR, pilgrim/guide chat rooms (documentation only) |
+| [`docs/ROLES_PORTALS_IMPLEMENTATION_PROMPT.md`](docs/ROLES_PORTALS_IMPLEMENTATION_PROMPT.md) | Implementation prompt for the roles/portals plan (phased, no code yet) |
 | [`docs/DEMO_SEED_PLAN.md`](docs/DEMO_SEED_PLAN.md) | Plan: rich demo dataset covering every module and role (documentation only) |
 
 ---
