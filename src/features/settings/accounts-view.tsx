@@ -3,7 +3,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { AUTH_ROLES, AUTH_ROLE_LABELS, type AuthUser } from "@/lib/auth";
 import { createWorkspaceAccount, fetchWorkspaceAccounts, updateWorkspaceRole } from "@/lib/api";
-import { Button, Card, Field, Input, PageHeader, Select, useToast } from "@/components/ui";
+import { Avatar, Button, Card, Field, Input, PageHeader, Select, useToast } from "@/components/ui";
 
 const roles = AUTH_ROLES.filter(role => role !== "admin");
 type Role = (typeof roles)[number];
@@ -75,9 +75,10 @@ export function AccountsView() {
         <Card className="divide-y divide-line px-5">
           {users.map(user => (
             <div key={user.id} className="flex flex-wrap items-center justify-between gap-3 py-4">
-              <div className="min-w-0">
-                <p className="break-words font-semibold">{user.name}</p>
-                <p className="break-all text-sm text-muted">{user.email}</p>
+              <div className="flex min-w-0 items-center gap-3">
+                <Avatar name={user.name} photo={user.avatar} />
+                <div><p className="break-words font-semibold">{user.name}</p>
+                <p className="break-all text-sm text-muted">{user.email}</p></div>
               </div>
               {user.role === "admin" ? <span className="text-sm text-muted">{AUTH_ROLE_LABELS.admin}</span> : (
                 <Select aria-label={`Rôle de ${user.name}`} value={user.role} disabled={busy} onChange={event => void assign(user.id, event.target.value as Role)}>

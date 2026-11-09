@@ -687,11 +687,13 @@ export function Stat({
 
 export function Avatar({
   name,
+  photo,
   size = "md",
   tone = 0,
   className,
 }: {
   name: string;
+  photo?: number;
   size?: "sm" | "md" | "lg";
   tone?: number;
   className?: string;
@@ -704,6 +706,7 @@ export function Avatar({
     .map((part) => part[0])
     .join("")
     .toUpperCase();
+  const portrait = photo && [1, 2, 3, 4].includes(photo) ? `/images/demo-avatars/${photo}.webp` : undefined;
   const palettes = [
     "bg-brand-100 text-brand-800",
     "bg-amber-100 text-amber-800",
@@ -719,14 +722,15 @@ export function Avatar({
   return (
     <span
       className={cn(
-        "grid shrink-0 place-items-center rounded-full font-semibold",
+        "grid shrink-0 place-items-center overflow-hidden rounded-full bg-cover bg-center font-semibold",
         palettes[tone % palettes.length],
         sizes[size],
         className,
       )}
       aria-hidden="true"
+      style={portrait ? { backgroundImage: `url(${portrait})` } : undefined}
     >
-      {t(initials)}
+      {!portrait && t(initials)}
     </span>
   );
 }

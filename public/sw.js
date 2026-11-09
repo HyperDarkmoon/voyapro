@@ -11,6 +11,7 @@ const RUNTIME_CACHE = `${VERSION}-runtime`;
 const OFFLINE_URL = "/offline";
 
 const PRECACHE = [
+  ...[1, 2, 3, 4].map(id => `/images/demo-avatars/${id}.webp`),
   "/manifest.webmanifest",
   "/images/flight.jpg",
   "/images/makkah.jpg",
