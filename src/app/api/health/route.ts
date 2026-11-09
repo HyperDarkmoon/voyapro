@@ -1,3 +1,4 @@
+import { hasWorkspaceAccess } from "@/lib/access";
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/server/auth/session";
 import { errorMessage, jsonResponse } from "@/lib/server/http";
@@ -11,7 +12,7 @@ export async function GET(): Promise<NextResponse> {
     await pingDatabase();
 
     const user = await getCurrentUser().catch(() => null);
-    const collections = user ? await collectionCounts(user.tenantId) : undefined;
+    const collections = user && hasWorkspaceAccess(user.role) ? await collectionCounts(user.tenantId) : undefined;
 
     return jsonResponse({
       status: "ok",

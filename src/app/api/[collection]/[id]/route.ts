@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { requireUser } from "@/lib/server/auth/guards";
+import { WORKSPACE_ROLES } from "@/lib/access";
+import { requireRole } from "@/lib/server/auth/guards";
 import { errorMessage, jsonResponse } from "@/lib/server/http";
 import { isCollectionName } from "@/lib/server/collections";
 import {
@@ -24,7 +25,7 @@ function isDuplicateKey(error: unknown): boolean {
 }
 
 export async function GET(_request: Request, { params }: Context): Promise<NextResponse> {
-  const auth = await requireUser();
+  const auth = await requireRole(WORKSPACE_ROLES);
   if (!auth.ok) return auth.response;
 
   const { collection, id } = await params;
@@ -43,7 +44,7 @@ export async function GET(_request: Request, { params }: Context): Promise<NextR
 }
 
 export async function PATCH(request: Request, { params }: Context): Promise<NextResponse> {
-  const auth = await requireUser();
+  const auth = await requireRole(WORKSPACE_ROLES);
   if (!auth.ok) return auth.response;
 
   const { collection, id } = await params;
@@ -96,7 +97,7 @@ export async function PATCH(request: Request, { params }: Context): Promise<Next
 }
 
 export async function DELETE(_request: Request, { params }: Context): Promise<NextResponse> {
-  const auth = await requireUser();
+  const auth = await requireRole(WORKSPACE_ROLES);
   if (!auth.ok) return auth.response;
 
   const { collection, id } = await params;

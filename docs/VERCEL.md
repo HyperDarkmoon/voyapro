@@ -178,6 +178,14 @@ collection is empty; it is a no-op once an account exists.
 > Cold starts can overlap on the very first traffic. If you see duplicated demo records,
 > wipe the demo collections in Atlas and seed once through the admin UI/API instead.
 
+### Role portals
+
+Keep `DEMO_PORTAL_ACCOUNTS` unset or false in hosted environments. Create
+accounts and assign roles using the admin UI. Phase 1 uses the existing
+`users` collection and requires no Atlas collection migration. Review accounts
+created under the older signup policy before inviting external users.
+[Role setup and boundaries](ROLES_PORTALS_PLAN.md)
+
 ### Payments (optional)
 
 | Variable | Notes |

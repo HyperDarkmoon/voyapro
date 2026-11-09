@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { requireUser } from "@/lib/server/auth/guards";
+import { WORKSPACE_ROLES } from "@/lib/access";
+import { requireRole } from "@/lib/server/auth/guards";
 import { databaseSchema } from "@/lib/server/schemas";
 import {
   readWorkspace,
@@ -15,7 +16,7 @@ const inputSchema = z.object({
 });
 
 export async function POST(request: Request) {
-  const auth = await requireUser();
+  const auth = await requireRole(WORKSPACE_ROLES);
   if (!auth.ok) return auth.response;
   const parsed = inputSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success)

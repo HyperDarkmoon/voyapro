@@ -1,4 +1,4 @@
-export const AUTH_ROLES = ["admin", "operations", "finance", "partnerships"] as const;
+export const AUTH_ROLES = ["admin", "operations", "finance", "partnerships", "guide", "client", "pilgrim"] as const;
 
 export type AuthRole = (typeof AUTH_ROLES)[number];
 
@@ -27,6 +27,9 @@ export const AUTH_ROLE_LABELS: Record<AuthRole, string> = {
   operations: "Opérations",
   finance: "Finance",
   partnerships: "Partenariats",
+  guide: "Accompagnateur",
+  client: "Client",
+  pilgrim: "Pèlerin",
 };
 
 export function isAuthRole(value: unknown): value is AuthRole {

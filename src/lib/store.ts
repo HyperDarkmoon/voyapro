@@ -1,5 +1,7 @@
 "use client";
 
+import { hasWorkspaceAccess } from "./access";
+
 import { useSyncExternalStore } from "react";
 import { addDays, toISODate, uid } from "./format";
 import { DB_VERSION, STORAGE_KEY } from "./config";
@@ -39,6 +41,7 @@ import type {
 /* ------------------------------------------------------------------ */
 
 const SERVER_SNAPSHOT = createSeedDatabase();
+const GUEST_STORAGE_KEY = `${STORAGE_KEY}:guest`;
 
 let state: Database = SERVER_SNAPSHOT;
 let hydrated = false;
@@ -59,8 +62,21 @@ export function subscribeStore(listener: () => void) {
 }
 
 export function configureSync(user: AuthUser | null) {
-  syncUser = user;
-  if (!user || typeof window === "undefined") return;
+  syncUser = user && hasWorkspaceAccess(user.role) ? user : null;
+  if (typeof window === "undefined") return;
+  if (!syncUser) {
+    if (activeStorageKey !== STORAGE_KEY && activeStorageKey !== GUEST_STORAGE_KEY) {
+      activeStorageKey = STORAGE_KEY;
+      state = SERVER_SNAPSHOT;
+      baseline = SERVER_SNAPSHOT;
+      syncError = "";
+      hydrated = false;
+      hydrateStore();
+      emit();
+    }
+    return;
+  }
+  user = syncUser;
   const key = `${STORAGE_KEY}:${user.tenantId}`;
   if (activeStorageKey !== key) {
     try {
@@ -243,6 +259,10 @@ export function hydrateStore() {
   if (hydrated || typeof window === "undefined") return;
   hydrated = true;
   try {
+    // Keep a migrated legacy workspace out of subsequent guest sessions.
+    if (activeStorageKey === STORAGE_KEY && localStorage.getItem(`${STORAGE_KEY}:owner`)) {
+      activeStorageKey = GUEST_STORAGE_KEY;
+    }
     const raw = window.localStorage.getItem(activeStorageKey);
     if (raw) {
       const parsed = JSON.parse(raw) as Database;

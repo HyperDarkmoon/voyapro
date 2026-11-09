@@ -5,6 +5,11 @@
 **Status:** preparation screen shipped (`/umrah`). This document records the API research, the data
 model and the decisions, so the next slices can grow without redoing the groundwork.
 
+The admin can assign the guide and pilgrim roles from **Réglages → Comptes et
+rôles**. The new homes are available as shells. Departure assignments, roster
+access, pilgrim profiles, badges and chat follow the
+[portal delivery plan](ROLES_PORTALS_PLAN.md).
+
 ---
 
 ## 1. Why Umrah

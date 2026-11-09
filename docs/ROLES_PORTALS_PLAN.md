@@ -1,6 +1,6 @@
 # VoyaPro — Multi-role Portals & Umrah Passenger Features (Plan)
 
-Planning document only. **No code yet.** Scope: give each audience its own surface,
+**Phase 1 implemented.** The remaining phases below are the delivery plan. Scope: give each audience its own surface,
 issue a per-pilgrim Umrah badge with a QR code, and add chat rooms between pilgrims
 and between a pilgrim and their assigned guide.
 
@@ -8,6 +8,50 @@ Related docs: [`UMRAH.md`](UMRAH.md), [`USER_STORIES.md`](USER_STORIES.md),
 [`BACKEND_PLAN.md`](BACKEND_PLAN.md), [`VERCEL.md`](VERCEL.md).
 
 ---
+
+## Phase 1 delivery and administration
+
+In **Réglages → Comptes et rôles**, an administrator can create a user or change
+a non-admin user's role within the same tenant. Existing admin accounts are
+protected. Public registration creates a restricted `client` account.
+Existing accounts keep their stored roles. Review legacy operations accounts
+before inviting external users.
+
+| Role | Home | Access in Phase 1 |
+| --- | --- | --- |
+| Admin | `/` | Staff workspace and account administration |
+| Operations | `/` | Staff workspace |
+| Finance | `/finance` | Finance and Settings UI. Trusted staff snapshot access |
+| Partnerships | `/business` | Partner shell. Agency association and data queries are Phase 6 |
+| Guide | `/guide` | Guide shell. Departure assignments are Phase 2 |
+| Client | `/client` | Client shell. Linked trip data is Phase 7 |
+| Pilgrim | `/pilgrim` | Pilgrim shell. Dossier association is Phase 3 |
+
+The partner role uses the existing `partnerships` identifier. The guide,
+client, pilgrim and partner shells do not retrieve the staff snapshot.
+Bootstrap, automatic sync, generic CRUD, booking Checkout and staff AI routes
+check the current MongoDB role. An existing JWT does not override a role change.
+Finance remains a trusted internal role at the snapshot boundary. Its narrower
+menu does not provide record-level isolation inside the staff workspace.
+
+Account management requires connectivity and lives outside the offline
+snapshot. Offline navigation can show the portal shell using the cached account
+profile. Local caches belong to the browser profile. Use separate browser
+profiles for staff and external users on shared devices. A role update can
+take effect on the device once it reconnects.
+
+Run `npm run typecheck`, lint the touched files and run `npm run test:offline`
+before publishing. The disposable-server runner
+`scripts/verify-sync-server.mjs` covers public client signup, admin-only role
+changes, current-role checks on an existing session and restricted snapshot
+access. Run it against a local disposable MongoDB database using the setup in
+the script header. Check an admin account and each role home on desktop and
+mobile before moving the phase to production.
+
+For a disposable fresh workspace only, set `DEMO_PORTAL_ACCOUNTS=true` and an
+eight-character or longer `DEMO_PORTAL_PASSWORD` to seed guide, client and
+pilgrim accounts when default-admin bootstrap creates the first user. Leave
+the flag off for hosted environments. Existing installations use the admin UI.
 
 ## 1. Goal and constraints
 
@@ -40,8 +84,7 @@ Rules:
 - A `guide` is attached to one or more `UmrahDeparture`s.
 - `client` and `pilgrim` are end-user roles: no access to `/finance`, `/hotels`,
   `/agencies`, `/settings` data push, or the copilot's agency aggregates.
-- Role is carried in the JWT (`role` claim) and re-checked server-side via
-  `requireRole`.
+- The session identifies the account. The server loads the current role from MongoDB for each protected request.
 
 ## 3. Portals and pages
 
@@ -110,8 +153,7 @@ Routes:
 - Server-side: extend `requireRole` usage in route handlers; add a new helper
   `requireSelfOrRole` for pilgrim-scoped resources (a pilgrim may read only their
   own dossier).
-- Middleware (`src/middleware.ts` if added) can do the coarse redirect; fine-grained
-  checks stay in handlers and components.
+- RoleGate handles client navigation. Protected handlers and portal pages enforce server checks.
 - Deep-link protection: `/finance` for a `pilgrim` → redirect to `/pilgrim`.
 
 ## 5. Data model additions
@@ -129,13 +171,14 @@ User (extended)
   + linkedPilgrimId?: ID
   + linkedDepartureIds?: ID[]   (guides)
 
-UmrahDossier (existing UmrahRegistration) — add:
+UmrahDossierAccess (new, server only, references UmrahRegistration.id)
+  + tenantId, dossierId, pilgrimUserId, departureId
   + guideId?: ID
   + groupCode: string            (e.g. "UMR-2026-042")
   + badgeId: ID
   + emergencyContact: { name, phone, relation }
-  + passport: { number, expiry, nationality }
-  + visa: { number, issuedAt, expiresAt }
+  + passport: { number, expiry, nationality } (restricted projection)
+  + visa: { number, issuedAt, expiresAt } (restricted projection)
 
 UmrahDeparture (new)
   id, reference, packageName, departureDate, returnDate,
@@ -152,9 +195,13 @@ UmrahRoom (new)
 ```
 
 QR payload: a signed, short-lived token containing `{ badgeId, dossierId, groupCode }`
-signed with `AUTH_SECRET` (or a dedicated `BADGE_SECRET`), so a scanned badge can be
-verified offline by the guide's app without a network round-trip. Payload stays
+signed by a dedicated asymmetric private key on the server. The guide app can verify the signature offline using the public key. Payload stays
 PII-light: no passport numbers, no phone.
+
+The admin creates assignments in MongoDB. Resolve ownership and tenant from
+those assignments before serving portal data. Passport and visa identifiers
+stay in the restricted server record. Offline UI may cache a minimal
+account-scoped projection, such as readiness status and the itinerary.
 
 ## 6. Umrah client badge + QR
 
@@ -166,7 +213,7 @@ PII-light: no passport numbers, no phone.
 - Badge is generated at dossier confirmation and stored as `UmrahBadge`; re-issue
   creates a new badge and revokes the old one (`revokedAt`).
 - Offline: the badge image/QR is cached by the service worker once viewed; the
-  verification token can be checked locally by the guide app using the shared secret.
+  verification token can be checked locally with a public key. Current revocation status requires an online check.
 - Print: CSS `@media print` hides chrome; a "Télécharger / Imprimer" button.
 
 QR library: a client-side generator (e.g. `qrcode`) added to dependencies; no
@@ -229,8 +276,7 @@ production, per the existing workflow.
 
 ## 10. Open questions
 
-- Self-registration for `client`/`pilgrim`: open signup with email verification,
-  or agency-created accounts only? (Current app has `/register`.)
+- Public signup creates a restricted client. An admin alone assigns guide, pilgrim, partner and staff roles.
 - One guide per departure, or many guides per departure with a lead guide?
 - Chat retention: keep messages indefinitely, or archive after departure + 90 days?
 - Badge QR: signed token only, or also a short human-readable code for manual
@@ -253,4 +299,4 @@ production, per the existing workflow.
 - `public/sw.js` — precache new routes.
 - `docs/UMRAH.md` — update data model section.
 
-No code in this document; implementation starts after review of this plan.
+Phases 2–8 remain planned. Finish assignment scoping and live role smoke checks before exposing private portal data.

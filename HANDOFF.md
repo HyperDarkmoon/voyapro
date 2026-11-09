@@ -1,6 +1,6 @@
 # VoyaPro handoff
 
-Updated 8 November 2026. Day-to-day development is on `dev`. The Vercel run book records `master` as the production branch, with `dev` pushes creating previews. [Deployment details](docs/VERCEL.md)
+Updated 9 November 2026. Day-to-day development is on `dev`. The Vercel run book records `master` as the production branch, with `dev` pushes creating previews. [Deployment details](docs/VERCEL.md)
 
 ## Run the app
 
@@ -26,6 +26,13 @@ For host development, run `npm ci` and `npm run dev`. To test the service worker
 | Language | `src/lib/locale.ts` and `src/lib/locales/en.json` provide French/English switching. |
 | Offline PWA | `/offline-app` bundles local business views. `public/sw.js` serves it for offline navigation. Local standalone and Vercel builds stamp the worker cache version. |
 | Portals (planned) | Multi-role portals, Umrah badge with QR and pilgrim/guide chat rooms — plan only, no code yet. See `docs/ROLES_PORTALS_PLAN.md`. |
+
+## Role portals
+
+Phase 1 adds admin-managed accounts and French portal homes. Open **Réglages →
+Comptes et rôles** as an admin to create accounts and assign roles. Public signup
+starts with client access. The guide, pilgrim, client and partner homes are shells
+until their data and assignments ship. [Role boundaries and phases](docs/ROLES_PORTALS_PLAN.md)
 
 ## Operational details
 

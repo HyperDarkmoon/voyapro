@@ -37,6 +37,9 @@ Work in small, revertable commits on `dev`, one phase per commit, then merge to
 
 ## Phase 1 — Roles and routing
 
+Admin assignment is mandatory for privileged and pilgrim roles. Public signup
+creates a restricted client. See the [Phase 1 operating notes](ROLES_PORTALS_PLAN.md#phase-1-delivery-and-administration).
+
 1. Extend `AUTH_ROLES` in `src/lib/auth.ts` with `guide`, `client`, `pilgrim`.
    Add labels: `guide: "Accompagnateur"`, `client: "Client"`,
    `pilgrim: "Pèlerin"`.
@@ -49,7 +52,7 @@ Work in small, revertable commits on `dev`, one phase per commit, then merge to
    `navForRole(role)` map and filter items by role. Add role homes:
    - admin/operations → `/`
    - finance → `/finance`
-   - partnerships → `/business`
+   - partnerships (agency partner) → `/business`
    - guide → `/guide`
    - client → `/client`
    - pilgrim → `/pilgrim`
@@ -88,9 +91,8 @@ Work in small, revertable commits on `dev`, one phase per commit, then merge to
 2. Generate badge at dossier confirmation; re-issue revokes the old one.
 3. Render a printable card on `/pilgrim/badge` with QR (client-side generator,
    e.g. `qrcode`). QR payload = signed token `{ badgeId, dossierId, groupCode }`
-   using `AUTH_SECRET` (or a new `BADGE_SECRET` env var). No PII in payload.
-4. Offline verification: guide app validates the token locally with the shared
-   secret; endpoint also available online.
+   using a dedicated asymmetric private key. No PII in payload.
+4. Offline verification: guide app validates the signature with a public key. The online endpoint also checks revocation.
 5. Add badge routes to the service worker precache list in `public/sw.js`.
 6. Commit: `feat(umrah): add pilgrim badge with QR and offline verification`.
 

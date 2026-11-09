@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { requireUser } from "@/lib/server/auth/guards";
+import { WORKSPACE_ROLES } from "@/lib/access";
+import { requireRole } from "@/lib/server/auth/guards";
 import { errorMessage, jsonResponse } from "@/lib/server/http";
 import {
   appOrigin,
@@ -44,7 +45,7 @@ function checkoutFailure(error: unknown): string {
 }
 
 export async function POST(request: Request): Promise<NextResponse> {
-  const auth = await requireUser();
+  const auth = await requireRole(WORKSPACE_ROLES);
   if (!auth.ok) return auth.response;
   if (!isStripeEnabled()) {
     return jsonResponse(
@@ -141,7 +142,7 @@ export async function POST(request: Request): Promise<NextResponse> {
 }
 
 export async function GET(request: Request): Promise<NextResponse> {
-  const auth = await requireUser();
+  const auth = await requireRole(WORKSPACE_ROLES);
   if (!auth.ok) return auth.response;
 
   if (!isStripeEnabled()) {

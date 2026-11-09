@@ -78,6 +78,21 @@ export async function ensureUserIndexes(): Promise<void> {
 
       try {
         await users.insertOne(document);
+        const demoPassword = process.env.DEMO_PORTAL_PASSWORD;
+        if (process.env.DEMO_PORTAL_ACCOUNTS === "true" && demoPassword && demoPassword.length >= 8) {
+          const demos = [
+            { role: "guide", name: "Accompagnateur démo", email: "guide@example.test" },
+            { role: "client", name: "Client démo", email: "client@example.test" },
+            { role: "pilgrim", name: "Pèlerin démo", email: "pilgrim@example.test" },
+          ] as const;
+          await users.insertMany(await Promise.all(demos.map(async demo => ({
+            ...demo,
+            _id: `u_${randomUUID()}`,
+            passwordHash: await hashPassword(demoPassword),
+            tenantId: DEFAULT_TENANT_ID,
+            createdAt: document.createdAt,
+          }))));
+        }
         console.warn(
           `[auth] Default admin created: ${email}. Change DEFAULT_ADMIN_PASSWORD in production.`,
         );
@@ -185,20 +200,19 @@ export async function createUser(input: {
   name: string;
   email: string;
   password: string;
-}): Promise<CreateUserResult> {
+}, assignment?: { role: Exclude<AuthRole, "admin">; tenantId: string }): Promise<CreateUserResult> {
   await ensureUserIndexes();
   const db = await getDb();
   const users = db.collection<UserDocument>("users");
 
-  const total = await users.countDocuments();
-  const role: AuthRole = total === 0 ? "admin" : "operations";
+  const role: AuthRole = assignment?.role ?? "client";
   const document: UserDocument = {
     _id: `u_${randomUUID()}`,
     name: input.name.trim(),
     email: normalizeEmail(input.email),
     passwordHash: await hashPassword(input.password),
     role,
-    tenantId: DEFAULT_TENANT_ID,
+    tenantId: assignment?.tenantId ?? DEFAULT_TENANT_ID,
     createdAt: new Date().toISOString(),
   };
 
@@ -225,3 +239,19 @@ export async function getUserById(id: string): Promise<AuthUser | null> {
 }
 
 export { toPublicUser };
+
+export async function listWorkspaceUsers(tenantId: string): Promise<AuthUser[]> {
+  const db = await getDb();
+  const users = await db.collection<UserDocument>("users").find({ tenantId }).sort({ name: 1 }).toArray();
+  return users.map(toPublicUser);
+}
+
+export async function assignWorkspaceRole(tenantId: string, userId: string, role: Exclude<AuthRole, "admin">) {
+  const db = await getDb();
+  const updated = await db.collection<UserDocument>("users").findOneAndUpdate(
+    { _id: userId, tenantId, role: { $ne: "admin" } },
+    { $set: { role } },
+    { returnDocument: "after" },
+  );
+  return updated ? toPublicUser(updated) : null;
+}

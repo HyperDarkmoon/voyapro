@@ -2,7 +2,8 @@ import { NextResponse } from "next/server";
 import { buildBriefingFacts, localBriefingLines } from "@/lib/briefing";
 import { briefingProvider, rewriteBriefing } from "@/lib/server/ai/briefing";
 import { checkRateLimit } from "@/lib/server/ai/rate-limit";
-import { requireUser } from "@/lib/server/auth/guards";
+import { WORKSPACE_ROLES } from "@/lib/access";
+import { requireRole } from "@/lib/server/auth/guards";
 import { errorMessage, jsonResponse } from "@/lib/server/http";
 import { readDatabase } from "@/lib/server/repository";
 
@@ -19,7 +20,7 @@ const RATE_WINDOW_MS = 10 * 60 * 1_000;
  * rephrases the result with anonymised values (see `lib/server/ai/briefing`).
  */
 export async function POST(): Promise<NextResponse> {
-  const auth = await requireUser();
+  const auth = await requireRole(WORKSPACE_ROLES);
   if (!auth.ok) return auth.response;
 
   const limit = checkRateLimit(`briefing:${auth.user.id}`, RATE_LIMIT, RATE_WINDOW_MS);

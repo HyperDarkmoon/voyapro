@@ -22,6 +22,10 @@ Local development uses Docker Compose. The hosted deployment uses Vercel and Mon
 
 ---
 
+Administrators manage roles from **Réglages → Comptes et rôles**. New public
+accounts start as restricted clients. Guide, pilgrim, client and partner homes
+are available as shells. [Role matrix and implementation plan](docs/ROLES_PORTALS_PLAN.md)
+
 ## Contents
 
 1. [What works today](#1-what-works-today)
@@ -58,7 +62,7 @@ Local development uses Docker Compose. The hosted deployment uses Vercel and Mon
 | **Copilot** | Offline analytics, forecasts and private Umrah client/status lookups, with optional Gemini for aggregate questions | Browser + optional Gemini |
 | **Daily briefing** | Five priority actions rebuilt server-side from the workspace; local by default, optional anonymised rewrite through Groq/OpenAI | Browser + optional model |
 | **Umrah** | Staff-managed client dossiers, virtual rite guide and counters, prayer times, weather, Quran readings, checklist and itinerary | Browser + MongoDB + public APIs |
-| **Accounts** | Register, login, logout, current user, 7-day JWT cookie, scrypt hashes, default admin seeding, admin/operations roles | MongoDB `users` |
+| **Accounts** | Register, login, logout, current user, 7-day JWT cookie, scrypt hashes, default admin seeding and admin-assigned roles | MongoDB `users` |
 | **Backend persistence** | Health check, full snapshot read, admin snapshot push, admin/API-token seed reset, tenant-scoped CRUD | MongoDB |
 | **Payments** | Stripe Checkout session for a booking balance, started from Finance → Encaisser; status retrieval and local reconciliation on return; optional signed webhook | Stripe + MongoDB + Browser |
 | **PWA** | Installable manifest, service worker, precached workspace and offline detail links | Browser |
@@ -311,11 +315,14 @@ The full run book — Atlas roles and networking, every environment variable, St
 | --- | --- |
 | `admin` | Everything below, plus `PUT /api/sync` and `POST /api/seed` |
 | `operations` | Domain reads/writes, bootstrap, checkout, AI |
-| `finance` | Reserved; currently behaves like `operations` |
-| `partnerships` | Reserved; currently behaves like `operations` |
+| `finance` | Finance and Settings UI with trusted staff snapshot access |
+| `partnerships` | Partner portal shell |
+| `guide` | Accompaniment portal shell |
+| `client` | Traveller portal shell and public signup default |
+| `pilgrim` | Umrah pilgrim portal shell |
 | anonymous | Landing page, `/api/health`, `/api/auth/register`, `/api/auth/login`, `/api/auth/logout`, `/api/auth/me` |
 
-Finer per-collection permissions are not enforced yet. A signed-in `finance` user can therefore edit hotels; the role exists in the model and UI but not in the guards.
+The staff snapshot is shared by admins, operations and finance. The partner, guide, client and pilgrim roles cannot read or write it.
 
 ### 3.3 Default administrator
 
@@ -327,9 +334,9 @@ DEFAULT_ADMIN_PASSWORD=admin
 DEFAULT_ADMIN_NAME=Admin VoyaPro
 ```
 
-Seeding only happens when the collection is completely empty, so an existing deployment never receives a well-known account. Every later registration becomes `operations`.
+Seeding only happens when the collection is completely empty, so an existing deployment never receives a well-known account. Public registration creates a restricted `client` account. An admin can assign another role.
 
-If `DEFAULT_ADMIN_ENABLED=false` and the database is empty, the **first registered account becomes `admin`** (the `createUser` fallback), then later accounts become `operations`.
+On a fresh database, bootstrap an administrator before opening public registration. With `DEFAULT_ADMIN_ENABLED=false`, public signup creates clients and cannot bootstrap an admin.
 
 > ⚠️ `admin` is a development password. There is **no password-change endpoint yet**. To use a strong password, set `DEFAULT_ADMIN_PASSWORD` **before the first launch** (or before clearing the `users` collection). Editing the variable later does not update an existing account.
 
@@ -1157,7 +1164,7 @@ Then drop the test database in `mongosh`. `AUTO_SEED=false` must leave it empty;
 
 - [ ] Sync uses full workspace snapshots with record-level merge. Large workspaces are constrained by browser quota and MongoDB's document size limit.
 - [ ] **Single workspace.** `DEFAULT_TENANT_ID = "default"`; no workspace creation, invitation, selector or per-workspace branding. `AUTH-07`.
-- [ ] **Roles are coarse.** `finance` and `partnerships` are stored and displayed but behave like `operations`. No per-collection permissions.
+- [ ] Finance remains a trusted staff snapshot role. Fine-grained restrictions within staff snapshots and assignment-scoped portal data are planned.
 - [ ] **No team management.** Cannot invite, deactivate or re-role teammates. `AUTH-10`.
 - [ ] **No password change/reset or email verification.** The only way to rotate the admin password is to set it before first launch or clear `users`. `AUTH-08`.
 - [ ] **No login rate limiting or lockout.** `AUTH-09`.
