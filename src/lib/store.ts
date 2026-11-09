@@ -11,14 +11,24 @@ import type { AuthUser } from "./auth";
 import {
   invoiceTotals,
   roundMoney,
-  isBookingActive,
   nextInvoiceNumber,
   refundQuote,
   resolveInvoiceStatus,
   transitionBooking,
+  quoteStay,
   validateBooking,
   type BookingDraft,
 } from "./domain";
+import { findRoomType } from "./hotel-inventory";
+import { getWaitlist, offeredWaitlistIds } from "./hotel-waitlist";
+import { previewPriceChange } from "./hotel-pricing";
+import {
+  validateBlockout,
+  validateHotel,
+  validateLocation,
+  validateRateRule,
+  type HotelInput,
+} from "./hotel-validation";
 import type {
   Agency,
   AgencyStatus,
@@ -27,8 +37,12 @@ import type {
   Client,
   Database,
   Hotel,
+  HotelBlockout,
+  HotelLocation,
+  HotelRateRule,
   Invoice,
   OutboxItem,
+  WaitlistEntry,
   Payment,
   PaymentMethod,
   Result,
@@ -295,6 +309,7 @@ export function replaceDatabase(next: Database) {
     bookings: next.bookings ?? [],
     payments: next.payments ?? [],
     invoices: next.invoices ?? [],
+    waitlist: next.waitlist ?? [],
     outbox: next.outbox ?? [],
     umrah: next.umrah ?? {},
     expenses: next.expenses ?? [],
@@ -337,6 +352,7 @@ function clone(): Database {
     bookings: [...state.bookings],
     payments: [...state.payments],
     invoices: [...state.invoices],
+    waitlist: [...(state.waitlist ?? [])],
     outbox: [...state.outbox],
   };
 }
@@ -480,7 +496,7 @@ export function createBooking(
   const db = clone();
   const validation = validateBooking(db, draft);
   if (!validation.ok) return validation;
-  const { hotel, quote, agency } = validation.data;
+  const { hotel, quote, agency, roomType } = validation.data;
 
   const booking: Booking = {
     id: uid("b"),
@@ -493,7 +509,10 @@ export function createBooking(
     guests: draft.guests,
     rooms: draft.rooms,
     status: confirm ? "confirmed" : "pending",
+    roomTypeId: roomType?.id ?? null,
+    ...(roomType ? { roomTypeName: roomType.name } : {}),
     nightlyRate: quote.nightlyRate,
+    nightlyRates: quote.breakdown.map((night) => night.rate),
     subtotal: quote.subtotal,
     taxes: quote.taxes,
     total: quote.total,
@@ -515,6 +534,116 @@ export function createBooking(
   return { ok: true, data: booking };
 }
 
+/** Keeps the quoted price. Used only when the room type is already full. */
+export function joinWaitlist(draft: BookingDraft): Result<WaitlistEntry> {
+  const db = clone();
+  const validation = validateBooking(db, draft);
+  if (validation.ok) {
+    return { ok: false, error: "Des chambres sont libres : créez la réservation directement." };
+  }
+  const full = validation.error.startsWith("Complet") || validation.error.startsWith("Il ne reste que");
+  if (!full) return validation;
+
+  const hotel = db.hotels.find((item) => item.id === draft.hotelId);
+  const client = db.clients.find((item) => item.id === draft.clientId);
+  if (!hotel || !client) return validation;
+  const roomType = findRoomType(hotel, draft.roomTypeId);
+  const quote = quoteStay(hotel, draft.checkIn, draft.checkOut, draft.rooms, roomType?.id ?? null);
+  const duplicate = getWaitlist(db).some(
+    (entry) =>
+      entry.status === "waiting" &&
+      entry.clientId === client.id &&
+      entry.hotelId === hotel.id &&
+      (entry.roomTypeId ?? null) === (roomType?.id ?? null) &&
+      entry.checkIn === draft.checkIn &&
+      entry.checkOut === draft.checkOut,
+  );
+  if (duplicate) return { ok: false, error: "Ce client est déjà en liste d’attente pour ce séjour." };
+
+  const entry: WaitlistEntry = {
+    id: uid("wl"),
+    hotelId: hotel.id,
+    clientId: client.id,
+    agencyId: draft.agencyId,
+    roomTypeId: roomType?.id ?? null,
+    ...(roomType ? { roomTypeName: roomType.name } : {}),
+    checkIn: draft.checkIn,
+    checkOut: draft.checkOut,
+    guests: draft.guests,
+    rooms: draft.rooms,
+    channel: draft.channel,
+    notes: draft.notes.trim(),
+    nightlyRate: quote.nightlyRate,
+    nightlyRates: quote.breakdown.map((night) => night.rate),
+    subtotal: quote.subtotal,
+    taxes: quote.taxes,
+    total: quote.total,
+    status: "waiting",
+    createdAt: new Date().toISOString(),
+    bookingId: null,
+  };
+  db.waitlist = [entry, ...getWaitlist(db)];
+  log(db, "waitlist", "create", `Liste d’attente · ${client.firstName} ${client.lastName} · ${hotel.name}`);
+  commit(db);
+  return { ok: true, data: entry };
+}
+
+/** Turns an offered request into a booking and freezes the price captured at signup. */
+export function convertWaitlist(id: string): Result<Booking> {
+  const db = clone();
+  const entry = getWaitlist(db).find((item) => item.id === id);
+  if (!entry || entry.status !== "waiting") return { ok: false, error: "Demande introuvable." };
+  const today = toISODate(new Date());
+  if (entry.checkOut <= today) return { ok: false, error: "Ce séjour est déjà passé." };
+  if (!offeredWaitlistIds(db, entry.hotelId, today).has(entry.id)) {
+    return { ok: false, error: "Plus assez de chambres libres pour cette demande." };
+  }
+  const hotel = db.hotels.find((item) => item.id === entry.hotelId);
+  if (!hotel) return { ok: false, error: "Hôtel introuvable." };
+
+  const booking: Booking = {
+    id: uid("b"),
+    reference: bookingReference(db),
+    clientId: entry.clientId,
+    hotelId: entry.hotelId,
+    agencyId: entry.agencyId,
+    checkIn: entry.checkIn,
+    checkOut: entry.checkOut,
+    guests: entry.guests,
+    rooms: entry.rooms,
+    status: "pending",
+    roomTypeId: entry.roomTypeId,
+    ...(entry.roomTypeName ? { roomTypeName: entry.roomTypeName } : {}),
+    nightlyRate: entry.nightlyRate,
+    nightlyRates: entry.nightlyRates,
+    subtotal: entry.subtotal,
+    taxes: entry.taxes,
+    total: entry.total,
+    paid: 0,
+    channel: entry.channel,
+    notes: entry.notes,
+    createdAt: new Date().toISOString(),
+    cancellation: null,
+  };
+  db.bookings = [booking, ...db.bookings];
+  db.waitlist = getWaitlist(db).map((item) =>
+    item.id === id ? { ...item, status: "booked", bookingId: booking.id } : item,
+  );
+  log(db, "waitlist", "update", `Liste d’attente convertie · ${booking.reference} · ${hotel.name}`);
+  commit(db);
+  return { ok: true, data: booking };
+}
+
+export function cancelWaitlist(id: string): Result<null> {
+  const db = clone();
+  const entry = getWaitlist(db).find((item) => item.id === id);
+  if (!entry || entry.status !== "waiting") return { ok: false, error: "Demande introuvable." };
+  db.waitlist = getWaitlist(db).map((item) => (item.id === id ? { ...item, status: "cancelled" } : item));
+  log(db, "waitlist", "delete", "Demande retirée de la liste d’attente");
+  commit(db);
+  return { ok: true, data: null };
+}
+
 export function updateBooking(
   id: string,
   draft: BookingDraft,
@@ -532,7 +661,14 @@ export function updateBooking(
 
   const validation = validateBooking(db, draft, id);
   if (!validation.ok) return validation;
-  const { hotel, quote, agency } = validation.data;
+  const { hotel, quote, agency, roomType } = validation.data;
+  // Same stay, same rooms: the price agreed at booking time is kept even if rates changed since.
+  const samePricing =
+    booking.hotelId === hotel.id &&
+    booking.checkIn === draft.checkIn &&
+    booking.checkOut === draft.checkOut &&
+    booking.rooms === draft.rooms &&
+    (booking.roomTypeId ?? null) === (roomType?.id ?? null);
 
   const updated: Booking = {
     ...booking,
@@ -543,10 +679,17 @@ export function updateBooking(
     checkOut: draft.checkOut,
     guests: draft.guests,
     rooms: draft.rooms,
-    nightlyRate: quote.nightlyRate,
-    subtotal: quote.subtotal,
-    taxes: quote.taxes,
-    total: quote.total,
+    roomTypeId: roomType?.id ?? null,
+    roomTypeName: roomType?.name,
+    ...(samePricing
+      ? {}
+      : {
+          nightlyRate: quote.nightlyRate,
+          nightlyRates: quote.breakdown.map((night) => night.rate),
+          subtotal: quote.subtotal,
+          taxes: quote.taxes,
+          total: quote.total,
+        }),
     channel: draft.channel,
     notes: draft.notes.trim(),
   };
@@ -555,7 +698,7 @@ export function updateBooking(
   const invoice = db.invoices.find(
     (item) => item.bookingId === id && item.status !== "cancelled",
   );
-  if (invoice) {
+  if (invoice && !samePricing) {
     const lines = invoice.lines.map((line, index) =>
       index === 0
         ? {
@@ -1083,41 +1226,18 @@ export function deleteAgency(id: string): Result<null> {
 /* Hotels                                                              */
 /* ------------------------------------------------------------------ */
 
-export type HotelInput = Omit<Hotel, "id" | "createdAt">;
+export type { HotelInput };
 
+/** Business rules live in `validateHotel`: inventory, room types, plans, costs. */
 export function saveHotel(input: HotelInput, id?: string): Result<Hotel> {
   const db = clone();
-  if (!input.name.trim())
-    return { ok: false, error: "Le nom de l’hôtel est obligatoire." };
-  if (input.roomsTotal < 1)
-    return {
-      ok: false,
-      error: "Le nombre de chambres doit être supérieur à 0.",
-    };
-  if (input.basePrice < 0)
-    return { ok: false, error: "Le tarif ne peut pas être négatif." };
+  const validation = validateHotel(db, input, id);
+  if (!validation.ok) return validation;
+  const existing = id ? db.hotels.find((item) => item.id === id) : undefined;
 
-  if (id) {
-    const existing = db.hotels.find((item) => item.id === id);
-    if (!existing) return { ok: false, error: "Hôtel introuvable." };
-    const occupied = db.bookings.some(
-      (booking) =>
-        booking.hotelId === id &&
-        isBookingActive(booking) &&
-        booking.checkOut >= toISODate(new Date()),
-    );
-    if (occupied && input.roomsTotal < existing.roomsTotal) {
-      return {
-        ok: false,
-        error:
-          "Impossible de réduire la capacité : des séjours sont en cours ou à venir.",
-      };
-    }
-  }
-
-  const hotel: Hotel = id
-    ? { ...db.hotels.find((item) => item.id === id)!, ...input }
-    : { ...input, id: uid("h"), createdAt: new Date().toISOString() };
+  const hotel: Hotel = existing
+    ? { ...existing, ...validation.data }
+    : { ...validation.data, id: uid("h"), createdAt: new Date().toISOString() };
 
   db.hotels = id
     ? db.hotels.map((item) => (item.id === id ? hotel : item))
@@ -1125,6 +1245,158 @@ export function saveHotel(input: HotelInput, id?: string): Result<Hotel> {
   log(db, "hotel", id ? "update" : "create", hotel.name);
   commit(db);
   return { ok: true, data: hotel };
+}
+
+function replaceHotel(db: Database, hotel: Hotel, label: string): void {
+  db.hotels = db.hotels.map((item) => (item.id === hotel.id ? hotel : item));
+  log(db, "hotel", "update", label);
+  commit(db);
+}
+
+/**
+ * Applies an advised reference rate. Room types move by the same ratio; only
+ * future quotes change, since bookings, invoices and payments keep their
+ * own amounts.
+ */
+export function applyHotelPrice(hotelId: string, price: number): Result<Hotel> {
+  const db = clone();
+  const hotel = db.hotels.find((item) => item.id === hotelId);
+  if (!hotel) return { ok: false, error: "Hôtel introuvable." };
+  if (!Number.isFinite(price) || price < 0)
+    return { ok: false, error: "Le tarif conseillé est invalide." };
+  const preview = previewPriceChange(hotel, price);
+  const updated: Hotel = {
+    ...hotel,
+    basePrice: preview.next,
+    ...(hotel.roomTypes?.length
+      ? {
+          roomTypes: hotel.roomTypes.map((type) => ({
+            ...type,
+            basePrice:
+              preview.roomTypes.find((row) => row.id === type.id)?.to ??
+              type.basePrice,
+          })),
+        }
+      : {}),
+  };
+  replaceHotel(
+    db,
+    updated,
+    `${hotel.name} · tarif ${hotel.basePrice} → ${preview.next} TND`,
+  );
+  return { ok: true, data: updated };
+}
+
+export function saveHotelLocation(
+  hotelId: string,
+  location: HotelLocation,
+): Result<Hotel> {
+  const db = clone();
+  const hotel = db.hotels.find((item) => item.id === hotelId);
+  if (!hotel) return { ok: false, error: "Hôtel introuvable." };
+  const validation = validateLocation(location);
+  if (!validation.ok) return validation;
+  const updated: Hotel = { ...hotel, location: validation.data };
+  replaceHotel(db, updated, `${hotel.name} · localisation mise à jour`);
+  return { ok: true, data: updated };
+}
+
+export type RateRuleInput = Omit<HotelRateRule, "id">;
+
+export function saveHotelRateRule(
+  hotelId: string,
+  input: RateRuleInput,
+  ruleId?: string,
+): Result<HotelRateRule> {
+  const db = clone();
+  const hotel = db.hotels.find((item) => item.id === hotelId);
+  if (!hotel) return { ok: false, error: "Hôtel introuvable." };
+  const rules = hotel.rateRules ?? [];
+  if (ruleId && !rules.some((rule) => rule.id === ruleId))
+    return { ok: false, error: "Plan tarifaire introuvable." };
+  const validation = validateRateRule(hotel, {
+    ...input,
+    id: ruleId ?? uid("rr"),
+  });
+  if (!validation.ok) return validation;
+  const rule = validation.data;
+  replaceHotel(
+    db,
+    {
+      ...hotel,
+      rateRules: ruleId
+        ? rules.map((item) => (item.id === ruleId ? rule : item))
+        : [...rules, rule],
+    },
+    `${hotel.name} · plan tarifaire « ${rule.name} »`,
+  );
+  return { ok: true, data: rule };
+}
+
+export function deleteHotelRateRule(
+  hotelId: string,
+  ruleId: string,
+): Result<null> {
+  const db = clone();
+  const hotel = db.hotels.find((item) => item.id === hotelId);
+  const rule = hotel?.rateRules?.find((item) => item.id === ruleId);
+  if (!hotel || !rule) return { ok: false, error: "Plan tarifaire introuvable." };
+  const rateRules = (hotel.rateRules ?? []).filter((item) => item.id !== ruleId);
+  replaceHotel(
+    db,
+    { ...hotel, rateRules: rateRules.length ? rateRules : undefined },
+    `${hotel.name} · plan « ${rule.name} » supprimé`,
+  );
+  return { ok: true, data: null };
+}
+
+export type BlockoutInput = Omit<HotelBlockout, "id">;
+
+export function saveHotelBlockout(
+  hotelId: string,
+  input: BlockoutInput,
+  blockoutId?: string,
+): Result<HotelBlockout> {
+  const db = clone();
+  const hotel = db.hotels.find((item) => item.id === hotelId);
+  if (!hotel) return { ok: false, error: "Hôtel introuvable." };
+  const blockouts = hotel.blockouts ?? [];
+  if (blockoutId && !blockouts.some((item) => item.id === blockoutId))
+    return { ok: false, error: "Blocage introuvable." };
+  const validation = validateBlockout(db, hotel, {
+    ...input,
+    id: blockoutId ?? uid("blk"),
+  });
+  if (!validation.ok) return validation;
+  const blockout = validation.data;
+  replaceHotel(
+    db,
+    {
+      ...hotel,
+      blockouts: blockoutId
+        ? blockouts.map((item) => (item.id === blockoutId ? blockout : item))
+        : [...blockouts, blockout],
+    },
+    `${hotel.name} · ${blockout.rooms} chambre(s) bloquée(s) · ${blockout.reason}`,
+  );
+  return { ok: true, data: blockout };
+}
+
+export function deleteHotelBlockout(
+  hotelId: string,
+  blockoutId: string,
+): Result<null> {
+  const db = clone();
+  const hotel = db.hotels.find((item) => item.id === hotelId);
+  const blockout = hotel?.blockouts?.find((item) => item.id === blockoutId);
+  if (!hotel || !blockout) return { ok: false, error: "Blocage introuvable." };
+  const blockouts = (hotel.blockouts ?? []).filter((item) => item.id !== blockoutId);
+  replaceHotel(
+    db,
+    { ...hotel, blockouts: blockouts.length ? blockouts : undefined },
+    `${hotel.name} · blocage levé (${blockout.reason})`,
+  );
+  return { ok: true, data: null };
 }
 
 export function deleteHotel(id: string): Result<null> {

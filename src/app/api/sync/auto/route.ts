@@ -8,7 +8,7 @@ import {
 } from "@/lib/server/repository";
 import { jsonResponse } from "@/lib/server/http";
 import { mergeDatabases, SYNC_COLLECTIONS } from "@/lib/sync-merge";
-import { availableRooms, isBookingActive } from "@/lib/domain";
+import { inventoryConflict } from "@/lib/hotel-inventory";
 
 const inputSchema = z.object({
   base: databaseSchema,
@@ -68,6 +68,13 @@ export async function POST(request: Request) {
         database.invoices.some(
           (row) =>
             !bookingIds.has(row.bookingId) || !clientIds.has(row.clientId),
+        ) ||
+        (database.waitlist ?? []).some(
+          (row) =>
+            !clientIds.has(row.clientId) ||
+            !hotelIds.has(row.hotelId) ||
+            (row.agencyId && !agencyIds.has(row.agencyId)) ||
+            (row.bookingId && !bookingIds.has(row.bookingId)),
         )
       ) {
         return jsonResponse(
@@ -78,20 +85,7 @@ export async function POST(request: Request) {
           { status: 409 },
         );
       }
-      if (
-        database.bookings.some(
-          (row) =>
-            isBookingActive(row) &&
-            row.rooms >
-              availableRooms(
-                database,
-                row.hotelId,
-                row.checkIn,
-                row.checkOut,
-                row.id,
-              ),
-        )
-      ) {
+      if (database.hotels.some((hotel) => inventoryConflict(database, hotel, null) !== null)) {
         return jsonResponse(
           {
             error:

@@ -38,7 +38,7 @@ import {
 import { useOnline } from "@/components/pwa";
 import { clientName, isBookingActive } from "@/lib/domain";
 import { formatMoney, formatPercent } from "@/lib/format";
-import { saveHotel, useDatabase, useStoreReady } from "@/lib/store";
+import { applyHotelPrice, useDatabase, useStoreReady } from "@/lib/store";
 
 interface Message {
   id: number;
@@ -192,23 +192,7 @@ export function AssistantView() {
 
   const applyPrice = () => {
     if (!advice || !selectedHotel) return;
-    const result = saveHotel(
-      {
-        name: selectedHotel.name,
-        city: selectedHotel.city,
-        country: selectedHotel.country,
-        address: selectedHotel.address,
-        stars: selectedHotel.stars,
-        description: selectedHotel.description,
-        amenities: selectedHotel.amenities,
-        basePrice: advice.recommendedPrice,
-        roomsTotal: selectedHotel.roomsTotal,
-        rating: selectedHotel.rating,
-        status: selectedHotel.status,
-        tone: selectedHotel.tone,
-      },
-      selectedHotel.id,
-    );
+    const result = applyHotelPrice(selectedHotel.id, advice.recommendedPrice);
     toast(
       result.ok
         ? `Tarif de ${selectedHotel.name} mis à jour : ${formatMoney(advice.recommendedPrice)} / nuit.`
