@@ -58,7 +58,7 @@ export function roomTypeBaseRate(hotel: Hotel, roomTypeId: string | null): numbe
   return getHotelRoomTypes(hotel).find((type) => type.id === key)?.basePrice ?? hotel.basePrice;
 }
 
-const money = (value: number) => (Number.isFinite(value) ? Math.max(0, Math.round(value * 100) / 100) : 0);
+const money = (value: number) => (Number.isFinite(value) ? Math.max(0, Math.round(value * 1000) / 1000) : 0);
 
 function applyRule(rule: HotelRateRule, base: number, hotel: Hotel): number {
   if (rule.mode === "percentage") return base * (1 + rule.value / 100);

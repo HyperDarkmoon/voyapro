@@ -102,7 +102,7 @@ assert.equal(
 );
 assert.equal(
   domain.quoteStay(
-    { ...db.hotels[0], basePrice: 100.125 },
+    { ...db.hotels[0], basePrice: 100.125, roomTypes: undefined, rateRules: undefined },
     "2026-11-01",
     "2026-11-02",
     1,
