@@ -2,7 +2,7 @@
 
 VoyaPro is a French/English travel agency workspace for reservations, hotels, clients, B2B agencies, finances and staff-managed Umrah dossiers. The browser stores edits locally and automatically syncs them to MongoDB for signed-in users when the connection is available.
 
-The November release includes a photo-led landing page with an animated aircraft, an installable offline workspace, interactive Finance charts and a copilot that looks up Umrah clients and their dossier statuses directly from the workspace. See the [offline architecture](docs/OFFLINE_AND_UMRAH.md) and [Finance, language and copilot audit](docs/AUDIT_FINANCE_I18N.md).
+The November release includes a photo-led landing page with an animated aircraft, an installable offline workspace, interactive Finance charts, a copilot that looks up Umrah clients and their dossier statuses directly from the workspace, and role-scoped guide, pilgrim, client and business portals with printable Umrah badges and chat. See the [offline architecture](docs/OFFLINE_AND_UMRAH.md), [Finance, language and copilot audit](docs/AUDIT_FINANCE_I18N.md) and [role portals](docs/ROLES_PORTALS_PLAN.md).
 
 Local development uses Docker Compose. The hosted deployment uses Vercel and MongoDB Atlas. See the [hosting run book](docs/VERCEL.md) for the recorded production URL, branch and deployment details.
 
@@ -16,15 +16,16 @@ Local development uses Docker Compose. The hosted deployment uses Vercel and Mon
 | [`docs/BACKEND_PLAN.md`](docs/BACKEND_PLAN.md) | Backend decisions: auth, workspaces, Stripe, Gemini |
 | [`docs/UMRAH.md`](docs/UMRAH.md) | Umrah module: APIs, data model, flows |
 | [`docs/VERCEL.md`](docs/VERCEL.md) | Hosting run book: MongoDB Atlas, environment variables, Stripe webhook, PWA stamping, previews, rollback |
-| [`docs/ROLES_PORTALS_PLAN.md`](docs/ROLES_PORTALS_PLAN.md) | Plan: multi-role portals, Umrah badge with QR, pilgrim/guide chat rooms (documentation only) |
-| [`docs/ROLES_PORTALS_IMPLEMENTATION_PROMPT.md`](docs/ROLES_PORTALS_IMPLEMENTATION_PROMPT.md) | Implementation prompt for the roles/portals plan (phased, no code yet) |
+| [`docs/ROLES_PORTALS_PLAN.md`](docs/ROLES_PORTALS_PLAN.md) | Implementation reference: roles, guide/pilgrim/client/business portals, badges with QR, chat (shipped) |
+| [`docs/ROLES_PORTALS_IMPLEMENTATION_PROMPT.md`](docs/ROLES_PORTALS_IMPLEMENTATION_PROMPT.md) | Phased implementation checklist for the roles/portals work (completed) |
 | [`docs/DEMO_SEED_PLAN.md`](docs/DEMO_SEED_PLAN.md) | Plan: rich demo dataset covering every module and role (documentation only) |
 
 ---
 
-Administrators manage roles from **Réglages → Comptes et rôles**. New public
-accounts start as restricted clients. Guide, pilgrim, client and partner homes
-are available as shells. [Role matrix and implementation plan](docs/ROLES_PORTALS_PLAN.md)
+Administrators manage roles from **Réglages → Comptes et rôles** and departures
+or assignments from **Réglages → Départs et affectations**. New public accounts
+start as restricted clients. Guide, pilgrim, client and partner portals are live
+and role-scoped. [Role matrix and implementation reference](docs/ROLES_PORTALS_PLAN.md)
 
 ## Contents
 
@@ -62,6 +63,7 @@ are available as shells. [Role matrix and implementation plan](docs/ROLES_PORTAL
 | **Copilot** | Offline analytics, forecasts and private Umrah client/status lookups, with optional Gemini for aggregate questions | Browser + optional Gemini |
 | **Daily briefing** | Five priority actions rebuilt server-side from the workspace; local by default, optional anonymised rewrite through Groq/OpenAI | Browser + optional model |
 | **Umrah** | Staff-managed client dossiers, virtual rite guide and counters, prayer times, weather, Quran readings, checklist and itinerary | Browser + MongoDB + public APIs |
+| **Role portals** | Guide, pilgrim, client and business homes; admin account/role and departure assignment screens; printable ES256 Umrah badge with QR; group and direct chat with read receipts and moderation | Browser + MongoDB |
 | **Accounts** | Register, login, logout, current user, 7-day JWT cookie, scrypt hashes, default admin seeding and admin-assigned roles | MongoDB `users` |
 | **Backend persistence** | Health check, full snapshot read, admin snapshot push, admin/API-token seed reset, tenant-scoped CRUD | MongoDB |
 | **Payments** | Stripe Checkout session for a booking balance, started from Finance → Encaisser; status retrieval and local reconciliation on return; optional signed webhook | Stripe + MongoDB + Browser |
@@ -75,6 +77,7 @@ are available as shells. [Role matrix and implementation plan](docs/ROLES_PORTAL
 - `/login` verifies credentials and starts a session.
 - `/settings` shows the account panel, session state, PWA controls, local data counters, JSON export, cache clearing, demo reset and the backend panel. **Logout is also available from the sidebar account row and the mobile “Plus” sheet.**
 - `/umrah` opens staff dossiers, the virtual guide, preparation, itinerary and discovery. Staff register existing clients and track their visa and permit statuses.
+- `/guide`, `/pilgrim`, `/client` and `/business` render the role-scoped portals. Guides see assigned departures, rosters, badges and chat; pilgrims see their departure, checklist, badge, guide contact and chat; clients see their trips, invoices and payments; partners see their agency KPI and commission ledger. Admins create accounts at `/settings/accounts` and departures or assignments at `/settings/portals`.
 - No password change, password reset or email verification endpoint exists yet (see [TODOs](#12-known-limitations-and-todos)).
 
 ### 1.3 Dashboard
@@ -316,10 +319,10 @@ The full run book — Atlas roles and networking, every environment variable, St
 | `admin` | Everything below, plus `PUT /api/sync` and `POST /api/seed` |
 | `operations` | Domain reads/writes, bootstrap, checkout, AI |
 | `finance` | Finance and Settings UI with trusted staff snapshot access |
-| `partnerships` | Partner portal shell |
-| `guide` | Accompaniment portal shell |
-| `client` | Traveller portal shell and public signup default |
-| `pilgrim` | Umrah pilgrim portal shell |
+| `partnerships` | Partner KPI, attached clients, agency statement and commission ledger |
+| `guide` | Assigned departures, roster, checklist progress, badges, verification and chat |
+| `client` | Own trips, invoices, Stripe balance payment and profile; public signup default |
+| `pilgrim` | Own departure, checklist, printable badge, guide contact, chat and profile |
 | anonymous | Landing page, `/api/health`, `/api/auth/register`, `/api/auth/login`, `/api/auth/logout`, `/api/auth/me` |
 
 The staff snapshot is shared by admins, operations and finance. The partner, guide, client and pilgrim roles cannot read or write it.

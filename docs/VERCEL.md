@@ -180,11 +180,20 @@ collection is empty; it is a no-op once an account exists.
 
 ### Role portals
 
-Keep `DEMO_PORTAL_ACCOUNTS` unset or false in hosted environments. Create
-accounts and assign roles using the admin UI. Phase 1 uses the existing
-`users` collection and requires no Atlas collection migration. Review accounts
-created under the older signup policy before inviting external users.
-[Role setup and boundaries](ROLES_PORTALS_PLAN.md)
+| Variable | Default | Notes |
+| --- | --- | --- |
+| `UMRAH_BADGE_PRIVATE_KEY` | unset | Optional ES256 PKCS#8 PEM. Unset means the first badge request generates a key and stores it in `umrah_badge_signing`; the collection must persist across deploys. Escape newlines as `\n` in the dashboard. |
+| `DEMO_PORTAL_ACCOUNTS` | `false` | Seeds guide, client and pilgrim demo accounts only when the default admin is created. Keep false in hosted environments. |
+| `DEMO_PORTAL_PASSWORD` | unset | Required with `DEMO_PORTAL_ACCOUNTS=true`; at least 8 characters. |
+
+Create accounts and assign roles in **Réglages → Comptes et rôles**, then create
+departures and link guides, pilgrims, clients or partners in **Réglages → Départs
+et affectations**. Public signup creates a restricted client. Portal data lives
+outside `workspace_snapshots` in `umrah_departures`, `portal_assignments`,
+`umrah_checklists`, `umrah_badges`, `umrah_badge_signing`, `umrah_messages`,
+`umrah_chat_reads`, `umrah_chat_limits` and `agency_commission_payouts`; include
+them in Atlas backups. Chat polls every 5 seconds, so no WebSocket or extra
+service is required. [Role setup and boundaries](ROLES_PORTALS_PLAN.md)
 
 ### Payments (optional)
 

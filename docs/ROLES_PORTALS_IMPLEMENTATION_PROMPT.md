@@ -1,5 +1,8 @@
 # Implementation Prompt — Multi-role Portals, Umrah Badge & Chat
 
+> **Status: implemented.** All eight phases were delivered on `dev` and merged to
+> production. Keep this document as the reusable implementation checklist.
+
 Use this prompt to drive the implementation of `docs/ROLES_PORTALS_PLAN.md`.
 Work in small, revertable commits on `dev`, one phase per commit, then merge to
 `master` for production (see `docs/VERCEL.md`).

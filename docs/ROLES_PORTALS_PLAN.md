@@ -1,15 +1,18 @@
 # VoyaPro — Multi-role Portals & Umrah Passenger Features (Plan)
 
-**Phase 1 implemented.** The remaining phases below are the delivery plan. Scope: give each audience its own surface,
-issue a per-pilgrim Umrah badge with a QR code, and add chat rooms between pilgrims
-and between a pilgrim and their assigned guide.
+**Implemented.** Every phase below is shipped: role-aware routing and account
+administration, guide/pilgrim/client/business portals, printable ES256 badges with
+QR verification, and group/direct chat. This document keeps the original design
+and decisions as the implementation reference. Scope: give each audience its own
+surface, issue a per-pilgrim Umrah badge with a QR code, and add chat rooms
+between pilgrims and between a pilgrim and their assigned guide.
 
 Related docs: [`UMRAH.md`](UMRAH.md), [`USER_STORIES.md`](USER_STORIES.md),
 [`BACKEND_PLAN.md`](BACKEND_PLAN.md), [`VERCEL.md`](VERCEL.md).
 
 ---
 
-## Phase 1 delivery and administration
+## Account administration
 
 In **Réglages → Comptes et rôles**, an administrator can create a user or change
 a non-admin user's role within the same tenant. Existing admin accounts are
@@ -17,15 +20,15 @@ protected. Public registration creates a restricted `client` account.
 Existing accounts keep their stored roles. Review legacy operations accounts
 before inviting external users.
 
-| Role | Home | Access in Phase 1 |
+| Role | Home | Access |
 | --- | --- | --- |
-| Admin | `/` | Staff workspace and account administration |
+| Admin | `/` | Staff workspace, account administration, departures and assignments |
 | Operations | `/` | Staff workspace |
 | Finance | `/finance` | Finance and Settings UI. Trusted staff snapshot access |
-| Partnerships | `/business` | Partner shell. Agency association and data queries are Phase 6 |
-| Guide | `/guide` | Guide shell. Departure assignments are Phase 2 |
-| Client | `/client` | Client shell. Linked trip data is Phase 7 |
-| Pilgrim | `/pilgrim` | Pilgrim shell. Dossier association is Phase 3 |
+| Partnerships | `/business` | Partner KPI, clients, commission ledger and agency statement |
+| Guide | `/guide` | Assigned departures, roster, badges, badge verification and chat |
+| Client | `/client` | Own trips, invoices, payments and profile |
+| Pilgrim | `/pilgrim` | Departure, checklist, badge, guide contact, chat and profile |
 
 The partner role uses the existing `partnerships` identifier. The guide,
 client, pilgrim and partner shells do not retrieve the staff snapshot.
@@ -259,34 +262,45 @@ and a basic filter, and document the rule.
 - No change to `Push`/`Restore`: identity/group/chat data is server-authoritative
   and not part of the local workspace snapshot.
 
-## 9. Delivery phases
+## 9. Delivery phases (shipped)
 
-1. **Roles & routing** — extend `AUTH_ROLES`, role-aware nav, redirects, guards.
-   Add `guide`/`client`/`pilgrim` to the seed user creation.
-2. **Umrah guide portal** — departures, roster, rites checklist per pilgrim.
-3. **Umrah client portal** — countdown, checklist, badge, guide contact.
-4. **Badge + QR** — generation, print, verification endpoint, offline validation.
-5. **Chat** — rooms, messages, polling, outbox, moderation, rate limits.
-6. **Business portal** — agency KPIs and commission ledger (can ship in parallel).
-7. **Normal client portal** — trips, invoices, profile.
-8. **Hardening** — role tests, deep-link protection, offline verification.
+1. **Roles & routing** — `AUTH_ROLES` includes `guide`/`client`/`pilgrim`,
+   role-aware nav, redirects, guards, admin account management.
+2. **Umrah guide portal** — assigned departures, today's programme, roster,
+   per-pilgrim checklist progress, badge view and badge verification.
+3. **Umrah client portal** — departure, preparation checklist, badge, guide
+   contact, chat and profile.
+4. **Badge + QR** — ES256-signed token, printable card, online verification and
+   offline signature validation with a cached public key.
+5. **Chat** — group and direct rooms, cursor pagination, 5-second polling,
+   offline outbox, read receipts, moderation and rate limits.
+6. **Business portal** — agency KPI, attached clients and commission ledger.
+7. **Normal client portal** — trips, invoices, payments and profile.
+8. **Hardening** — role/deep-link tests, offline role coverage, MongoDB
+   verification (`scripts/verify-portals.cjs`).
 
-Each phase is one revertable commit on `dev`, then merged to `master` for
-production, per the existing workflow.
+All phases are reachable from the role homes and are merged to production.
+`npm run test:offline` covers role boundaries; `verify-portals.cjs` covers tenant
+and role isolation, badges, chat and commissions against a disposable MongoDB.
 
-## 10. Open questions
+## 10. Decisions and remaining questions
 
-- Public signup creates a restricted client. An admin alone assigns guide, pilgrim, partner and staff roles.
-- One guide per departure, or many guides per departure with a lead guide?
-- Chat retention: keep messages indefinitely, or archive after departure + 90 days?
-- Badge QR: signed token only, or also a short human-readable code for manual
-  entry?
-- Should the pilgrim portal reuse the existing `/umrah` page or be a separate
-  `/pilgrim` route? (Recommend separate, to keep staff and pilgrim UX apart.)
-- Real-time: polling first, or invest in SSE/WebSocket now? (Recommend polling
-  first; serverless-friendly.)
+Decided:
+- Public signup creates a restricted client. An admin alone assigns guide,
+  pilgrim, partner and staff roles.
+- One guide per departure (`guideId`). Multiple guides with a lead guide is a
+  future extension.
+- The QR payload is the signed token only. Guides scan the image or paste the
+  token; there is no short manual code.
+- The pilgrim portal is separate from the staff `/umrah` page.
+- Chat uses 5-second polling while the tab is visible, with an offline outbox.
 
-## 11. Files likely touched (for later implementation)
+Still open:
+- Chat retention: keep messages indefinitely, or archive after departure + 90
+  days?
+- Per-message push notifications and SSE/WebSocket upgrades.
+
+## 11. Files touched (implemented)
 
 - `src/lib/auth.ts` — roles, labels.
 - `src/lib/server/auth/users.ts` — seed/guards.
@@ -299,4 +313,4 @@ production, per the existing workflow.
 - `public/sw.js` — precache new routes.
 - `docs/UMRAH.md` — update data model section.
 
-Phases 2–8 remain planned. Finish assignment scoping and live role smoke checks before exposing private portal data.
+All phases are implemented. Run `npm run typecheck`, `npm run lint`, `npm run test:offline` and `scripts/verify-portals.cjs` before changing portal permissions. Portal collections are server-authoritative and must be backed up with `workspace_snapshots` and `users`.
