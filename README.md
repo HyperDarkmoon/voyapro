@@ -2,7 +2,7 @@
 
 VoyaPro is a French/English travel agency workspace for reservations, hotels, clients, B2B agencies, finances and staff-managed Umrah dossiers. The browser stores edits locally and automatically syncs them to MongoDB for signed-in users when the connection is available.
 
-The November release includes a photo-led landing page with an animated aircraft, an installable offline workspace, interactive Finance charts and a copilot that looks up Umrah clients and their dossier statuses directly from the workspace. See the [offline architecture](docs/OFFLINE_AND_UMRAH.md) and [Finance, language and copilot audit](docs/AUDIT_FINANCE_I18N.md).
+The November release includes a photo-led landing page with an animated aircraft, an installable offline workspace, interactive Finance charts, a copilot that looks up Umrah clients and their dossier statuses directly from the workspace, and role-scoped guide, pilgrim, client and business portals with printable Umrah badges and chat. See the [offline architecture](docs/OFFLINE_AND_UMRAH.md), [Finance, language and copilot audit](docs/AUDIT_FINANCE_I18N.md) and [role portals](docs/ROLES_PORTALS_PLAN.md).
 
 Local development uses Docker Compose. The hosted deployment uses Vercel and MongoDB Atlas. See the [hosting run book](docs/VERCEL.md) for the recorded production URL, branch and deployment details.
 
@@ -16,10 +16,16 @@ Local development uses Docker Compose. The hosted deployment uses Vercel and Mon
 | [`docs/BACKEND_PLAN.md`](docs/BACKEND_PLAN.md) | Backend decisions: auth, workspaces, Stripe, Gemini |
 | [`docs/UMRAH.md`](docs/UMRAH.md) | Umrah module: APIs, data model, flows |
 | [`docs/VERCEL.md`](docs/VERCEL.md) | Hosting run book: MongoDB Atlas, environment variables, Stripe webhook, PWA stamping, previews, rollback |
-| [`docs/ROLES_PORTALS_PLAN.md`](docs/ROLES_PORTALS_PLAN.md) | Plan: multi-role portals, Umrah badge with QR, pilgrim/guide chat rooms (documentation only) |
+| [`docs/ROLES_PORTALS_PLAN.md`](docs/ROLES_PORTALS_PLAN.md) | Implementation reference: roles, guide/pilgrim/client/business portals, badges with QR, chat (shipped) |
+| [`docs/ROLES_PORTALS_IMPLEMENTATION_PROMPT.md`](docs/ROLES_PORTALS_IMPLEMENTATION_PROMPT.md) | Phased implementation checklist for the roles/portals work (completed) |
 | [`docs/DEMO_SEED_PLAN.md`](docs/DEMO_SEED_PLAN.md) | Plan: rich demo dataset covering every module and role (documentation only) |
 
 ---
+
+Administrators manage roles from **Réglages → Comptes et rôles** and departures
+or assignments from **Réglages → Départs et affectations**. New public accounts
+start as restricted clients. Guide, pilgrim, client and partner portals are live
+and role-scoped. [Role matrix and implementation reference](docs/ROLES_PORTALS_PLAN.md)
 
 ## Contents
 
@@ -57,7 +63,8 @@ Local development uses Docker Compose. The hosted deployment uses Vercel and Mon
 | **Copilot** | Offline analytics, forecasts and private Umrah client/status lookups, with optional Gemini for aggregate questions | Browser + optional Gemini |
 | **Daily briefing** | Five priority actions rebuilt server-side from the workspace; local by default, optional anonymised rewrite through Groq/OpenAI | Browser + optional model |
 | **Umrah** | Staff-managed client dossiers, virtual rite guide and counters, prayer times, weather, Quran readings, checklist and itinerary | Browser + MongoDB + public APIs |
-| **Accounts** | Register, login, logout, current user, 7-day JWT cookie, scrypt hashes, default admin seeding, admin/operations roles | MongoDB `users` |
+| **Role portals** | Guide, pilgrim, client and business homes; admin account/role and departure assignment screens; printable ES256 Umrah badge with QR; group and direct chat with read receipts and moderation | Browser + MongoDB |
+| **Accounts** | Register, login, logout, current user, 7-day JWT cookie, scrypt hashes, default admin seeding and admin-assigned roles | MongoDB `users` |
 | **Backend persistence** | Health check, full snapshot read, admin snapshot push, admin/API-token seed reset, tenant-scoped CRUD | MongoDB |
 | **Payments** | Stripe Checkout session for a booking balance, started from Finance → Encaisser; status retrieval and local reconciliation on return; optional signed webhook | Stripe + MongoDB + Browser |
 | **PWA** | Installable manifest, service worker, precached workspace and offline detail links | Browser |
@@ -70,6 +77,7 @@ Local development uses Docker Compose. The hosted deployment uses Vercel and Mon
 - `/login` verifies credentials and starts a session.
 - `/settings` shows the account panel, session state, PWA controls, local data counters, JSON export, cache clearing, demo reset and the backend panel. **Logout is also available from the sidebar account row and the mobile “Plus” sheet.**
 - `/umrah` opens staff dossiers, the virtual guide, preparation, itinerary and discovery. Staff register existing clients and track their visa and permit statuses.
+- `/guide`, `/pilgrim`, `/client` and `/business` render the role-scoped portals. Guides see assigned departures, rosters, badges and chat; pilgrims see their departure, checklist, badge, guide contact and chat; clients see their trips, invoices and payments; partners see their agency KPI and commission ledger. Admins create accounts at `/settings/accounts` and departures or assignments at `/settings/portals`.
 - No password change, password reset or email verification endpoint exists yet (see [TODOs](#12-known-limitations-and-todos)).
 
 ### 1.3 Dashboard
@@ -310,11 +318,14 @@ The full run book — Atlas roles and networking, every environment variable, St
 | --- | --- |
 | `admin` | Everything below, plus `PUT /api/sync` and `POST /api/seed` |
 | `operations` | Domain reads/writes, bootstrap, checkout, AI |
-| `finance` | Reserved; currently behaves like `operations` |
-| `partnerships` | Reserved; currently behaves like `operations` |
+| `finance` | Finance and Settings UI with trusted staff snapshot access |
+| `partnerships` | Partner KPI, attached clients, agency statement and commission ledger |
+| `guide` | Assigned departures, roster, checklist progress, badges, verification and chat |
+| `client` | Own trips, invoices, Stripe balance payment and profile; public signup default |
+| `pilgrim` | Own departure, checklist, printable badge, guide contact, chat and profile |
 | anonymous | Landing page, `/api/health`, `/api/auth/register`, `/api/auth/login`, `/api/auth/logout`, `/api/auth/me` |
 
-Finer per-collection permissions are not enforced yet. A signed-in `finance` user can therefore edit hotels; the role exists in the model and UI but not in the guards.
+The staff snapshot is shared by admins, operations and finance. The partner, guide, client and pilgrim roles cannot read or write it.
 
 ### 3.3 Default administrator
 
@@ -326,9 +337,9 @@ DEFAULT_ADMIN_PASSWORD=admin
 DEFAULT_ADMIN_NAME=Admin VoyaPro
 ```
 
-Seeding only happens when the collection is completely empty, so an existing deployment never receives a well-known account. Every later registration becomes `operations`.
+Seeding only happens when the collection is completely empty, so an existing deployment never receives a well-known account. Public registration creates a restricted `client` account. An admin can assign another role.
 
-If `DEFAULT_ADMIN_ENABLED=false` and the database is empty, the **first registered account becomes `admin`** (the `createUser` fallback), then later accounts become `operations`.
+On a fresh database, bootstrap an administrator before opening public registration. With `DEFAULT_ADMIN_ENABLED=false`, public signup creates clients and cannot bootstrap an admin.
 
 > ⚠️ `admin` is a development password. There is **no password-change endpoint yet**. To use a strong password, set `DEFAULT_ADMIN_PASSWORD` **before the first launch** (or before clearing the `users` collection). Editing the variable later does not update an existing account.
 
@@ -1156,7 +1167,7 @@ Then drop the test database in `mongosh`. `AUTO_SEED=false` must leave it empty;
 
 - [ ] Sync uses full workspace snapshots with record-level merge. Large workspaces are constrained by browser quota and MongoDB's document size limit.
 - [ ] **Single workspace.** `DEFAULT_TENANT_ID = "default"`; no workspace creation, invitation, selector or per-workspace branding. `AUTH-07`.
-- [ ] **Roles are coarse.** `finance` and `partnerships` are stored and displayed but behave like `operations`. No per-collection permissions.
+- [ ] Finance remains a trusted staff snapshot role. Fine-grained restrictions within staff snapshots and assignment-scoped portal data are planned.
 - [ ] **No team management.** Cannot invite, deactivate or re-role teammates. `AUTH-10`.
 - [ ] **No password change/reset or email verification.** The only way to rotate the admin password is to set it before first launch or clear `users`. `AUTH-08`.
 - [ ] **No login rate limiting or lockout.** `AUTH-09`.

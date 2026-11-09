@@ -34,3 +34,18 @@ export async function requireRole(roles: readonly AuthRole[]): Promise<GuardResu
   }
   return result;
 }
+
+/** The resource owner must come from a tenant-scoped server lookup. */
+export async function requireSelfOrRole(
+  owner: { userId: string; tenantId: string },
+  roles: readonly AuthRole[],
+): Promise<GuardResult> {
+  const result = await requireUser();
+  if (!result.ok) return result;
+  if (
+    result.user.tenantId === owner.tenantId &&
+    (roles.includes(result.user.role) ||
+      (result.user.role === "pilgrim" && result.user.id === owner.userId))
+  ) return result;
+  return { ok: false, response: jsonResponse({ error: "Accès refusé." }, { status: 403 }) };
+}

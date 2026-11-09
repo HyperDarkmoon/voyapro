@@ -1,9 +1,19 @@
 # Umrah module — research and design
 
-> **Current implementation, 8 November 2026.** Staff manage client dossiers alongside the virtual guide, preparation, itinerary and discovery. Dossiers track package, dates, travellers, hotels, visa and Nusuk permit statuses, with an optional linked financial booking. The assistant can answer dossier questions from the local workspace. The original proposal below covers future group departures, passport records and package pricing. [Offline delivery notes](OFFLINE_AND_UMRAH.md) · [Finance and copilot audit](AUDIT_FINANCE_I18N.md)
+> **Current implementation, 9 November 2026.** Staff manage client dossiers alongside the virtual guide, preparation, itinerary and discovery. Dossiers track package, dates, travellers, hotels, visa and Nusuk permit statuses, with an optional linked financial booking. Departures, guide/pilgrim assignments, preparation checklists, printable ES256 badges with QR verification and group/direct chat are live. The assistant can answer dossier questions from the local workspace. The original proposal below covers future passport records and package pricing. [Role portals](ROLES_PORTALS_PLAN.md) · [Offline delivery notes](OFFLINE_AND_UMRAH.md) · [Finance and copilot audit](AUDIT_FINANCE_I18N.md)
 
 **Status:** preparation screen shipped (`/umrah`). This document records the API research, the data
 model and the decisions, so the next slices can grow without redoing the groundwork.
+
+The admin manages accounts and roles from **Réglages → Comptes et rôles** and
+departures/assignments from **Réglages → Départs et affectations**. Guides see
+their departures, roster and chat; pilgrims see their departure, preparation,
+profile, printable badge and chat; partners and clients have their own portals.
+Portal data lives in dedicated MongoDB collections outside the staff workspace
+snapshot: `umrah_departures`, `portal_assignments`, `umrah_checklists`,
+`umrah_badges`, `umrah_badge_signing`, `umrah_messages`, `umrah_chat_reads`,
+`umrah_chat_limits` and `agency_commission_payouts`. See the
+[portal implementation reference](ROLES_PORTALS_PLAN.md).
 
 ---
 

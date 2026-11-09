@@ -133,6 +133,7 @@ export function appOrigin(request: Request): string {
 }
 
 export interface CreateCheckoutInput {
+  returnPath?: "/client";
   tenantId: string;
   bookingId: string;
   amount: number;
@@ -154,9 +155,9 @@ export async function createCheckoutSession(
   params.set("mode", "payment");
   params.set(
     "success_url",
-    `${input.origin}/finance?stripe=success&session_id={CHECKOUT_SESSION_ID}`,
+    `${input.origin}${input.returnPath ?? "/finance"}?stripe=success&session_id={CHECKOUT_SESSION_ID}`,
   );
-  params.set("cancel_url", `${input.origin}/finance?stripe=cancel`);
+  params.set("cancel_url", `${input.origin}${input.returnPath ?? "/finance"}?stripe=cancel`);
   params.set("client_reference_id", input.bookingId);
   params.set("line_items[0][quantity]", "1");
   params.set("line_items[0][price_data][currency]", currency);

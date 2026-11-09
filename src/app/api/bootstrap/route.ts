@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { requireUser } from "@/lib/server/auth/guards";
+import { WORKSPACE_ROLES } from "@/lib/access";
+import { requireRole } from "@/lib/server/auth/guards";
 import { errorMessage, jsonResponse } from "@/lib/server/http";
 import { MONGODB_DB } from "@/lib/server/mongo";
 import { bootstrapDatabase, databaseCounts } from "@/lib/server/repository";
@@ -7,7 +8,7 @@ import { bootstrapDatabase, databaseCounts } from "@/lib/server/repository";
 export const dynamic = "force-dynamic";
 
 export async function GET(): Promise<NextResponse> {
-  const auth = await requireUser();
+  const auth = await requireRole(WORKSPACE_ROLES);
   if (!auth.ok) return auth.response;
 
   try {

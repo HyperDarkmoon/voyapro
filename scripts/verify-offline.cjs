@@ -32,6 +32,17 @@ const empty = () => ({
 const copy = (value) => structuredClone(value);
 
 async function main() {
+  const { canAccessPage, hasWorkspaceAccess, roleHome } = require("../src/lib/access.ts");
+  for (const role of ["guide", "client", "pilgrim", "partnerships"]) {
+    assert(canAccessPage(role, roleHome(role)));
+    assert(!canAccessPage(role, "/finance/invoices/private"));
+    assert(!canAccessPage(role, "/settings/accounts"));
+    assert(!hasWorkspaceAccess(role));
+  }
+  assert(canAccessPage("admin", "/settings/accounts"));
+  assert(!canAccessPage("operations", "/settings/accounts"));
+  assert(!canAccessPage("finance", "/reservations"));
+  console.log("PASS: role homes and staff workspace boundaries");
   const base = empty();
   base.clients = [
     { id: "c1", email: "original@example.test" },
@@ -193,6 +204,18 @@ async function main() {
     "3",
     "Conflicting edits received during upload must not overwrite local work",
   );
+  let restrictedUploads = 0;
+  global.fetch = async () => {
+    restrictedUploads++;
+    return Response.json({}, { status: 403 });
+  };
+  store.configureSync({ id: "test", tenantId: "test-only", role: "client" });
+  await store.flushOutbox();
+  assert.equal(restrictedUploads, 0);
+  const guest = JSON.parse(storage.get(`${STORAGE_KEY}:guest`));
+  assert.equal(guest.umrah?.["count:tawaf"], undefined);
+  assert.equal(localState().umrah["count:tawaf"], "3");
+  navigator.onLine = false;
   store.configureSync({
     id: "other",
     tenantId: "another-test-only",

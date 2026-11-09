@@ -11,7 +11,9 @@ import { Icon, type IconName } from "./icons";
 import { Avatar, Sheet, asRoute, cn, useToast } from "./ui";
 import { Bootstrap, OfflineBanner, SyncChip } from "./pwa";
 import { useAuth } from "./auth-provider";
-import { AUTH_ROLE_LABELS, type AuthUser } from "@/lib/auth";
+import { RoleGate } from "./role-gate";
+import { canAccessPage, roleHome } from "@/lib/access";
+import { AUTH_ROLE_LABELS, type AuthUser, type AuthRole } from "@/lib/auth";
 import { APP_TAGLINE, GUEST_PROFILE } from "@/lib/config";
 
 interface NavItem {
@@ -73,8 +75,18 @@ const MAIN_NAV: NavItem[] = [
   },
 ];
 
-const MOBILE_NAV = MAIN_NAV.slice(0, 4);
-const MORE_NAV = MAIN_NAV.slice(4);
+const PORTAL_NAV: NavItem[] = [
+  { href: asRoute("/guide"), label: "Accompagnateur", icon: "compass" },
+  { href: asRoute("/pilgrim"), label: "Mon Omra", icon: "moon" },
+  { href: asRoute("/client"), label: "Mes voyages", icon: "calendar" },
+  { href: asRoute("/business"), label: "Espace partenaire", icon: "building" },
+  { href: asRoute("/settings/portals"), label: "Départs et affectations", icon: "compass" },
+  { href: asRoute("/settings/accounts"), label: "Comptes et rôles", icon: "users" },
+];
+
+function navForRole(role?: AuthRole) {
+  return [...MAIN_NAV, ...PORTAL_NAV].filter(item => canAccessPage(role, item.href));
+}
 
 function isActive(pathname: string, href: string): boolean {
   if (href === "/") return pathname === "/";
@@ -293,7 +305,7 @@ function Sidebar({
   const displayRole = user
     ? AUTH_ROLE_LABELS[user.role]
     : "Mode local · sans compte";
-  const accountHref = user ? "/settings" : "/login";
+  const accountHref = user ? (canAccessPage(user.role, "/settings") ? "/settings" : roleHome(user.role)) : "/login";
   const toggleLabel = collapsed
     ? "Développer le panneau"
     : "Réduire le panneau";
@@ -344,8 +356,8 @@ function Sidebar({
         </div>
       )}
       <nav className={cn("space-y-0.5", collapsed ? "mt-3" : "mt-2")}>
-        {MAIN_NAV.filter((item) =>
-          ["/", "/reservations", "/hotels", "/clients"].includes(item.href),
+        {navForRole(user?.role).filter((item) =>
+          !["/agencies", "/finance", "/umrah", "/assistant", "/settings"].includes(item.href),
         ).map((item) => (
           <NavLink
             key={item.href}
@@ -364,7 +376,7 @@ function Sidebar({
         </div>
       )}
       <nav className={cn("space-y-0.5", collapsed ? "mt-3" : "mt-2")}>
-        {MAIN_NAV.filter((item) =>
+        {navForRole(user?.role).filter((item) =>
           ["/agencies", "/finance", "/umrah"].includes(item.href),
         ).map((item) => (
           <NavLink
@@ -376,7 +388,7 @@ function Sidebar({
         ))}
       </nav>
 
-      {!collapsed && (
+      {!collapsed && canAccessPage(user?.role, "/assistant") && (
         <div className="mt-5 rounded-2xl bg-gradient-to-br from-brand-800 to-brand-950 p-3.5 text-white">
           <div className="flex items-center gap-2">
             <Icon name="sparkles" size={15} className="text-sun" />
@@ -497,21 +509,23 @@ function MobileHeader({
 }
 
 function BottomNav({
+  nav,
   pathname,
   onOpenMore,
 }: {
   pathname: string;
+  nav: NavItem[];
   onOpenMore: () => void;
 }) {
   useLanguage();
-  const moreActive = MORE_NAV.some((item) => isActive(pathname, item.href));
+  const moreActive = nav.slice(4).some((item) => isActive(pathname, item.href));
   return (
     <nav
       aria-label={t("Navigation principale")}
       className="no-print safe-bottom glass fixed inset-x-0 bottom-0 z-30 border-t border-line/80 lg:hidden"
     >
       <div className="grid grid-cols-5 gap-0.5 px-2 pt-1.5">
-        {MOBILE_NAV.map((item) => {
+        {nav.slice(0, 4).map((item) => {
           const active = isActive(pathname, item.href);
           return (
             <Link
@@ -574,10 +588,15 @@ function BottomNav({
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   useLanguage();
-  const pathname = usePathname();
+  const nextPath = usePathname();
+  const pathname = useSyncExternalStore(
+    subscribeSidebar,
+    () => nextPath === "/offline-app" ? window.location.pathname : nextPath,
+    () => nextPath,
+  );
   const [moreOpen, setMoreOpen] = useState(false);
   const { user, loading: authLoading } = useAuth();
-  const accountHref = user ? "/settings" : "/login";
+  const accountHref = user ? (canAccessPage(user.role, "/settings") ? "/settings" : roleHome(user.role)) : "/login";
   const accountLabel = user ? "Compte" : "Connexion";
   const sidebarCollapsed = useSyncExternalStore(
     subscribeSidebar,
@@ -610,7 +629,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     );
   }
 
+  const nav = navForRole(user?.role);
   return (
+    <RoleGate path={pathname}>
     <div className="min-h-dvh">
       <Bootstrap />
       <Sidebar
@@ -631,7 +652,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           {children}
         </main>
       </div>
-      <BottomNav pathname={pathname} onOpenMore={() => setMoreOpen(true)} />
+      <BottomNav nav={nav} pathname={pathname} onOpenMore={() => setMoreOpen(true)} />
 
       <Sheet
         open={moreOpen}
@@ -644,7 +665,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         }
       >
         <div className="space-y-1 pb-2">
-          {MORE_NAV.map((item) => (
+          {nav.slice(4).map((item) => (
             <NavLink
               key={item.href}
               item={item}
@@ -685,6 +706,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         )}
       </Sheet>
     </div>
+    </RoleGate>
   );
 }
 

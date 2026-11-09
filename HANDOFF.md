@@ -1,6 +1,6 @@
 # VoyaPro handoff
 
-Updated 8 November 2026. Day-to-day development is on `dev`. The Vercel run book records `master` as the production branch, with `dev` pushes creating previews. [Deployment details](docs/VERCEL.md)
+Updated 9 November 2026. Day-to-day development is on `dev`. The Vercel run book records `master` as the production branch, with `dev` pushes creating previews. [Deployment details](docs/VERCEL.md)
 
 ## Run the app
 
@@ -19,13 +19,26 @@ For host development, run `npm ci` and `npm run dev`. To test the service worker
 | Area | Implementation |
 | --- | --- |
 | Workspace | `src/lib/store.ts` writes locally, queues edits and syncs through `POST /api/sync/auto`. `src/lib/sync-merge.ts` handles the three-way merge. |
-| Persistence | `src/lib/server/repository.ts` uses revisioned `workspace_snapshots`. Back up that collection and `users`. |
+| Persistence | `src/lib/server/repository.ts` uses revisioned `workspace_snapshots`. Back up that collection, `users` and the portal collections (`umrah_departures`, `portal_assignments`, `umrah_checklists`, `umrah_badges`, `umrah_badge_signing`, `umrah_messages`, `umrah_chat_reads`, `umrah_chat_limits`, `agency_commission_payouts`). |
 | Finance | `src/features/finance` contains expenses, date-filtered charts and CSVs, receivables aging, payment entry and invoices. `src/lib/finance.ts` calculates ledger totals. |
 | Stripe | `src/app/api/payments/checkout` creates and retrieves Checkout sessions. `src/lib/server/payments/stripe.ts` shares reconciliation between the return route and signed webhook. |
 | Umrah | `src/features/umrah` contains staff dossiers, guide, preparation, itinerary and discovery. `src/lib/umrah-copilot.ts` answers client/status questions locally. |
 | Language | `src/lib/locale.ts` and `src/lib/locales/en.json` provide French/English switching. |
 | Offline PWA | `/offline-app` bundles local business views. `public/sw.js` serves it for offline navigation. Local standalone and Vercel builds stamp the worker cache version. |
-| Portals (planned) | Multi-role portals, Umrah badge with QR and pilgrim/guide chat rooms — plan only, no code yet. See `docs/ROLES_PORTALS_PLAN.md`. |
+| Portals | `src/app/{guide,pilgrim,client,business}` and `src/features/portals` render role-scoped homes. `src/lib/server/portal-*.ts` handle assignments, ES256 badges and chat. Admin setup lives in `/settings/accounts` and `/settings/portals`. See `docs/ROLES_PORTALS_PLAN.md`. |
+
+## Role portals
+
+All portals are live. Open **Réglages → Comptes et rôles** as an admin to create
+accounts and assign roles, then **Réglages → Départs et affectations** to create
+departures and link guides, pilgrims, clients and partners. Public signup starts
+with restricted client access. Guides see their departures, roster and chat;
+pilgrims see their departure, checklist, badge, guide contact and chat; clients
+see their trips; partners see their agency and commissions. Portal data is
+server-authoritative and outside the staff snapshot, so it requires connectivity
+(reads fall back to a per-user local cache). Badges are ES256-signed; guides can
+verify the signature offline with the cached public key, while revocation needs
+the server. [Role boundaries and implementation](docs/ROLES_PORTALS_PLAN.md)
 
 ## Operational details
 
@@ -39,7 +52,7 @@ For host development, run `npm ci` and `npm run dev`. To test the service worker
 
 - **Production URL:** <https://voyapro.vercel.app> — Vercel project `hyperdarkmoons-projects/voyapro`, region `iad1`, Node 26.x. The GitHub production branch is `master`; pushes to `dev` create preview deployments.
 - **Database:** MongoDB Atlas project `voyapro`, cluster `voyapro` (AWS `eu-west-3`, M0 free tier), DB user `voyapro-app`, network allowlist `0.0.0.0/0`.
-- **Environment:** `AUTH_SECRET`, `AUTH_COOKIE_SECURE=true`, `APP_URL=https://voyapro.vercel.app`, `MONGODB_URI` (Atlas), `MONGODB_DB=voyapro`, `AUTO_SEED=false`, `DEFAULT_ADMIN_*` (admin `admin@voyapro.tn`), `STRIPE_SECRET_KEY`, `STRIPE_CURRENCY=eur`, `GEMINI_API_KEY`, `GROQ_API_KEY`. `STRIPE_WEBHOOK_SECRET` is intentionally unset — the webhook route answers `503` until the endpoint is configured in the Stripe dashboard.
+- **Environment:** `AUTH_SECRET`, `AUTH_COOKIE_SECURE=true`, `APP_URL=https://voyapro.vercel.app`, `MONGODB_URI` (Atlas), `MONGODB_DB=voyapro`, `AUTO_SEED=false`, `DEFAULT_ADMIN_*` (admin `admin@voyapro.tn`), `STRIPE_SECRET_KEY`, `STRIPE_CURRENCY=eur`, `GEMINI_API_KEY`, `GROQ_API_KEY`. `UMRAH_BADGE_PRIVATE_KEY` is unset, so badge signing uses a generated key stored in the `umrah_badge_signing` collection; set the variable to pin the key outside MongoDB. `DEMO_PORTAL_ACCOUNTS` stays false. `STRIPE_WEBHOOK_SECRET` is intentionally unset — the webhook route answers `503` until the endpoint is configured in the Stripe dashboard.
 - **Service worker:** `public/sw.js` is stamped in `prebuild` with the deployment id (`vercel.json` pins the build command to `npm run build`); the served version is `voyapro-v4-dpl_…`.
 - **Seeded data:** 12 clients, 5 agencies, 7 hotels, 18 bookings, 17 payments, 12 invoices (71 records).
 - **Secrets** live only in Vercel and in the git-ignored `.env.deploy` file on the developer machine; nothing sensitive is committed.
@@ -55,7 +68,11 @@ node scripts/verify-umrah-copilot.cjs
 node scripts/verify-finance-charts.cjs
 node scripts/verify-stripe-demo.cjs
 node scripts/verify-localization.cjs
+node scripts/verify-portals.cjs
 ```
+
+`verify-portals.cjs` requires a disposable MongoDB on `127.0.0.1:27119` and a
+`MONGODB_DB` named `voyapro_portals_test_*`; see the script header.
 
 Docker runs type generation, TypeScript, lint and regressions before compilation. The Stripe regression uses fixtures for the configured-currency Checkout, exact TND reconciliation and duplicate delivery. A fresh Docker rebuild and browser checkout test remain pending after the local Docker interruptions.
 

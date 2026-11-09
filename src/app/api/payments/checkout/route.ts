@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { requireUser } from "@/lib/server/auth/guards";
+import { WORKSPACE_ROLES } from "@/lib/access";
+import { requireRole } from "@/lib/server/auth/guards";
 import { errorMessage, jsonResponse } from "@/lib/server/http";
 import {
   appOrigin,
@@ -10,6 +11,8 @@ import {
   retrieveCheckoutSession,
   stripeCurrency,
 } from "@/lib/server/payments/stripe";
+import { portalCollections } from "@/lib/server/portal-data";
+import type { AuthUser } from "@/lib/auth";
 import { getRecord } from "@/lib/server/repository";
 
 export const dynamic = "force-dynamic";
@@ -25,6 +28,14 @@ interface BookingRecord {
 interface ClientRecord {
   id: string;
   email?: string;
+}
+
+async function canPayBooking(user: AuthUser, booking: BookingRecord) {
+  if (user.role !== "client") return true;
+  const { assignments } = await portalCollections();
+  return !!await assignments.findOne({
+    _id: user.id, tenantId: user.tenantId, kind: "client", targetId: booking.clientId ?? "",
+  });
 }
 
 function numberOrZero(value: unknown): number {
@@ -44,7 +55,7 @@ function checkoutFailure(error: unknown): string {
 }
 
 export async function POST(request: Request): Promise<NextResponse> {
-  const auth = await requireUser();
+  const auth = await requireRole([...WORKSPACE_ROLES, "client"]);
   if (!auth.ok) return auth.response;
   if (!isStripeEnabled()) {
     return jsonResponse(
@@ -73,7 +84,7 @@ export async function POST(request: Request): Promise<NextResponse> {
       "bookings",
       bookingId,
     )) as BookingRecord | null;
-    if (!booking) {
+    if (!booking || !await canPayBooking(auth.user, booking)) {
       return jsonResponse(
         { error: "Réservation introuvable." },
         { status: 404 },
@@ -124,6 +135,7 @@ export async function POST(request: Request): Promise<NextResponse> {
       bookingId,
       amount: requested,
       origin: appOrigin(request),
+      returnPath: auth.user.role === "client" ? "/client" : undefined,
       clientEmail: client?.email,
     });
 
@@ -141,7 +153,7 @@ export async function POST(request: Request): Promise<NextResponse> {
 }
 
 export async function GET(request: Request): Promise<NextResponse> {
-  const auth = await requireUser();
+  const auth = await requireRole([...WORKSPACE_ROLES, "client"]);
   if (!auth.ok) return auth.response;
 
   if (!isStripeEnabled()) {
@@ -163,6 +175,13 @@ export async function GET(request: Request): Promise<NextResponse> {
         { error: "Session de paiement introuvable." },
         { status: 404 },
       );
+    }
+
+    if (auth.user.role === "client") {
+      const bookingId = session.metadata?.bookingId ?? session.client_reference_id;
+      const booking = bookingId ? await getRecord(auth.user.tenantId, "bookings", bookingId) as BookingRecord | null : null;
+      if (!booking || !await canPayBooking(auth.user, booking))
+        return jsonResponse({ error: "Session de paiement introuvable." }, { status: 404 });
     }
 
     // Record the payment even when the webhook is not wired (local `stripe

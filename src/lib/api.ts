@@ -1,4 +1,4 @@
-import type { AuthUser, LoginInput, RegisterInput } from "./auth";
+import type { AuthRole, AuthUser, LoginInput, RegisterInput } from "./auth";
 import type { Database } from "./types";
 import type { UmrahTimesPayload } from "./umrah";
 
@@ -204,4 +204,25 @@ export async function fetchCurrentUser(): Promise<AuthUser | null> {
 /** Prayer times for Makkah and Madinah, served by the cached Umrah proxy. */
 export function fetchUmrahTimes(): Promise<UmrahTimesPayload> {
   return request<UmrahTimesPayload>("/api/umrah/times");
+}
+
+
+type AssignableRole = Exclude<AuthRole, "admin">;
+
+export function fetchWorkspaceAccounts() {
+  return request<{ users: AuthUser[] }>("/api/admin/accounts");
+}
+
+export function createWorkspaceAccount(input: RegisterInput & { role: AssignableRole }) {
+  return request<{ user: AuthUser }>("/api/admin/accounts", {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+}
+
+export function updateWorkspaceRole(userId: string, role: AssignableRole) {
+  return request<{ user: AuthUser }>("/api/admin/accounts", {
+    method: "PATCH",
+    body: JSON.stringify({ userId, role }),
+  });
 }

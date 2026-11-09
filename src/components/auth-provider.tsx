@@ -16,7 +16,7 @@ import {
   registerAccount,
 } from "@/lib/api";
 import { configureSync, hydrateStore } from "@/lib/store";
-import type { AuthUser, LoginInput, RegisterInput } from "@/lib/auth";
+import { isAuthRole, type AuthUser, type LoginInput, type RegisterInput } from "@/lib/auth";
 
 interface AuthContextValue {
   user: AuthUser | null;
@@ -38,9 +38,10 @@ function saveProfile(user: AuthUser | null) {
 }
 function offlineProfile(): AuthUser | null {
   try {
-    return JSON.parse(
+    const cached = JSON.parse(
       localStorage.getItem(PROFILE_KEY) ?? "null",
     ) as AuthUser | null;
+    return cached && isAuthRole(cached.role) ? cached : null;
   } catch {
     return null;
   }
@@ -68,7 +69,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     Promise.resolve()
       .then(() => {
         const cached = offlineProfile();
-        if (active && cached) {
+        if (active && cached && !navigator.onLine) {
           setUser(cached);
           setLoading(false);
         }
@@ -112,6 +113,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     configureSync(null);
     setUser(null);
   }, []);
+
+  useEffect(() => {
+    window.addEventListener("online", refresh);
+    return () => window.removeEventListener("online", refresh);
+  }, [refresh]);
 
   useEffect(() => {
     if (loading) return;

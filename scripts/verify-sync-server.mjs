@@ -33,6 +33,32 @@ assert.equal(
   "Test account must exist in the disposable database",
 );
 cookie = login.response.headers.get("set-cookie").split(";")[0];
+const adminCookie = cookie;
+const signup = await request("/api/auth/register", {
+  name: "Portal access fixture",
+  email: `portal-${runId}@example.test`,
+  password: "offline-test-123",
+});
+assert.equal(signup.response.status, 201);
+assert.equal(signup.payload.user.role, "client");
+const clientCookie = signup.response.headers.get("set-cookie").split(";")[0];
+cookie = clientCookie;
+assert.equal((await request("/api/bootstrap", undefined, "GET")).response.status, 403);
+assert.equal((await request("/api/admin/accounts", undefined, "GET")).response.status, 403);
+assert.equal((await request("/api/sync/auto", {})).response.status, 403);
+
+cookie = adminCookie;
+const roleChange = await request("/api/admin/accounts", {
+  userId: signup.payload.user.id,
+  role: "guide",
+}, "PATCH");
+assert.equal(roleChange.response.status, 200);
+assert.equal(roleChange.payload.user.role, "guide");
+cookie = clientCookie;
+assert.equal((await request("/api/auth/me", undefined, "GET")).payload.user.role, "guide");
+assert.equal((await request("/api/bootstrap", undefined, "GET")).response.status, 403);
+cookie = adminCookie;
+console.log("PASS: restricted signup, admin assignment and current-role checks on existing sessions");
 const bootstrap = await request("/api/bootstrap", undefined, "GET");
 assert.equal(bootstrap.response.status, 200);
 const base = bootstrap.payload.database;

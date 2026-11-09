@@ -4,6 +4,7 @@ import { useLanguage } from "@/components/language";
 
 import { useSyncExternalStore } from "react";
 import Link from "next/link";
+import { PortalHome } from "@/features/portals/portal-home";
 import { DashboardView } from "@/features/dashboard";
 import { ReservationsView } from "@/features/bookings/reservations-view";
 import { BookingFormView } from "@/features/bookings/booking-form";
@@ -43,6 +44,12 @@ export function OfflineWorkspace() {
     case "":
     case "offline-app":
       return <DashboardView />;
+    case "guide":
+    case "client":
+    case "pilgrim":
+      return <PortalHome portal={area} />;
+    case "business":
+      return <PortalHome portal="partnerships" />;
     case "reservations":
       return !id ? (
         <ReservationsView />

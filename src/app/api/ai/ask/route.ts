@@ -6,7 +6,8 @@ import {
 } from "@/lib/server/ai/gemini";
 import { copilotContext } from "@/lib/server/ai/context";
 import { checkRateLimit } from "@/lib/server/ai/rate-limit";
-import { requireUser } from "@/lib/server/auth/guards";
+import { WORKSPACE_ROLES } from "@/lib/access";
+import { requireRole } from "@/lib/server/auth/guards";
 import { errorMessage, jsonResponse } from "@/lib/server/http";
 import { readDatabase } from "@/lib/server/repository";
 import { databaseSchema } from "@/lib/server/schemas";
@@ -24,7 +25,7 @@ const RATE_WINDOW_MS = 10 * 60 * 1_000;
  * unavailable (not configured, rate-limited, network error).
  */
 export async function POST(request: Request): Promise<NextResponse> {
-  const auth = await requireUser();
+  const auth = await requireRole(WORKSPACE_ROLES);
   if (!auth.ok) return auth.response;
 
   if (!isGeminiEnabled()) {

@@ -7,6 +7,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 import { Logo } from "@/components/app-shell";
+import { roleHome } from "@/lib/access";
+import { asRoute } from "@/components/ui";
 import { useAuth } from "@/components/auth-provider";
 import { Badge, Button, Card, Field, Input } from "@/components/ui";
 import { Icon } from "@/components/icons";
@@ -26,7 +28,7 @@ export function AuthForm({ mode }: { mode: Mode }) {
   const [pending, setPending] = useState(false);
 
   useEffect(() => {
-    if (!loading && user) router.replace("/");
+    if (!loading && user) router.replace(asRoute(roleHome(user.role)));
   }, [loading, user, router]);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -41,11 +43,12 @@ export function AuthForm({ mode }: { mode: Mode }) {
     setPending(true);
     try {
       if (isRegister) {
-        await register({ name, email, password });
+        const account = await register({ name, email, password });
+        router.replace(asRoute(roleHome(account.role)));
       } else {
-        await login({ email, password });
+        const account = await login({ email, password });
+        router.replace(asRoute(roleHome(account.role)));
       }
-      router.replace("/");
       router.refresh();
     } catch (cause) {
       setError(
@@ -80,7 +83,7 @@ export function AuthForm({ mode }: { mode: Mode }) {
           <p className="mt-1.5 text-[12.5px] leading-relaxed text-muted">
             {t(
               isRegister
-                ? "Créez votre compte : un administrateur est déjà configuré, les nouveaux comptes rejoignent l’équipe opérations."
+                ? "Créez votre compte client. Un administrateur peut ensuite vous attribuer un autre rôle."
                 : "Retrouvez votre compte VoyaPro et vos données synchronisées.",
             )}
           </p>
