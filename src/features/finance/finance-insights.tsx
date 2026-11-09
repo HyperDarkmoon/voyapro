@@ -22,7 +22,7 @@ import { Icon } from "@/components/icons";
 import { FinanceCharts } from "./finance-charts";
 import { financeSummary, auditDatabase, csvDocument } from "@/lib/finance";
 import { clientName } from "@/lib/domain";
-import { addDays, formatDate, formatMoney, toISODate } from "@/lib/format";
+import { addDays, formatDate, toISODate } from "@/lib/format";
 import {
   deleteExpense,
   generateInvoice,
