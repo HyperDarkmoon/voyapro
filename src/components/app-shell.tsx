@@ -428,6 +428,7 @@ function Sidebar({
             )}
           >
             <Avatar
+              photo={user?.avatar}
               name={user?.name ?? GUEST_PROFILE.name}
               tone={0}
               size="sm"
@@ -496,6 +497,7 @@ function MobileHeader({
             className="grid size-9 place-items-center rounded-full bg-white text-ink-soft ring-1 ring-line transition active:scale-95"
           >
             <Avatar
+              photo={user?.avatar}
               name={user?.name ?? GUEST_PROFILE.name}
               tone={0}
               size="sm"

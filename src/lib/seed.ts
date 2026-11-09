@@ -14,6 +14,7 @@ import type {
   Hotel,
   Invoice,
   Payment,
+  WaitlistEntry,
 } from "./types";
 
 const NOW = new Date();
@@ -27,6 +28,9 @@ function stamp(offsetDays: number, hour = 10): string {
   date.setHours(hour, 0, 0, 0);
   return date.toISOString();
 }
+
+/** Current or next July–August, so the demo always shows a high season. */
+const SUMMER_YEAR = NOW.getMonth() >= 8 ? NOW.getFullYear() + 1 : NOW.getFullYear();
 
 const hotels: Hotel[] = [
   {
@@ -52,6 +56,20 @@ const hotels: Hotel[] = [
     status: "active",
     tone: "sea",
     createdAt: stamp(-420),
+    roomTypes: [
+      { id: "rt_azur_std", name: "Chambre Standard", code: "STD", inventory: 30, maxGuests: 2, basePrice: 320, description: "Lit queen, vue ville, 28 m²", amenities: ["Wi-Fi", "Minibar"], active: true },
+      { id: "rt_azur_dlx", name: "Chambre Deluxe", code: "DLX", inventory: 20, maxGuests: 3, basePrice: 390, description: "Lit king, balcon, 36 m²", amenities: ["Wi-Fi", "Minibar", "Balcon"], active: true },
+      { id: "rt_azur_ste", name: "Suite Exécutive", code: "STE", inventory: 10, maxGuests: 4, basePrice: 560, description: "Salon séparé, accès lounge, 60 m²", amenities: ["Wi-Fi", "Lounge", "Baignoire"], active: true },
+    ],
+    rateRules: [
+      { id: "rr_azur_weekend", name: "Week-end loisirs", startDate: day(-400), endDate: day(400), active: true, priority: 5, daysOfWeek: [5, 6], mode: "percentage", value: -10, roomTypeId: null, minStay: null, closedToArrival: false, closedToDeparture: false },
+      { id: "rr_azur_congres", name: "Congrès médical", startDate: day(30), endDate: day(36), active: true, priority: 20, daysOfWeek: [], mode: "percentage", value: 20, roomTypeId: null, minStay: 3, closedToArrival: false, closedToDeparture: false },
+    ],
+    blockouts: [
+      { id: "blk_azur_clim", roomTypeId: "rt_azur_dlx", startDate: day(8), endDate: day(11), rooms: 2, type: "maintenance", reason: "Maintenance climatisation", notes: "Intervention du prestataire HVAC, étage 4." },
+    ],
+    costProfile: { variableCostPerOccupiedRoom: 65, housekeepingCostPerStay: 25, fixedMonthlyCost: 42000 },
+    location: { latitude: 36.8008, longitude: 10.18, displayName: "Avenue Habib Bourguiba, Tunis", countryCode: "TN" },
   },
   {
     id: "h_medina",
@@ -93,6 +111,21 @@ const hotels: Hotel[] = [
     status: "active",
     tone: "sunset",
     createdAt: stamp(-350),
+    roomTypes: [
+      { id: "rt_yas_dbl", name: "Double vue jardin", code: "DBL", inventory: 70, maxGuests: 2, basePrice: 280, description: "Deux lits ou lit double, terrasse", amenities: ["Wi-Fi", "Terrasse"], active: true },
+      { id: "rt_yas_fam", name: "Familiale", code: "FAM", inventory: 30, maxGuests: 4, basePrice: 360, description: "Chambre parentale + espace enfants", amenities: ["Wi-Fi", "Kit bébé"], active: true },
+      { id: "rt_yas_jst", name: "Junior Suite vue mer", code: "JST", inventory: 20, maxGuests: 3, basePrice: 450, description: "Vue mer frontale, coin salon", amenities: ["Wi-Fi", "Vue mer", "Peignoirs"], active: true },
+    ],
+    rateRules: [
+      { id: "rr_yas_summer", name: "Haute saison été", startDate: `${SUMMER_YEAR}-07-01`, endDate: `${SUMMER_YEAR}-08-31`, active: true, priority: 30, daysOfWeek: [], mode: "percentage", value: 25, roomTypeId: null, minStay: 3, closedToArrival: false, closedToDeparture: false },
+      { id: "rr_yas_weekend", name: "Week-end balnéaire", startDate: day(-365), endDate: day(365), active: true, priority: 10, daysOfWeek: [5, 6], mode: "percentage", value: 15, roomTypeId: null, minStay: null, closedToArrival: false, closedToDeparture: false },
+      { id: "rr_yas_gala", name: "Soirée de gala privée", startDate: day(25), endDate: day(25), active: true, priority: 0, daysOfWeek: [], mode: "percentage", value: 0, roomTypeId: null, minStay: null, closedToArrival: true, closedToDeparture: false },
+    ],
+    blockouts: [
+      { id: "blk_yas_fam", roomTypeId: "rt_yas_fam", startDate: day(15), endDate: day(20), rooms: 6, type: "renovation", reason: "Rénovation salles de bain", notes: "Bloc B, chambres 210 à 215." },
+    ],
+    costProfile: { variableCostPerOccupiedRoom: 85, housekeepingCostPerStay: 30, fixedMonthlyCost: 95000 },
+    location: { latitude: 36.372, longitude: 10.542, displayName: "Yasmine Hammamet", countryCode: "TN" },
   },
   {
     id: "h_djerba",
@@ -110,6 +143,8 @@ const hotels: Hotel[] = [
     status: "active",
     tone: "olive",
     createdAt: stamp(-300),
+    costProfile: { variableCostPerOccupiedRoom: 55, housekeepingCostPerStay: 20, fixedMonthlyCost: 38000 },
+    location: { latitude: 33.8076, longitude: 10.9925, displayName: "Midoun, Djerba", countryCode: "TN" },
   },
   {
     id: "h_sousse",
@@ -424,6 +459,7 @@ interface BookingSeed {
   createdAt: number;
   notes?: string;
   cancel?: { reason: string; refundRate: number };
+  roomTypeId?: string;
 }
 
 const bookingSeeds: BookingSeed[] = [
@@ -692,6 +728,24 @@ const bookingSeeds: BookingSeed[] = [
     paidRate: 0,
     createdAt: -1,
   },
+  { id: "b_1001", ref: "VPY-2026-1001", clientId: "c_benali", hotelId: "h_azur", checkIn: -2, checkOut: 1, guests: 2, rooms: 1, status: "checked_in", paidRate: 0.5, createdAt: -18, notes: "Chambre haute demandée, arrivée tardive." },
+  { id: "b_1002", roomTypeId: "rt_yas_dbl", ref: "VPY-2026-1002", clientId: "c_dupont", hotelId: "h_yasmine", agencyId: "a_carthage", checkIn: 3, checkOut: 6, guests: 2, rooms: 1, status: "confirmed", channel: "agency", paidRate: 0.3, createdAt: -12 },
+  { id: "b_1003", ref: "VPY-2026-1003", clientId: "c_khemiri", hotelId: "h_djerba", agencyId: "a_medina", checkIn: 10, checkOut: 14, guests: 4, rooms: 2, status: "confirmed", channel: "agency", paidRate: 0.3, createdAt: -9, notes: "Séminaire équipe commerciale." },
+  { id: "b_1004", ref: "VPY-2026-1004", clientId: "c_moreau", hotelId: "h_medina", agencyId: "a_carthage", checkIn: 1, checkOut: 4, guests: 2, rooms: 1, status: "pending", channel: "agency", paidRate: 0, createdAt: -2, notes: "Option posée jusqu’à demain." },
+  { id: "b_1005", ref: "VPY-2026-1005", clientId: "c_farah", hotelId: "h_sousse", checkIn: -6, checkOut: -3, guests: 3, rooms: 1, status: "checked_out", paidRate: 1, createdAt: -30, notes: "Lit d’appoint ajouté." },
+  { id: "b_1006", ref: "VPY-2026-1006", clientId: "c_lefevre", hotelId: "h_paris", agencyId: "a_carthage", checkIn: -20, checkOut: -17, guests: 2, rooms: 1, status: "checked_out", channel: "agency", paidRate: 1, createdAt: -60 },
+  { id: "b_1007", roomTypeId: "rt_azur_std", ref: "VPY-2026-1007", clientId: "c_rossi", hotelId: "h_azur", checkIn: 6, checkOut: 8, guests: 1, rooms: 1, status: "cancelled", paidRate: 0.3, createdAt: -14, cancel: { reason: "Vol annulé par la compagnie.", refundRate: 1 } },
+  { id: "b_1008", roomTypeId: "rt_azur_std", ref: "VPY-2026-1008", clientId: "c_bouzid", hotelId: "h_azur", checkIn: -1, checkOut: 1, guests: 2, rooms: 1, status: "no_show", paidRate: 0.3, createdAt: -10, notes: "Aucune présentation, chambre libérée à 18 h." },
+  { id: "b_1009", roomTypeId: "rt_azur_dlx", ref: "VPY-2026-1009", clientId: "c_trabelsi", hotelId: "h_azur", agencyId: "a_sahara", checkIn: 0, checkOut: 2, guests: 2, rooms: 2, status: "confirmed", channel: "agency", paidRate: 0.3, createdAt: -4 },
+  { id: "b_1010", roomTypeId: "rt_yas_fam", ref: "VPY-2026-1010", clientId: "c_gharbi", hotelId: "h_yasmine", agencyId: "a_sahara", checkIn: -45, checkOut: -40, guests: 4, rooms: 2, status: "checked_out", channel: "agency", paidRate: 1, createdAt: -75 },
+  { id: "b_1011", roomTypeId: "rt_yas_jst", ref: "VPY-2026-1011", clientId: "c_wagner", hotelId: "h_yasmine", checkIn: 5, checkOut: 8, guests: 2, rooms: 1, status: "confirmed", channel: "online", paidRate: 0.3, createdAt: -20 },
+  { id: "b_1012", ref: "VPY-2026-1012", clientId: "c_baccouche", hotelId: "h_paris", agencyId: "a_medina", checkIn: 12, checkOut: 15, guests: 2, rooms: 1, status: "pending", channel: "agency", paidRate: 0, createdAt: -3 },
+  { id: "b_1013", ref: "VPY-2026-1013", clientId: "c_benali", hotelId: "h_djerba", agencyId: "a_medina", checkIn: -90, checkOut: -85, guests: 2, rooms: 1, status: "checked_out", channel: "agency", paidRate: 1, createdAt: -120 },
+  { id: "b_1014", roomTypeId: "rt_azur_std", ref: "VPY-2026-1014", clientId: "c_dupont", hotelId: "h_azur", agencyId: "a_carthage", checkIn: 2, checkOut: 5, guests: 1, rooms: 1, status: "confirmed", channel: "agency", paidRate: 1, createdAt: -6, notes: "Facture société demandée." },
+  { id: "b_1015", ref: "VPY-2026-1015", clientId: "c_khemiri", hotelId: "h_sousse", checkIn: -10, checkOut: -8, guests: 2, rooms: 1, status: "cancelled", paidRate: 0.3, createdAt: -22, cancel: { reason: "Report du déplacement professionnel.", refundRate: 0.5 } },
+  { id: "b_1016", ref: "VPY-2026-1016", clientId: "c_moreau", hotelId: "h_medina", agencyId: "a_carthage", checkIn: -30, checkOut: -27, guests: 2, rooms: 1, status: "checked_out", channel: "agency", paidRate: 1, createdAt: -55 },
+  { id: "b_1017", ref: "VPY-2026-1017", clientId: "c_farah", hotelId: "h_sousse", checkIn: 7, checkOut: 9, guests: 2, rooms: 1, status: "confirmed", paidRate: 0.3, createdAt: -5 },
+  { id: "b_1018", roomTypeId: "rt_yas_fam", ref: "VPY-2026-1018", clientId: "c_lefevre", hotelId: "h_yasmine", agencyId: "a_sahara", checkIn: 18, checkOut: 21, guests: 3, rooms: 1, status: "pending", channel: "agency", paidRate: 0, createdAt: -1 },
 ];
 
 const hotelById = new Map(hotels.map((hotel) => [hotel.id, hotel]));
@@ -701,7 +755,8 @@ const bookings: Booking[] = bookingSeeds.map((seed) => {
   if (!hotel) throw new Error(`Unknown hotel ${seed.hotelId}`);
   const checkIn = day(seed.checkIn);
   const checkOut = day(seed.checkOut);
-  const quote = quoteStay(hotel, checkIn, checkOut, seed.rooms);
+  const roomType = hotel.roomTypes?.find((type) => type.id === seed.roomTypeId);
+  const quote = quoteStay(hotel, checkIn, checkOut, seed.rooms, roomType?.id ?? null);
   const paid = roundMoney(quote.total * (seed.paidRate ?? 0));
   const refund = seed.cancel ? roundMoney(paid * seed.cancel.refundRate) : 0;
   return {
@@ -715,7 +770,10 @@ const bookings: Booking[] = bookingSeeds.map((seed) => {
     guests: seed.guests,
     rooms: seed.rooms,
     status: seed.status,
+    roomTypeId: roomType?.id ?? null,
+    ...(roomType ? { roomTypeName: roomType.name } : {}),
     nightlyRate: quote.nightlyRate,
+    nightlyRates: quote.breakdown.map((night) => night.rate),
     subtotal: quote.subtotal,
     taxes: quote.taxes,
     total: quote.total,
@@ -851,6 +909,39 @@ function makeInvoices(): Invoice[] {
 
 const invoices = makeInvoices();
 
+/** One future request so the offer is visible on Azur Palace after a fresh demo. */
+function seedWaitlist(): WaitlistEntry[] {
+  const hotel = hotels.find((item) => item.id === "h_azur");
+  if (!hotel) return [];
+  const checkIn = day(40);
+  const checkOut = day(43);
+  const quote = quoteStay(hotel, checkIn, checkOut, 1, "rt_azur_ste");
+  return [
+    {
+      id: "wl_azur_1",
+      hotelId: "h_azur",
+      clientId: "c_dupont",
+      agencyId: null,
+      roomTypeId: "rt_azur_ste",
+      roomTypeName: "Suite Exécutive",
+      checkIn,
+      checkOut,
+      guests: 2,
+      rooms: 1,
+      channel: "direct",
+      notes: "Préfère un étage élevé.",
+      nightlyRate: quote.nightlyRate,
+      nightlyRates: quote.breakdown.map((night) => night.rate),
+      subtotal: quote.subtotal,
+      taxes: quote.taxes,
+      total: quote.total,
+      status: "waiting",
+      createdAt: stamp(-1),
+      bookingId: null,
+    },
+  ];
+}
+
 export function createSeedDatabase(): Database {
   return {
     version: 1,
@@ -863,6 +954,7 @@ export function createSeedDatabase(): Database {
       ...invoice,
       lines: invoice.lines.map((line) => ({ ...line })),
     })),
+    waitlist: seedWaitlist(),
     outbox: [],
   };
 }

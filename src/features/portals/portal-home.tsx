@@ -4,7 +4,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useAuth } from "@/components/auth-provider";
-import { asRoute, Button, Card, Field, Input, Money, PageHeader, useToast } from "@/components/ui";
+import { asRoute, Avatar, Button, Card, Field, Input, Money, PageHeader, useToast } from "@/components/ui";
 import { formatDate, toISODate } from "@/lib/format";
 import { CHECKLIST, type Departure } from "@/lib/portals";
 import { portalCacheKey, portalRequest, readPortalCache, writePortalCache, usePortalData, type PortalData } from "./portal-client";
@@ -62,7 +62,7 @@ function Profile({ user, data, refresh }: { user: AuthUser; data?: PortalData; r
   }
   return <Card className="space-y-4 p-5">
     <h2 className="font-semibold">Mon profil</h2>
-    <p>{user.name} · {user.email}</p>
+    <div className="flex items-center gap-3"><Avatar name={user.name} photo={user.avatar} /><p>{user.name} · {user.email}</p></div>
     {data?.profile && <form className="space-y-3" onSubmit={event => void save(event, "emergency")}>
       <p className="text-sm">Passeport : {data.profile.passport || "À renseigner auprès de l’agence"}</p>
       <p className="text-sm">Visa : {data.profile.visa || "À renseigner auprès de l’agence"}</p>

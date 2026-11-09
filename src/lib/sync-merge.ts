@@ -9,6 +9,7 @@ export const SYNC_COLLECTIONS = [
   "invoices",
   "expenses",
   "umrahRegistrations",
+  "waitlist",
 ] as const;
 export interface SyncConflict {
   collection: string;
@@ -51,9 +52,10 @@ export function mergeDatabases(
   }
   merged.umrah = umrah;
   for (const name of SYNC_COLLECTIONS) {
-    const before = new Map((base[name] ?? []).map((row) => [row.id, row]));
-    const ours = new Map((local[name] ?? []).map((row) => [row.id, row]));
-    const theirs = new Map((remote[name] ?? []).map((row) => [row.id, row]));
+    const rowsOf = (database: Database) => database[name] ?? [];
+    const before = new Map(rowsOf(base).map((row) => [row.id, row]));
+    const ours = new Map(rowsOf(local).map((row) => [row.id, row]));
+    const theirs = new Map(rowsOf(remote).map((row) => [row.id, row]));
     const rows = [];
     for (const id of new Set([
       ...before.keys(),

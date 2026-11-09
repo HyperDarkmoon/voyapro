@@ -5,6 +5,7 @@ export type AuthRole = (typeof AUTH_ROLES)[number];
 export interface AuthUser {
   id: string;
   name: string;
+  avatar?: number;
   email: string;
   role: AuthRole;
   tenantId: string;

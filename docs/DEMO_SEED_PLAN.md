@@ -1,6 +1,6 @@
 # VoyaPro — Demo Data Injection Plan
 
-Planning document only. **No code and no injection yet.** Goal: one rich, coherent
+The original counts below are planning targets. The compact dataset is now installed in both environments. See [the demo run book](DEMO_SEED.md) for the delivered counts, login locations and verified behavior. Goal: one rich, coherent
 dataset that exercises every module and role, suitable for a professor demo on
 the live Vercel deployment or a fresh local stack.
 

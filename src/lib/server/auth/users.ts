@@ -10,6 +10,7 @@ export interface UserDocument {
   name: string;
   email: string;
   passwordHash: string;
+  avatar?: number;
   role: AuthRole;
   tenantId: string;
   createdAt: string;
@@ -176,6 +177,7 @@ function toPublicUser(user: UserDocument): AuthUser {
   return {
     id: user._id,
     name: user.name,
+    avatar: user.avatar && [1, 2, 3, 4].includes(user.avatar) ? user.avatar : undefined,
     email: user.email,
     role: user.role,
     tenantId: user.tenantId ?? DEFAULT_TENANT_ID,
