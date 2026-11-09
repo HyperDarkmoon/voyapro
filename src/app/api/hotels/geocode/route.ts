@@ -1,5 +1,7 @@
 import { z } from "zod";
 import type { HotelGeocodeResult } from "@/lib/hotel-geo";
+import { requireRole } from "@/lib/server/auth/guards";
+import { WORKSPACE_ROLES } from "@/lib/access";
 import { checkRateLimit } from "@/lib/server/ai/rate-limit";
 import { jsonResponse } from "@/lib/server/http";
 
@@ -113,6 +115,8 @@ function remember(key: string, result: HotelGeocodeResult | null): void {
  * suggestion: the hotel stays usable and editable without coordinates.
  */
 export async function POST(request: Request) {
+  const auth = await requireRole(WORKSPACE_ROLES);
+  if (!auth.ok) return auth.response;
   const body: unknown = await request.json().catch(() => null);
   const parsed = inputSchema.safeParse(body);
   if (!parsed.success) {

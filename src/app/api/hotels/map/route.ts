@@ -1,5 +1,7 @@
 import { z } from "zod";
 import { mapTile } from "@/lib/hotel-geo";
+import { requireRole } from "@/lib/server/auth/guards";
+import { WORKSPACE_ROLES } from "@/lib/access";
 import { checkRateLimit } from "@/lib/server/ai/rate-limit";
 import { jsonResponse } from "@/lib/server/http";
 
@@ -34,6 +36,8 @@ function clientKey(request: Request): string {
  * can keep it and show the same picture with no connection.
  */
 export async function GET(request: Request) {
+  const auth = await requireRole(WORKSPACE_ROLES);
+  if (!auth.ok) return auth.response;
   const url = new URL(request.url);
   const parsed = querySchema.safeParse({
     lat: url.searchParams.get("lat") ?? undefined,
