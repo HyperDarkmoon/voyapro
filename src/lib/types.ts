@@ -134,7 +134,7 @@ export interface Hotel {
   rateRules?: HotelRateRule[];
   blockouts?: HotelBlockout[];
   costProfile?: HotelCostProfile;
-  location?: HotelLocation;
+  location?: HotelLocation | null;
 }
 
 export type BookingStatus =
