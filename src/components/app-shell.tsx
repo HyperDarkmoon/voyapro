@@ -649,7 +649,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         )}
       >
         <MobileHeader onOpenMore={() => setMoreOpen(true)} user={user} />
-        <main className="mx-auto w-full max-w-[1180px] px-4 pt-4 pb-28 sm:px-6 lg:px-8 lg:pt-8 lg:pb-12">
+        <main className="mx-auto w-full max-w-[1180px] overflow-x-hidden px-4 pt-4 pb-28 sm:px-6 lg:px-8 lg:pt-8 lg:pb-12">
           <OfflineBanner />
           {children}
         </main>

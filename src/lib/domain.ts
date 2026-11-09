@@ -1,4 +1,4 @@
-import { addDays, daysBetween, parseDate, toISODate } from "./format";
+import { addDays, businessDate, daysBetween, parseDate, toISODate } from "./format";
 import {
   DEFAULT_MAX_GUESTS,
   availableRoomsForRoomType,
@@ -107,8 +107,8 @@ export function quoteStay(
   const nights = breakdown.length;
   const roomCount = Number.isFinite(rooms) && rooms > 0 ? rooms : 0;
   const perRoom = breakdown.reduce((sum, night) => sum + night.rate, 0);
-  const subtotal = Math.round(perRoom * roomCount);
-  const taxes = Math.round(subtotal * VAT_RATE);
+  const subtotal = roundMoney(perRoom * roomCount);
+  const taxes = roundMoney(subtotal * VAT_RATE);
   const total = subtotal + taxes;
   const roomNights = nights * roomCount;
   return {
@@ -337,7 +337,7 @@ export function refundQuote(booking: Booking, now = new Date()): RefundQuote {
   }
   return {
     rate,
-    amount: Math.round(booking.paid * rate),
+    amount: roundMoney(booking.paid * rate),
     reason,
     hoursBefore,
   };
@@ -348,8 +348,8 @@ export function refundQuote(booking: Booking, now = new Date()): RefundQuote {
 /* ------------------------------------------------------------------ */
 
 export function invoiceTotals(lines: InvoiceLine[]): { subtotal: number; taxes: number; total: number } {
-  const subtotal = Math.round(lines.reduce((sum, line) => sum + line.quantity * line.unitPrice, 0));
-  const taxes = Math.round(subtotal * VAT_RATE);
+  const subtotal = roundMoney(lines.reduce((sum, line) => sum + line.quantity * line.unitPrice, 0));
+  const taxes = roundMoney(subtotal * VAT_RATE);
   return { subtotal, taxes, total: subtotal + taxes };
 }
 
@@ -364,12 +364,19 @@ export function nextInvoiceNumber(invoices: Invoice[], year = new Date().getFull
   return `${prefix}${`${(last ?? 0) + 1}`.padStart(4, "0")}`;
 }
 
-export function resolveInvoiceStatus(invoice: Invoice, now = new Date()): InvoiceStatus {
-  if (invoice.status === "draft" || invoice.status === "cancelled" || invoice.status === "paid") {
+export function resolveInvoiceStatus(
+  invoice: Invoice,
+  now = new Date(),
+): InvoiceStatus {
+  if (invoice.status === "draft" || invoice.status === "cancelled") {
     return invoice.status;
   }
   if (invoice.paid >= invoice.total) return "paid";
-  return invoice.dueAt < toISODate(now) ? "overdue" : invoice.status;
+  return invoice.dueAt < toISODate(now)
+    ? "overdue"
+    : invoice.status === "paid"
+      ? "sent"
+      : invoice.status;
 }
 
 export function invoiceForBooking(db: Database, bookingId: string): Invoice | undefined {
@@ -408,7 +415,7 @@ export function agencyStats(db: Database, agencyId: string) {
     count: bookings.length,
     clients: db.clients.filter((client) => client.agencyId === agencyId).length,
     revenue,
-    commission: Math.round(revenue * (agency?.commissionRate ?? 0)),
+    commission: roundMoney(revenue * (agency?.commissionRate ?? 0)),
   };
 }
 
@@ -440,47 +447,91 @@ export interface DashboardMetrics {
   overdueInvoices: number;
 }
 
-export function dashboardMetrics(db: Database, now = new Date()): DashboardMetrics {
+export function dashboardMetrics(
+  db: Database,
+  now = new Date(),
+): DashboardMetrics {
   const today = toISODate(now);
-  const inMonth = (date: string) => date.slice(0, 7) === today.slice(0, 7);
+  const inMonth = (date: string) =>
+    businessDate(date).slice(0, 7) === today.slice(0, 7);
   const previousMonth = new Date(now.getFullYear(), now.getMonth() - 1, 1);
   const previousKey = toISODate(previousMonth).slice(0, 7);
 
-  const paidPayments = db.payments.filter((payment) => payment.status === "paid");
+  const paidPayments = db.payments.filter(
+    (payment) =>
+      (payment.status === "paid" || payment.status === "refunded") &&
+      payment.method !== "agency_credit",
+  );
+  const cashValue = (payment: Database["payments"][number]) =>
+    payment.status === "refunded" ? -payment.amount : payment.amount;
   const revenueMonth = paidPayments
     .filter((payment) => inMonth(payment.paidAt))
-    .reduce((sum, payment) => sum + payment.amount, 0);
+    .reduce((sum, payment) => roundMoney(sum + cashValue(payment)), 0);
   const revenueMonthBefore = paidPayments
-    .filter((payment) => payment.paidAt.slice(0, 7) === previousKey)
-    .reduce((sum, payment) => sum + payment.amount, 0);
+    .filter(
+      (payment) => businessDate(payment.paidAt).slice(0, 7) === previousKey,
+    )
+    .reduce((sum, payment) => roundMoney(sum + cashValue(payment)), 0);
 
-  const active = db.bookings.filter((booking) => booking.status !== "cancelled");
-  const revenue30 = active.filter((booking) => booking.checkIn >= toISODate(addDays(now, -30)));
-  const cancelled30 = db.bookings.filter(
-    (booking) => booking.status === "cancelled" && booking.createdAt.slice(0, 10) >= toISODate(addDays(now, -30)),
+  const active = db.bookings.filter(isBookingActive);
+  const cutoff = toISODate(addDays(now, -30));
+  const revenue30 = active.filter(
+    (booking) => booking.checkIn >= cutoff && booking.checkIn <= today,
+  );
+  const created30 = db.bookings.filter(
+    (booking) =>
+      booking.createdAt.slice(0, 10) >= cutoff &&
+      booking.createdAt.slice(0, 10) <= today,
+  );
+  const cancelled30 = created30.filter(
+    (booking) => booking.status === "cancelled",
+  );
+  const roomNights = revenue30.reduce(
+    (sum, booking) =>
+      sum + daysBetween(booking.checkIn, booking.checkOut) * booking.rooms,
+    0,
   );
 
-  const nights = active.filter(isBookingActive).reduce((sum, booking) => sum + daysBetween(booking.checkIn, booking.checkOut), 0);
-
-  const invoices = db.invoices.map((invoice) => ({ ...invoice, status: resolveInvoiceStatus(invoice, now) }));
+  const invoices = db.invoices.map((invoice) => ({
+    ...invoice,
+    status: resolveInvoiceStatus(invoice, now),
+  }));
 
   return {
     revenueMonth,
     revenueMonthBefore,
-    activeBookings: db.bookings.filter((booking) => ["pending", "confirmed", "checked_in"].includes(booking.status)).length,
+    activeBookings: db.bookings.filter((booking) =>
+      ["pending", "confirmed", "checked_in"].includes(booking.status),
+    ).length,
     occupancy: occupancyRate(db, today),
     pendingRevenue: Math.max(
       0,
-      active.reduce((sum, booking) => sum + Math.max(0, booking.total - booking.paid), 0),
+      active.reduce(
+        (sum, booking) => sum + Math.max(0, booking.total - booking.paid),
+        0,
+      ),
     ),
-    arrivalsToday: db.bookings.filter((booking) => booking.checkIn === today && isBookingActive(booking)).length,
-    departuresToday: db.bookings.filter((booking) => booking.checkOut === today && isBookingActive(booking)).length,
-    cancellationRate: cancelled30.length / Math.max(1, cancelled30.length + revenue30.length),
-    averageNightlyRate: nights ? Math.round(revenue30.reduce((sum, booking) => sum + booking.total, 0) / nights) : 0,
+    arrivalsToday: db.bookings.filter(
+      (booking) => booking.checkIn === today && isBookingActive(booking),
+    ).length,
+    departuresToday: db.bookings.filter(
+      (booking) => booking.checkOut === today && isBookingActive(booking),
+    ).length,
+    cancellationRate: cancelled30.length / Math.max(1, created30.length),
+    averageNightlyRate: roomNights
+      ? roundMoney(
+          revenue30.reduce((sum, booking) => sum + booking.subtotal, 0) /
+            roomNights,
+        )
+      : 0,
     totalClients: db.clients.length,
-    activeAgencies: db.agencies.filter((agency) => agency.status === "active").length,
-    unpaidInvoices: invoices.filter((invoice) => ["sent", "overdue"].includes(invoice.status)).length,
-    overdueInvoices: invoices.filter((invoice) => invoice.status === "overdue").length,
+    activeAgencies: db.agencies.filter((agency) => agency.status === "active")
+      .length,
+    unpaidInvoices: invoices.filter((invoice) =>
+      ["sent", "overdue"].includes(invoice.status),
+    ).length,
+    overdueInvoices: invoices.filter((invoice) => invoice.status === "overdue")
+      .length,
   };
 }
 

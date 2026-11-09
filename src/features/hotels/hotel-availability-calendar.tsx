@@ -82,7 +82,7 @@ export function HotelAvailabilityCalendar({
         />
       )}
 
-      <div className="mt-3 grid grid-cols-7 gap-1 text-center">
+      <div className="mt-3 grid min-w-0 grid-cols-7 gap-1 text-center">
         {WEEK_HEADER.map((label, index) => (
           <span key={index} className="text-[9.5px] font-semibold text-muted">
             {label}
@@ -102,7 +102,7 @@ export function HotelAvailabilityCalendar({
               onClick={() => setSelected(cell.date)}
               title={`${formatDate(cell.date)} · ${cell.free} libre(s) · ${OCCUPANCY_LEVELS[level].label}${holiday ? ` · Jour férié : ${holiday.localName}` : ""}`}
               className={cn(
-                "relative flex aspect-square min-h-10 flex-col items-center justify-center rounded-lg ring-1 ring-inset transition",
+                "relative flex aspect-square min-h-10 min-w-0 flex-col items-center justify-center rounded-lg ring-1 ring-inset transition",
                 LEVEL_STYLES[level],
                 cell.date === selected && "outline-2 outline-offset-1 outline-ink",
               )}

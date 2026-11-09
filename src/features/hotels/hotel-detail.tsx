@@ -49,9 +49,9 @@ export function HotelDetailView({ id }: { id: string }) {
   const [editOpen, setEditOpen] = useState(false);
   const [period, setPeriod] = useState<MetricsPeriodKind>("past30");
   const hotel = db.hotels.find((item) => item.id === id);
-  const weatherState = useHotelWeather(hotel?.location);
+  const weatherState = useHotelWeather(hotel?.location ?? undefined);
   const holidayState = useHotelHolidays(
-    hotel ? hotelCountryCode(hotel) : null,
+    hotel ? hotelCountryCode({ ...hotel, location: hotel.location ?? undefined }) : null,
     holidayYears(new Date(), 30),
   );
 
@@ -186,7 +186,7 @@ export function HotelDetailView({ id }: { id: string }) {
       <HotelKpis performance={performance} period={period} onPeriodChange={setPeriod} />
 
       <div className="grid gap-4 lg:grid-cols-[1.35fr_1fr] lg:items-start">
-        <div className="space-y-4">
+        <div className="min-w-0 space-y-4">
           <HotelAvailabilityCalendar db={db} hotel={hotel} holidays={holidayState.holidays} />
           <HotelRoomTypes db={db} hotel={hotel} onEdit={() => setEditOpen(true)} />
           <HotelRatePlans hotel={hotel} />
@@ -231,7 +231,7 @@ export function HotelDetailView({ id }: { id: string }) {
           </section>
         </div>
 
-        <div className="space-y-4">
+        <div className="min-w-0 space-y-4">
           <HotelRevenueManagement hotel={hotel} advice={advice} forecast={forecast} />
           <HotelWeatherCard state={weatherState} signal={weatherSignal} />
           <HotelLocationCard hotel={hotel} />
