@@ -80,6 +80,7 @@ const PORTAL_NAV: NavItem[] = [
   { href: asRoute("/pilgrim"), label: "Mon Omra", icon: "moon" },
   { href: asRoute("/client"), label: "Mes voyages", icon: "calendar" },
   { href: asRoute("/business"), label: "Espace partenaire", icon: "building" },
+  { href: asRoute("/settings/portals"), label: "Départs et affectations", icon: "compass" },
   { href: asRoute("/settings/accounts"), label: "Comptes et rôles", icon: "users" },
 ];
 

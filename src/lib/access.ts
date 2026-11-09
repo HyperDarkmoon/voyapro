@@ -18,6 +18,7 @@ export function roleHome(role: AuthRole) {
 }
 
 export function canAccessPage(role: AuthRole | undefined, pathname: string) {
+  if (pathname === "/settings/portals" || pathname.startsWith("/settings/portals/")) return role === "admin";
   if ((pathname === "/settings/accounts" || pathname.startsWith("/settings/accounts/"))) return role === "admin";
   const roots = role ? ROUTES[role] : ROUTES.operations;
   return roots.some(root => pathname === root || (root !== "/" && pathname.startsWith(root + "/")));
