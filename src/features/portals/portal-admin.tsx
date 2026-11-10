@@ -7,7 +7,6 @@ import { useEffect, useState, type FormEvent } from "react";
 import { useAuth } from "@/components/auth-provider";
 import { Badge, Button, Card, Field, FilterChips, Input, Money, PageHeader, Select, useToast } from "@/components/ui";
 import type { Departure, PortalAssignment } from "@/lib/portals";
-import { PortalChat } from "./portal-chat";
 import { BadgeVerifier } from "./portal-badge";
 import { portalRequest, usePortalData } from "./portal-client";
 
@@ -288,6 +287,18 @@ function AdminForms({ user }: { user: NonNullable<ReturnType<typeof useAuth>["us
                   <Badge tone={meta.tone}>{t(meta.label)}</Badge>
                   <Badge tone={request.depositPaidAt ? "success" : "warning"}>{t(request.depositPaidAt ? "Acompte payé" : "Acompte en attente")}</Badge>
                 </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  {[
+                    { label: "Acompte payé", done: !!request.depositPaidAt },
+                    { label: "Approuvé", done: request.status === "approved" },
+                    { label: "Affecté à un départ", done: !!assignment },
+                    { label: "Badge émis", done: false },
+                  ].map((step, index) => (
+                    <span key={step.label} className={`inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs ${step.done ? "bg-emerald-50 text-emerald-700" : "bg-canvas text-muted"}`}>
+                      {step.done ? "✓" : index + 1} {t(step.label)}
+                    </span>
+                  ))}
+                </div>
                 <p className="text-xs text-muted">{t("Départ")} : {departureLabel ?? "—"}{packageName ? " · " + packageName : ""}</p>
                 <p className="text-xs text-muted">{t("Voyageur")} : {request.traveller?.fullName ?? "—"}</p>
                 {request.status === "rejected" && request.rejectionReason && <p className="text-xs text-red-700">{t("Motif du refus")} : {request.rejectionReason}</p>}
@@ -331,7 +342,6 @@ function AdminForms({ user }: { user: NonNullable<ReturnType<typeof useAuth>["us
         }) : <p className="text-sm text-muted">{t("Aucune demande dans cette catégorie.")}</p>}
       </Card>
       <BadgeVerifier user={user} departures={data.departures ?? []} />
-      <PortalChat user={user} />
     </>)}
     {confirmation && (
       <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
