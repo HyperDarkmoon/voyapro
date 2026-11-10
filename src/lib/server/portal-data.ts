@@ -247,7 +247,7 @@ export async function portalData(user: AuthUser, role: AuthRole = user.role) {
       ? await ctx.assignments.find({ tenantId: user.tenantId, kind: "pilgrim", departureId: { $in: ids } }).toArray()
       : ctx.assignment ? [ctx.assignment] : [];
     const users = await listWorkspaceUsers(user.tenantId);
-    const roster = await Promise.all(members.filter(member => users.some(row => row.id === member.userId && accountRoles(row).has("pilgrim"))).flatMap(member => {
+    const roster = await Promise.all(members.filter(member => users.some(row => row.id === member.userId)).flatMap(member => {
       const dossier = registrations.find(row => row.id === member.targetId);
       if (!dossier || !isDossierActive(dossier) || !ids.includes(member.departureId ?? "")) return [];
       const traveller = users.find(row => row.id === member.userId);
