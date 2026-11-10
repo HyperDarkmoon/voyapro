@@ -107,6 +107,12 @@ const ADMIN_NAV: NavSection = {
       description: "Départs et rôles",
     },
     {
+      href: asRoute("/chat"),
+      label: "Messages",
+      icon: "send",
+      description: "Discussions",
+    },
+    {
       href: asRoute("/settings/accounts"),
       label: "Comptes & rôles",
       icon: "users",
@@ -129,7 +135,7 @@ const PORTAL_NAV: Record<
         description: "Vos groupes",
       },
       {
-        href: asRoute("/guide/chat"),
+        href: asRoute("/chat"),
         label: "Messages",
         icon: "send",
         description: "Pèlerins et groupe",
@@ -170,7 +176,7 @@ const PORTAL_NAV: Record<
         description: "Votre contact",
       },
       {
-        href: asRoute("/pilgrim/chat"),
+        href: asRoute("/chat"),
         label: "Messages",
         icon: "send",
         description: "Groupe et guide",
