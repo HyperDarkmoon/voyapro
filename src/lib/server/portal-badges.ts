@@ -3,7 +3,7 @@ import { createPrivateKey, createPublicKey, generateKeyPairSync, randomUUID } fr
 import { SignJWT, jwtVerify } from "jose";
 import type { AuthUser } from "@/lib/auth";
 import type { Badge } from "@/lib/portals";
-import { portalContext, PortalError } from "./portal-data";
+import { portalContext, PortalError, findAssignment } from "./portal-data";
 import { getDb } from "./mongo";
 import { readDatabase } from "./repository";
 import { getUserById } from "./auth/users";
@@ -46,14 +46,16 @@ async function records() {
 export async function getBadge(user: AuthUser, pilgrimId: string, reissue = false) {
   const ctx = await portalContext(user);
   const pilgrim = await getUserById(pilgrimId);
-  const assignment = await ctx.assignments.findOne({ _id: pilgrimId, tenantId: user.tenantId, kind: "pilgrim" });
+  const assignment = await findAssignment(pilgrimId, user.tenantId, "pilgrim");
   const departure = ctx.visibleDepartures.find(row => row.id === assignment?.departureId);
   if (!assignment || !departure || !pilgrim || pilgrim.tenantId !== user.tenantId ||
       pilgrim.role !== "pilgrim" || (user.role === "pilgrim" && user.id !== pilgrimId))
     throw new PortalError("Badge introuvable.", 404);
-  const db = await readDatabase(user.tenantId);
-  const dossier = db.umrahRegistrations?.find(row => row.id === assignment.targetId);
-  if (!dossier || !["confirmed", "travelling", "completed"].includes(dossier.status) ||
+  const db = await getDb();
+  const dossier = (await db
+    .collection<{ _id: string; status: string }>("umrah_registrations")
+    .findOne({ _id: assignment.targetId, tenantId: user.tenantId })) as { status?: string } | null;
+  if (!dossier || !["confirmed", "travelling", "completed"].includes(String(dossier.status)) ||
       departure.status === "cancelled")
     throw new PortalError("Le dossier doit être confirmé pour obtenir le badge.", 409);
   const expires = Math.floor(Date.parse(BADGE_EXPIRY) / 1000);
@@ -62,15 +64,15 @@ export async function getBadge(user: AuthUser, pilgrimId: string, reissue = fals
   const current = await collection.findOne(filter);
   if (current?.revoked && !reissue) throw new PortalError("Ce badge a été révoqué.", 409);
   if (current && !reissue && current.departureId === departure.id &&
-      current.dossierId === dossier.id && current.reference === departure.reference && current.returnDate === departure.returnDate && Date.parse(current.expiresAt) > Date.now()) {
+      current.dossierId === assignment.targetId && current.reference === departure.reference && current.returnDate === departure.returnDate && Date.parse(current.expiresAt) > Date.now()) {
     const badge = { ...current, name: pilgrim.name, makkahHotel: departure.makkahHotel, madinahHotel: departure.madinahHotel, departureDate: departure.departureDate, emergencyContact: assignment.emergencyContact };
     return projectBadge(badge);
   }
   const badgeId = randomUUID();
-  const token = await new SignJWT({ badgeId, dossierId: dossier.id, groupCode: departure.reference, departureId: departure.id, tenantId: user.tenantId })
+  const token = await new SignJWT({ badgeId, dossierId: assignment.targetId, groupCode: departure.reference, departureId: departure.id, tenantId: user.tenantId })
     .setProtectedHeader({ alg: "ES256" }).setIssuer(issuer).setIssuedAt().setExpirationTime(expires).sign(await privateKey());
   const badge = {
-    _id: pilgrimId, tenantId: user.tenantId, departureId: departure.id, dossierId: dossier.id,
+    _id: pilgrimId, tenantId: user.tenantId, departureId: departure.id, dossierId: assignment.targetId,
     id: badgeId, token, name: pilgrim.name, reference: departure.reference, departureDate: departure.departureDate,
     returnDate: departure.returnDate, makkahHotel: departure.makkahHotel, madinahHotel: departure.madinahHotel,
     emergencyContact: assignment.emergencyContact, issuedAt: new Date().toISOString(), expiresAt: new Date(expires * 1000).toISOString(),
@@ -106,7 +108,7 @@ export async function verifyBadge(user: AuthUser, token: string) {
     throw new PortalError("Badge hors de vos départs.", 403);
   const badge = await (await records()).findOne({ tenantId: user.tenantId, id: String(payload.badgeId), revoked: { $ne: true } });
   if (!badge) throw new PortalError("Badge révoqué ou remplacé.", 409);
-  const assignment = await ctx.assignments.findOne({ _id: badge._id, tenantId: user.tenantId, kind: "pilgrim" });
+  const assignment = await findAssignment(badge._id, user.tenantId, "pilgrim");
   const account = await getUserById(badge._id);
   const db = await readDatabase(user.tenantId);
   const dossier = db.umrahRegistrations?.find(row => row.id === badge.dossierId);

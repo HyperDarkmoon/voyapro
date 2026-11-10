@@ -26,7 +26,8 @@ export async function requireRole(roles: readonly AuthRole[]): Promise<GuardResu
   const result = await requireUser();
   if (!result.ok) return result;
 
-  if (!roles.includes(result.user.role)) {
+  const granted = new Set([result.user.role, ...(result.user.roles ?? [])]);
+  if (!roles.some((role) => granted.has(role))) {
     return {
       ok: false,
       response: jsonResponse({ error: "Accès refusé pour ce rôle." }, { status: 403 }),
@@ -42,10 +43,11 @@ export async function requireSelfOrRole(
 ): Promise<GuardResult> {
   const result = await requireUser();
   if (!result.ok) return result;
+  const granted = new Set([result.user.role, ...(result.user.roles ?? [])]);
   if (
     result.user.tenantId === owner.tenantId &&
-    (roles.includes(result.user.role) ||
-      (result.user.role === "pilgrim" && result.user.id === owner.userId))
+    (roles.some((role) => granted.has(role)) ||
+      (granted.has("pilgrim") && result.user.id === owner.userId))
   ) return result;
   return { ok: false, response: jsonResponse({ error: "Accès refusé." }, { status: 403 }) };
 }

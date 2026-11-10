@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { errorMessage, jsonResponse } from "@/lib/server/http";
 import {
   recordCheckoutSession,
+  recordUmrahDeposit,
   verifyStripeSignature,
   type CheckoutSession,
 } from "@/lib/server/payments/stripe";
@@ -68,6 +69,26 @@ export async function POST(request: Request): Promise<NextResponse> {
   }
 
   try {
+    if (session.metadata?.umrahRequestId) {
+      const deposit = await recordUmrahDeposit(session);
+      if (!deposit.ok) {
+        console.warn(
+          `[webhooks/stripe] ${event.id} acompte non enregistré : ${deposit.reason}`,
+        );
+        return jsonResponse({
+          received: true,
+          recorded: false,
+          reason: deposit.reason,
+        });
+      }
+      return jsonResponse({
+        received: true,
+        recorded: true,
+        duplicate: deposit.duplicate,
+        umrahRequestId: deposit.requestId,
+      });
+    }
+
     const result = await recordCheckoutSession(session, event.id);
     if (!result.ok) {
       console.warn(`[webhooks/stripe] ${event.id} non enregistré : ${result.reason}`);

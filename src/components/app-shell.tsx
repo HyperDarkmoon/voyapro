@@ -478,7 +478,7 @@ function Sidebar({
       ? "/pilgrim/profile"
       : user.role === "client"
         ? "/client/profile"
-        : canAccessPage(user.role, "/settings")
+        : canAccessPage(user.roles ?? user.role, "/settings")
           ? "/settings"
           : roleHome(user?.roles ?? user?.role);
   const homeHref = user ? roleHome(user?.roles ?? user?.role) : "/";
@@ -786,7 +786,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       ? "/pilgrim/profile"
       : user.role === "client"
         ? "/client/profile"
-        : canAccessPage(user.role, "/settings")
+        : canAccessPage(user.roles ?? user.role, "/settings")
           ? "/settings"
           : roleHome(user?.roles ?? user?.role);
   const accountLabel = user ? "Compte" : "Connexion";

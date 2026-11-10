@@ -1,14 +1,14 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import type { AuthUser } from "@/lib/auth";
+import type { AuthRole, AuthUser } from "@/lib/auth";
 import type { Departure, PortalAssignment } from "@/lib/portals";
 
 export interface PortalData {
   departures?: Departure[];
   users?: AuthUser[];
   assignments?: PortalAssignment[];
-  dossiers?: { id: string; reference: string; packageName: string }[];
+  dossiers?: { id: string; reference: string; packageName: string; departureId?: string }[];
   clients?: { id: string; name: string }[];
   agencies?: { id: string; name: string }[];
   guide?: { name: string; email: string } | null;
@@ -17,7 +17,7 @@ export interface PortalData {
   agency?: { id: string; name: string; commissionRate: number };
   client?: { name: string; email: string };
   clientId?: string;
-  umrahDepartures?: { id: string; reference: string; packageName: string; departureDate: string; returnDate: string; makkahHotel: string; madinahHotel: string; status: string }[];
+  umrahDepartures?: { id: string; reference: string; packageName: string; departureDate: string; returnDate: string; makkahHotel: string; madinahHotel: string; transport?: string; depositAmount?: number; status: string }[];
   hotels?: { id: string; name: string; city: string; basePrice: number }[];
   trips?: { id: string; reference: string; checkIn: string; checkOut: string; status: string; total: number; paid: number; hotel: string;
     invoice: { number: string; total: number; paid: number; dueAt: string; status: string }[] }[];
@@ -52,18 +52,18 @@ export function writePortalCache(key: string, value: unknown) {
   } catch { /* Online use remains available when storage is disabled. */ }
 }
 
-export function portalCacheKey(user: AuthUser) {
-  return `voyapro.portal:${user.tenantId}:${user.id}:${user.role}`;
+export function portalCacheKey(user: AuthUser, portal: AuthRole = user.role) {
+  return `voyapro.portal:${user.tenantId}:${user.id}:${portal}`;
 }
 
-export function usePortalData(user: AuthUser, revision = 0) {
-  const key = portalCacheKey(user);
-  const role = user.role;
+export function usePortalData(user: AuthUser, revision = 0, portal: AuthRole = user.role) {
+  const key = portalCacheKey(user, portal);
+  const role = portal;
   const [view, setView] = useState<{ key: string; data?: PortalData; error?: string; offline?: boolean }>();
   useEffect(() => {
     let active = true;
     const load = () => {
-      portalRequest<PortalData>("/api/portals").then(data => {
+      portalRequest<PortalData>(`/api/portals?portal=${encodeURIComponent(role)}`).then(data => {
         if (!active) return;
         if (role !== "admin") {
           // Identifiers and emergency contacts from the private profile remain online.
