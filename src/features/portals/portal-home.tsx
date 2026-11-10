@@ -1038,14 +1038,12 @@ function ClientHome({
   pay,
   busy,
   viewOffline,
-  refresh,
 }: {
   user: AuthUser;
   data?: PortalData;
   pay: (bookingId: string) => void;
   busy: boolean;
   viewOffline?: boolean;
-  refresh: () => void;
 }) {
   useLanguage();
   const trips = data?.trips ?? [];
@@ -2119,7 +2117,6 @@ function PortalContent({
               pay={pay}
               busy={busy}
               viewOffline={view?.offline}
-              refresh={refresh}
             />
           )}
           {section === "umrah" && <ClientUmrah data={data} refresh={refresh} />}
