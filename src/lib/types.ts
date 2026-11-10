@@ -298,6 +298,8 @@ export interface UmrahRegistration {
   id: ID;
   reference: string;
   clientId: ID;
+  /** Departure this dossier was opened from, when known. */
+  departureId?: ID;
   packageName: string;
   departureDate: ISODate;
   returnDate: ISODate;

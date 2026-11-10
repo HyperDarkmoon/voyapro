@@ -13,9 +13,12 @@ export function PATCH(request: Request) {
   return portalRoute(PORTAL_ROLES, async user => {
     const input = await portalInput(request, inputSchema);
     if (input.action === "emergency") {
-      if (user.role !== "pilgrim") throw new PortalError("Accès refusé.", 403);
+      if (!(user.roles ?? [user.role]).includes("pilgrim")) throw new PortalError("Accès refusé.", 403);
       const { assignments } = await portalCollections();
-      const result = await assignments.updateOne({ _id: user.id, tenantId: user.tenantId, kind: "pilgrim" }, { $set: { emergencyContact: input.contact } });
+      const result = await assignments.updateMany(
+        { tenantId: user.tenantId, kind: "pilgrim", $or: [{ _id: user.id }, { _id: user.id + ":pilgrim" }] },
+        { $set: { emergencyContact: input.contact } },
+      );
       if (!result.matchedCount) throw new PortalError("Aucun dossier attribué.", 404);
     } else {
       const account = await findUserForLogin(user.email);

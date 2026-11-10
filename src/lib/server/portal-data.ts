@@ -1,11 +1,12 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
-import type { AuthUser } from "@/lib/auth";
+import type { AuthRole, AuthUser } from "@/lib/auth";
 import { CHECKLIST, type Departure, type PortalAssignment } from "@/lib/portals";
 import { getDb } from "./mongo";
 import { readDatabase } from "./repository";
 import { listWorkspaceUsers } from "./auth/users";
+import { notify } from "./notifications";
 
 type Stored<T> = T & { tenantId: string };
 
@@ -30,6 +31,8 @@ export const departureInput = z.object({
   makkahHotel: short,
   madinahHotel: short,
   transport: short,
+  /** Amount required to open an Omra request. */
+  depositAmount: z.number().min(0).max(1_000_000).optional(),
   schedule: z.array(z.object({ date, time: z.string().regex(/^([01][0-9]|2[0-3]):[0-5][0-9]$/), title: short.min(1) })).max(60),
   status: z.enum(["draft", "confirmed", "travelling", "completed", "cancelled"]),
 }).strict().refine(row => row.returnDate >= row.departureDate && row.schedule.every(item => item.date >= row.departureDate && item.date <= row.returnDate), "Dates de départ ou de programme invalides.");
@@ -48,6 +51,36 @@ export class PortalError extends Error {
   constructor(message: string, readonly status = 400) { super(message); }
 }
 
+/** One assignment per account and role; pilgrim + client can coexist. */
+export function assignmentKey(userId: string, kind: PortalAssignment["kind"]) {
+  return `${userId}:${kind}`;
+}
+
+export async function findAssignment(userId: string, tenantId: string, kind: PortalAssignment["kind"]) {
+  const { assignments } = await portalCollections();
+  return assignments.findOne({
+    tenantId,
+    kind,
+    $or: [{ _id: assignmentKey(userId, kind) }, { _id: userId, kind }],
+  });
+}
+
+/** Legacy documents used `_id = userId`, so every write migrates its kind. */
+export async function removeAssignment(userId: string, tenantId: string, kind?: PortalAssignment["kind"]) {
+  const { assignments } = await portalCollections();
+  await assignments.deleteMany({
+    tenantId,
+    ...(kind ? { kind } : {}),
+    $or: kind
+      ? [{ _id: userId }, { _id: assignmentKey(userId, kind) }]
+      : [{ _id: userId }, { _id: { $regex: `^${userId}:` } }],
+  });
+}
+
+export function accountRoles(account: { role: string; roles?: string[] }) {
+  return new Set([account.role, ...(account.roles ?? [])]);
+}
+
 export async function portalCollections() {
   const db = await getDb();
   return {
@@ -58,12 +91,13 @@ export async function portalCollections() {
   };
 }
 
-export async function portalContext(user: AuthUser) {
+export async function portalContext(user: AuthUser, role: AuthRole = user.role) {
   const collections = await portalCollections();
   const tenantId = user.tenantId;
-  const assignment = await collections.assignments.findOne({ _id: user.id, tenantId, kind: { $eq: user.role as PortalAssignment["kind"] } });
-  const filter = user.role === "admin" ? { tenantId } :
-    user.role === "guide" ? { tenantId, guideId: user.id } :
+  const assignmentKind = (["pilgrim", "client", "partnerships"] as const).find(kind => kind === role);
+  const assignment = assignmentKind ? await findAssignment(user.id, tenantId, assignmentKind) : null;
+  const filter = role === "admin" ? { tenantId } :
+    role === "guide" ? { tenantId, guideId: user.id } :
     { tenantId, _id: assignment?.departureId ?? "" };
   const departures = await collections.departures.find(filter).sort({ departureDate: 1 }).toArray();
   return { ...collections, assignment, visibleDepartures: departures };
@@ -71,21 +105,34 @@ export async function portalContext(user: AuthUser) {
 
 export async function saveDeparture(user: AuthUser, input: z.infer<typeof departureInput>) {
   const users = await listWorkspaceUsers(user.tenantId);
-  if (!users.some(row => row.id === input.guideId && row.role === "guide"))
+  const account = users.find(row => row.id === input.guideId);
+  if (!account || !accountRoles(account).has("guide"))
     throw new PortalError("Sélectionnez un accompagnateur de cet espace.");
   const { departures } = await portalCollections();
   const departureId = input.id ?? randomUUID();
   const record = { ...input, id: departureId, tenantId: user.tenantId };
+  const previous = input.id ? await departures.findOne({ _id: departureId, tenantId: user.tenantId }) : null;
   if (input.id) {
     const result = await departures.updateOne({ _id: departureId, tenantId: user.tenantId }, { $set: record });
     if (!result.matchedCount) throw new PortalError("Départ introuvable.", 404);
   } else await departures.insertOne({ ...record, _id: departureId });
+  if (previous?.guideId !== input.guideId) {
+    await notify({
+      tenantId: user.tenantId,
+      userId: input.guideId,
+      type: "departure_assigned",
+      title: previous ? "Départ réaffecté" : "Nouveau départ assigné",
+      body: `${input.reference} · ${input.packageName}`,
+      link: "/guide",
+    });
+  }
   return record;
 }
 
 export async function saveAssignment(user: AuthUser, input: PortalAssignment) {
   const users = await listWorkspaceUsers(user.tenantId);
-  if (!users.some(row => row.id === input.userId && row.role === input.kind))
+  const account = users.find(row => row.id === input.userId);
+  if (!account || !accountRoles(account).has(input.kind))
     throw new PortalError("Le compte et le rôle sélectionnés ne correspondent pas.");
   const database = await readDatabase(user.tenantId);
   const { assignments, departures } = await portalCollections();
@@ -100,33 +147,47 @@ export async function saveAssignment(user: AuthUser, input: PortalAssignment) {
     if (!targets.some(row => row.id === input.targetId))
       throw new PortalError("La fiche sélectionnée est introuvable.");
   }
+  // Remove the legacy single-document assignment for this role only, keeping
+  // the account's other assignments (e.g. client) reachable.
+  await removeAssignment(input.userId, user.tenantId, input.kind);
   await assignments.replaceOne(
-    { _id: input.userId, tenantId: user.tenantId },
+    { _id: assignmentKey(input.userId, input.kind), tenantId: user.tenantId },
     { ...input, tenantId: user.tenantId },
     { upsert: true },
   );
+  const departure = input.departureId
+    ? await departures.findOne({ _id: input.departureId, tenantId: user.tenantId })
+    : null;
+  await notify({
+    tenantId: user.tenantId,
+    userId: input.userId,
+    type: "assignment_updated",
+    title: "Affectation mise à jour",
+    body: departure ? `${departure.reference} · ${departure.packageName}` : "",
+    link: input.kind === "pilgrim" ? "/pilgrim" : input.kind === "client" ? "/client" : "/business",
+  });
 }
 
-export async function portalData(user: AuthUser) {
-  const ctx = await portalContext(user);
+export async function portalData(user: AuthUser, role: AuthRole = user.role) {
+  const ctx = await portalContext(user, role);
   const database = await readDatabase(user.tenantId);
-  const hasDossier = user.role !== "pilgrim" || database.umrahRegistrations?.some(row =>
+  const hasDossier = role !== "pilgrim" || database.umrahRegistrations?.some(row =>
     row.id === ctx.assignment?.targetId && row.status !== "cancelled",
   );
   const departures = (hasDossier ? ctx.visibleDepartures : []).map(row => withoutInternal(row, "_id", "tenantId"));
-  if (user.role === "admin") {
+  if (role === "admin") {
     return { departures, users: await listWorkspaceUsers(user.tenantId),
       assignments: (await ctx.assignments.find({ tenantId: user.tenantId }).toArray()).map(row => withoutInternal(row, "_id", "tenantId")),
-      dossiers: (database.umrahRegistrations ?? []).map(row => ({ id: row.id, reference: row.reference, packageName: row.packageName })),
+      dossiers: (database.umrahRegistrations ?? []).map(row => ({ id: row.id, reference: row.reference, packageName: row.packageName, departureId: (row as { departureId?: string }).departureId })),
       clients: database.clients.map(row => ({ id: row.id, name: row.firstName + " " + row.lastName })),
       agencies: database.agencies.map(row => ({ id: row.id, name: row.name })),
       commissionBookings: database.bookings.filter(row => row.agencyId && !["cancelled", "no_show"].includes(row.status)).map(row => ({ id: row.id, reference: row.reference })),
       payouts: (await ctx.commissions.find({ tenantId: user.tenantId }).toArray()).map(row => withoutInternal(row, "_id", "tenantId")),
     };
   }
-  if (user.role === "guide" || user.role === "pilgrim") {
+  if (role === "guide" || role === "pilgrim") {
     const ids = departures.map(row => row.id);
-    const members = user.role === "guide"
+    const members = role === "guide"
       ? await ctx.assignments.find({ tenantId: user.tenantId, kind: "pilgrim", departureId: { $in: ids } }).toArray()
       : ctx.assignment ? [ctx.assignment] : [];
     const users = await listWorkspaceUsers(user.tenantId);
@@ -142,12 +203,12 @@ export async function portalData(user: AuthUser) {
     }));
     const guide = users.find(row => row.id === departures[0]?.guideId && row.role === "guide");
     return { departures, roster, guide: guide ? { name: guide.name, email: guide.email } : null,
-      profile: user.role === "pilgrim" && hasDossier && ctx.assignment ? { emergencyContact: ctx.assignment.emergencyContact ?? "", passport: ctx.assignment.passport ?? "", visa: ctx.assignment.visa ?? "" } : undefined };
+      profile: role === "pilgrim" && hasDossier && ctx.assignment ? { emergencyContact: ctx.assignment.emergencyContact ?? "", passport: ctx.assignment.passport ?? "", visa: ctx.assignment.visa ?? "" } : undefined };
   }
-  const agency = user.role === "partnerships" ? database.agencies.find(row => row.id === ctx.assignment?.targetId) : undefined;
-  const client = user.role === "client" ? database.clients.find(row => row.id === ctx.assignment?.targetId) : undefined;
+  const agency = role === "partnerships" ? database.agencies.find(row => row.id === ctx.assignment?.targetId) : undefined;
+  const client = role === "client" ? database.clients.find(row => row.id === ctx.assignment?.targetId) : undefined;
   const bookings = database.bookings.filter(row => agency ? row.agencyId === agency.id : client ? row.clientId === client.id : false);
-  const umrahDepartures = user.role === "client"
+  const umrahDepartures = role === "client"
     ? (await (await portalCollections()).departures.find({ tenantId: user.tenantId, status: { $in: ["confirmed", "travelling"] } }).sort({ departureDate: 1 }).toArray()).map(row => withoutInternal(row, "_id", "tenantId"))
     : undefined;
   const bookingIds = new Set(bookings.map(row => row.id));

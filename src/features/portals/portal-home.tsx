@@ -1890,8 +1890,8 @@ function BackLink({
 
 export function PortalHome({ portal }: { portal: keyof typeof PORTAL_LABEL }) {
   const { user } = useAuth();
-  return user?.role === portal ? (
-    <PortalContent key={portalCacheKey(user)} user={user} portal={portal} />
+  return user && (user.roles ?? [user.role]).includes(portal) ? (
+    <PortalContent key={portalCacheKey(user, portal)} user={user} portal={portal} />
   ) : null;
 }
 
@@ -1904,7 +1904,7 @@ function PortalContent({
 }) {
   useLanguage();
   const [revision, setRevision] = useState(0);
-  const view = usePortalData(user, revision);
+  const view = usePortalData(user, revision, portal);
   const data = view?.data;
   const path = usePathname();
   const [, , section, id] = (
@@ -1921,7 +1921,7 @@ function PortalContent({
   const toast = useToast();
   const [busy, setBusy] = useState(false);
   const refresh = () => setRevision((value) => value + 1);
-  const checklistKey = portalCacheKey(user) + ":checklist:" + (departure?.id ?? "");
+  const checklistKey = portalCacheKey(user, portal) + ":checklist:" + (departure?.id ?? "");
   const departureId = departure?.id;
   const [queued, setQueued] = useState<{
     key: string;
@@ -2119,7 +2119,9 @@ function PortalContent({
               viewOffline={view?.offline}
             />
           )}
-          {section === "umrah" && <ClientUmrah data={data} refresh={refresh} />}
+          {section === "umrah" && (
+            <ClientUmrah data={data} refresh={refresh} revision={revision} />
+          )}
           {section === "reserve" && <ClientReserve data={data} refresh={refresh} />}
           {section === "trips" && (
             <ClientTrip
@@ -2129,9 +2131,6 @@ function PortalContent({
               busy={busy}
               viewOffline={view?.offline}
             />
-          )}
-          {section === "reserve" && (
-            <ClientReserve data={data} refresh={refresh} />
           )}
         </>
       )}

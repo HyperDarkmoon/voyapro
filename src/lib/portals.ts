@@ -17,6 +17,8 @@ export interface Departure {
   makkahHotel: string;
   madinahHotel: string;
   transport: string;
+  /** Amount required to submit an Omra request. Falls back server-side. */
+  depositAmount?: number;
   schedule: { date: string; time: string; title: string }[];
   status: "draft" | "confirmed" | "travelling" | "completed" | "cancelled";
 }

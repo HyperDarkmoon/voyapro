@@ -4,6 +4,7 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import type { Payment } from "@/lib/types";
 import { CURRENCY } from "@/lib/format";
 import { mutateWorkspace } from "../repository";
+import { getDb } from "../mongo";
 
 /**
  * Minimal Stripe integration using the REST API (no SDK dependency).
@@ -133,19 +134,26 @@ export function appOrigin(request: Request): string {
 }
 
 export interface CreateCheckoutInput {
-  returnPath?: "/client";
+  returnPath?: string;
   tenantId: string;
-  bookingId: string;
+  /** A booking balance payment. Omit for an Omra deposit. */
+  bookingId?: string;
+  /** An Omra deposit payment. Omit for a booking balance. */
+  umrahRequestId?: string;
   amount: number;
   currency?: string;
   origin: string;
   clientEmail?: string;
+  productName?: string;
 }
 
 export async function createCheckoutSession(
   input: CreateCheckoutInput,
 ): Promise<{ id: string; url: string; amount: number; currency: string }> {
   const currency = (input.currency ?? stripeCurrency()).toLowerCase();
+  const reference = input.bookingId ?? input.umrahRequestId;
+  if (!reference)
+    throw new Error("Un identifiant de paiement est requis.");
   // Demo mapping: retain the requested TND ledger amount, while Stripe uses
   // its configured currency and precision. This is not an FX conversion.
   const amount = Math.round(input.amount * 1_000) / 1_000;
@@ -158,20 +166,26 @@ export async function createCheckoutSession(
     `${input.origin}${input.returnPath ?? "/finance"}?stripe=success&session_id={CHECKOUT_SESSION_ID}`,
   );
   params.set("cancel_url", `${input.origin}${input.returnPath ?? "/finance"}?stripe=cancel`);
-  params.set("client_reference_id", input.bookingId);
+  params.set("client_reference_id", reference);
   params.set("line_items[0][quantity]", "1");
   params.set("line_items[0][price_data][currency]", currency);
   params.set("line_items[0][price_data][unit_amount]", String(unitAmount));
   params.set(
     "line_items[0][price_data][product_data][name]",
-    "Solde de réservation VoyaPro",
+    input.productName ?? "Solde de réservation VoyaPro",
   );
   params.set("metadata[tenantId]", input.tenantId);
-  params.set("metadata[bookingId]", input.bookingId);
   params.set("metadata[voyaproAmountTnd]", String(amount));
   params.set("metadata[voyaproCurrency]", CURRENCY);
   params.set("payment_intent_data[metadata][tenantId]", input.tenantId);
-  params.set("payment_intent_data[metadata][bookingId]", input.bookingId);
+  if (input.bookingId) {
+    params.set("metadata[bookingId]", input.bookingId);
+    params.set("payment_intent_data[metadata][bookingId]", input.bookingId);
+  }
+  if (input.umrahRequestId) {
+    params.set("metadata[umrahRequestId]", input.umrahRequestId);
+    params.set("payment_intent_data[metadata][umrahRequestId]", input.umrahRequestId);
+  }
   if (input.clientEmail) params.set("customer_email", input.clientEmail);
 
   const session = await stripeRequest<CheckoutSession>("/checkout/sessions", {
@@ -340,4 +354,91 @@ export async function recordCheckoutSession(
     };
   });
   return result;
+}
+
+interface UmrahDepositRecord {
+  _id: string;
+  tenantId: string;
+  userId: string;
+  departureReference?: string;
+  packageName?: string;
+  status: string;
+  depositPaid?: number;
+  depositPaidAt?: string;
+}
+
+export type RecordUmrahDepositResult =
+  | {
+      ok: true;
+      duplicate: boolean;
+      requestId: string;
+      amount: number;
+    }
+  | {
+      ok: false;
+      reason: "missing_metadata" | "request_not_found" | "not_paid";
+    };
+
+/**
+ * Records an Omra deposit paid through Checkout. Idempotent, so the browser
+ * return path and a webhook delivery can both call it safely.
+ */
+export async function recordUmrahDeposit(
+  session: CheckoutSession,
+): Promise<RecordUmrahDepositResult> {
+  if (session.payment_status !== "paid")
+    return { ok: false, reason: "not_paid" };
+  const tenantId = session.metadata?.tenantId;
+  const requestId = session.metadata?.umrahRequestId;
+  if (!tenantId || !requestId)
+    return { ok: false, reason: "missing_metadata" };
+
+  const amount = checkoutAppAmount(session);
+  const db = await getDb();
+  const requests = db.collection<UmrahDepositRecord>(
+    "umrah_registration_requests",
+  );
+  const current = await requests.findOne({ _id: requestId, tenantId });
+  if (!current) return { ok: false, reason: "request_not_found" };
+  if (current.status !== "pending_payment" || current.depositPaidAt)
+    return { ok: true, duplicate: true, requestId, amount };
+
+  const updated = await requests.findOneAndUpdate(
+    { _id: requestId, tenantId, status: "pending_payment" },
+    {
+      $set: {
+        status: "pending",
+        depositPaid: amount,
+        depositPaidAt: new Date().toISOString(),
+        depositSessionId: session.id,
+      },
+    },
+    { returnDocument: "after" },
+  );
+  if (!updated)
+    return { ok: true, duplicate: true, requestId, amount };
+
+  try {
+    const admins = await db
+      .collection<{ _id: string }>("users")
+      .find({ tenantId, role: { $in: ["admin", "operations"] } })
+      .toArray();
+    const { notify } = await import("../notifications");
+    await Promise.allSettled(
+      admins.map((admin) =>
+        notify({
+          tenantId,
+          userId: admin._id,
+          type: "umrah_request",
+          title: "Demande Omra à valider",
+          body: `${current.departureReference ?? ""} · ${current.packageName ?? ""} — acompte payé`,
+          link: "/settings/portals",
+        }),
+      ),
+    );
+  } catch {
+    /* notifications are best-effort */
+  }
+
+  return { ok: true, duplicate: false, requestId, amount };
 }

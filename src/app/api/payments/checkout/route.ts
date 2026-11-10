@@ -8,12 +8,14 @@ import {
   createCheckoutSession,
   isStripeEnabled,
   recordCheckoutSession,
+  recordUmrahDeposit,
   retrieveCheckoutSession,
   stripeCurrency,
 } from "@/lib/server/payments/stripe";
-import { portalCollections } from "@/lib/server/portal-data";
-import type { AuthUser } from "@/lib/auth";
+import { findAssignment } from "@/lib/server/portal-data";
+import type { AuthRole, AuthUser } from "@/lib/auth";
 import { getRecord } from "@/lib/server/repository";
+import { getDb } from "@/lib/server/mongo";
 
 export const dynamic = "force-dynamic";
 
@@ -30,12 +32,14 @@ interface ClientRecord {
   email?: string;
 }
 
+function hasRole(user: AuthUser, role: AuthRole) {
+  return user.role === role || (user.roles ?? []).includes(role);
+}
+
 async function canPayBooking(user: AuthUser, booking: BookingRecord) {
-  if (user.role !== "client") return true;
-  const { assignments } = await portalCollections();
-  return !!await assignments.findOne({
-    _id: user.id, tenantId: user.tenantId, kind: "client", targetId: booking.clientId ?? "",
-  });
+  if (!hasRole(user, "client")) return true;
+  const assignment = await findAssignment(user.id, user.tenantId, "client");
+  return booking.clientId === user.id || assignment?.targetId === (booking.clientId ?? "");
 }
 
 function numberOrZero(value: unknown): number {
@@ -135,7 +139,7 @@ export async function POST(request: Request): Promise<NextResponse> {
       bookingId,
       amount: requested,
       origin: appOrigin(request),
-      returnPath: auth.user.role === "client" ? "/client" : undefined,
+      returnPath: hasRole(auth.user, "client") ? "/client" : undefined,
       clientEmail: client?.email,
     });
 
@@ -177,7 +181,50 @@ export async function GET(request: Request): Promise<NextResponse> {
       );
     }
 
-    if (auth.user.role === "client") {
+    const umrahRequestId = session.metadata?.umrahRequestId;
+    if (umrahRequestId) {
+      const request = await (await getDb())
+        .collection<{ _id: string; userId: string }>(
+          "umrah_registration_requests",
+        )
+        .findOne({
+          _id: umrahRequestId,
+          tenantId: auth.user.tenantId,
+        });
+      if (
+        !request ||
+        (hasRole(auth.user, "client") && request.userId !== auth.user.id)
+      ) {
+        return jsonResponse(
+          { error: "Session de paiement introuvable." },
+          { status: 404 },
+        );
+      }
+
+      if (session.payment_status === "paid") {
+        const recorded = await recordUmrahDeposit(session);
+        if (!recorded.ok) {
+          console.warn(
+            "[api/payments/checkout:get] acompte non enregistré",
+            recorded.reason,
+          );
+        }
+      }
+
+      const currency = (session.currency ?? stripeCurrency()).toLowerCase();
+      return jsonResponse({
+        sessionId: session.id,
+        status: session.status,
+        paymentStatus: session.payment_status,
+        amount: checkoutAppAmount(session),
+        currency,
+        umrahRequestId,
+        bookingId: null,
+        url: session.url,
+      });
+    }
+
+    if (hasRole(auth.user, "client")) {
       const bookingId = session.metadata?.bookingId ?? session.client_reference_id;
       const booking = bookingId ? await getRecord(auth.user.tenantId, "bookings", bookingId) as BookingRecord | null : null;
       if (!booking || !await canPayBooking(auth.user, booking))

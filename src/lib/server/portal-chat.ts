@@ -2,7 +2,7 @@ import "server-only";
 import type { AuthUser } from "@/lib/auth";
 import type { ChatMessage, RoomSummary } from "@/lib/portals";
 import { getDb } from "./mongo";
-import { portalContext, PortalError, withoutInternal } from "./portal-data";
+import { portalContext, PortalError, findAssignment, withoutInternal } from "./portal-data";
 import { getUserById, listWorkspaceUsers } from "./auth/users";
 import { readDatabase } from "./repository";
 
@@ -66,9 +66,9 @@ export async function roomAccess(user: AuthUser, roomId: string, write = false) 
     throw new PortalError("Salon inaccessible.", 403);
   const memberId = pilgrimId ?? (user.role === "pilgrim" ? user.id : undefined);
   if (memberId !== undefined) {
-    const member = await ctx.assignments.findOne({ _id: memberId, tenantId: user.tenantId, kind: "pilgrim", departureId });
+    const member = await findAssignment(memberId, user.tenantId, "pilgrim");
     const database = await readDatabase(user.tenantId);
-    if (!member || (await getUserById(memberId))?.role !== "pilgrim" || !database.umrahRegistrations?.some(row => row.id === member.targetId && row.status !== "cancelled"))
+    if (!member || member.departureId !== departureId || (await getUserById(memberId))?.role !== "pilgrim" || !database.umrahRegistrations?.some(row => row.id === member.targetId && row.status !== "cancelled"))
       throw new PortalError("Salon inaccessible.", 403);
   }
   return chatCollections();
