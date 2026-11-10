@@ -1784,5 +1784,14 @@
   "REF-{0}-{1}": "REF-{0}-{1}",
   "séjours actifs analysés · identifiants connus masqués": "active stays analysed · known identifiers masked",
   "Taxes calculées selon le taux configuré, montants conservés sur chaque facture.": "Taxes use the configured rate; amounts are retained on each invoice.",
-  "% · indice heuristique": "% · heuristic score"
+  "% · indice heuristique": "% · heuristic score",
+  "Changer la photo": "Change photo",
+  "Format JPG, PNG ou WebP, 8 Mo maximum.": "JPG, PNG or WebP, up to 8 MB.",
+  "Photo mise à jour.": "Photo updated.",
+  "Photo retirée.": "Photo removed.",
+  "Format d’image non pris en charge.": "Unsupported image format.",
+  "Image illisible.": "Unreadable image.",
+  "Mise à jour…": "Updating…",
+  "Retirer": "Remove",
+  "Modification impossible.": "Could not update."
 }

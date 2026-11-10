@@ -9,8 +9,8 @@ import { canAccessPage, roleHome } from "@/lib/access";
 export function RoleGate({ path, children }: { path: string; children: React.ReactNode }) {
   const { user, loading } = useAuth();
   const router = useRouter();
-  const destination = !loading && !canAccessPage(user?.role, path)
-    ? user ? roleHome(user.role) : "/login"
+  const destination = !loading && !canAccessPage(user?.roles ?? user?.role, path)
+    ? user ? roleHome(user?.roles ?? user?.role) : "/login"
     : null;
 
   useEffect(() => {

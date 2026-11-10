@@ -4,6 +4,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useAuth } from "@/components/auth-provider";
+import { AvatarUploader } from "@/components/avatar-uploader";
 import { useLanguage } from "@/components/language";
 import { t } from "@/lib/locale";
 import {
@@ -1748,15 +1749,13 @@ function Profile({
       />
 
       <Card className="p-5">
-        <div className="flex items-center gap-4">
-          <Avatar name={user.name} photo={user.avatar} size="lg" />
-          <div className="min-w-0">
-            <p className="text-[16px] font-semibold text-ink">{user.name}</p>
-            <p className="mt-0.5 truncate text-[12px] text-muted">{user.email}</p>
-            <Badge tone="brand" className="mt-2">
-              {user.role === "pilgrim" ? t("Pèlerin") : t("Client")}
-            </Badge>
-          </div>
+        <AvatarUploader user={user} onUpdated={refresh} />
+        <div className="mt-3 min-w-0">
+          <p className="text-[16px] font-semibold text-ink">{user.name}</p>
+          <p className="mt-0.5 truncate text-[12px] text-muted">{user.email}</p>
+          <Badge tone="brand" className="mt-2">
+            {user.role === "pilgrim" ? t("Pèlerin") : t("Client")}
+          </Badge>
         </div>
       </Card>
 
