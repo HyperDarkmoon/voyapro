@@ -13,17 +13,27 @@ const ROUTES: Record<AuthRole, readonly string[]> = {
   pilgrim: ["/pilgrim"],
 };
 
-export function roleHome(role: AuthRole) {
-  return ROUTES[role][0];
+function normalizeRoles(role: AuthRole | AuthRole[] | undefined): AuthRole[] {
+  if (Array.isArray(role)) return role.length ? role : ["client"];
+  return role ? [role] : ["operations"];
 }
 
-export function canAccessPage(role: AuthRole | undefined, pathname: string) {
-  if (pathname === "/settings/portals" || pathname.startsWith("/settings/portals/")) return role === "admin";
-  if ((pathname === "/settings/accounts" || pathname.startsWith("/settings/accounts/"))) return role === "admin";
-  const roots = role ? ROUTES[role] : ROUTES.operations;
-  return roots.some(root => pathname === root || (root !== "/" && pathname.startsWith(root + "/")));
+export function roleHome(role: AuthRole | AuthRole[] | undefined) {
+  const roles = normalizeRoles(role);
+  return ROUTES[roles[0]][0];
 }
 
-export function hasWorkspaceAccess(role: AuthRole) {
-  return WORKSPACE_ROLES.some(allowed => allowed === role);
+export function canAccessPage(role: AuthRole | AuthRole[] | undefined, pathname: string) {
+  if (pathname === "/settings/portals" || pathname.startsWith("/settings/portals/")) return normalizeRoles(role).includes("admin");
+  if ((pathname === "/settings/accounts" || pathname.startsWith("/settings/accounts/"))) return normalizeRoles(role).includes("admin");
+  const roles = normalizeRoles(role);
+  return roles.some(roleItem => {
+    const roots = ROUTES[roleItem];
+    return roots.some(root => pathname === root || (root !== "/" && pathname.startsWith(root + "/")));
+  });
+}
+
+export function hasWorkspaceAccess(role: AuthRole | AuthRole[] | undefined) {
+  const roles = Array.isArray(role) ? role : role ? [role] : [];
+  return roles.some(item => WORKSPACE_ROLES.some(allowed => allowed === item));
 }

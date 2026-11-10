@@ -12,6 +12,7 @@ export interface UserDocument {
   passwordHash: string;
   avatar?: number | string;
   role: AuthRole;
+  roles?: AuthRole[];
   tenantId: string;
   createdAt: string;
 }
@@ -204,6 +205,7 @@ function toPublicUser(user: UserDocument): AuthUser {
           : undefined,
     email: user.email,
     role: user.role,
+    roles: Array.from(new Set([user.role, ...(user.roles ?? [])])),
     tenantId: user.tenantId ?? DEFAULT_TENANT_ID,
     createdAt: user.createdAt,
   };

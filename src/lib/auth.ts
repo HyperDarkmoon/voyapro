@@ -8,6 +8,7 @@ export interface AuthUser {
   avatar?: number | string;
   email: string;
   role: AuthRole;
+  roles?: AuthRole[];
   tenantId: string;
   createdAt: string;
 }

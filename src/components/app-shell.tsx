@@ -217,23 +217,27 @@ const PORTAL_NAV: Record<
   },
 };
 
-function navSections(role?: AuthRole): NavSection[] {
-  if (
-    role === "guide" ||
-    role === "pilgrim" ||
-    role === "client" ||
-    role === "partnerships"
-  )
-    return [PORTAL_NAV[role]];
+function navSections(role?: AuthRole | AuthRole[]): NavSection[] {
+  const roles = Array.isArray(role) ? (role.length ? role : ["operations"]) : role ? [role] : ["operations"];
+  const portalRoles = roles.filter((item): item is "guide" | "pilgrim" | "client" | "partnerships" =>
+    ["guide", "pilgrim", "client", "partnerships"].includes(item),
+  );
+  if (portalRoles.length && !roles.includes("admin") && !roles.includes("operations") && !roles.includes("finance")) {
+    return portalRoles.map((item) => PORTAL_NAV[item]);
+  }
   const sections = WORKSPACE_NAV.map((section) => ({
     ...section,
-    items: section.items.filter((item) => canAccessPage(role, item.href)),
+    items: section.items.filter((item) => canAccessPage(roles, item.href)),
   })).filter((section) => section.items.length > 0);
-  if (role === "admin") sections.push(ADMIN_NAV);
+  if (roles.includes("admin")) sections.push(ADMIN_NAV);
+  for (const portalRole of portalRoles) {
+    const portal = PORTAL_NAV[portalRole];
+    if (portal && !sections.some((section) => section.id === portal.id)) sections.push(portal);
+  }
   return sections;
 }
 
-function navForRole(role?: AuthRole) {
+function navForRole(role?: AuthRole | AuthRole[]) {
   return navSections(role).flatMap((section) => section.items);
 }
 
@@ -462,9 +466,9 @@ function Sidebar({
         ? "/client/profile"
         : canAccessPage(user.role, "/settings")
           ? "/settings"
-          : roleHome(user.role);
-  const homeHref = user ? roleHome(user.role) : "/";
-  const sections = navSections(user?.role);
+          : roleHome(user?.roles ?? user?.role);
+  const homeHref = user ? roleHome(user?.roles ?? user?.role) : "/";
+  const sections = navSections(user?.roles ?? user?.role);
   const toggleLabel = collapsed
     ? "Développer le panneau"
     : "Réduire le panneau";
@@ -634,7 +638,7 @@ function MobileHeader({
     <header className="app-header glass no-print safe-top sticky top-0 z-30 border-b border-line/70">
       <div className="flex h-14 items-center justify-between gap-3 px-4">
         <Link
-          href={asRoute(user ? roleHome(user.role) : "/")}
+          href={asRoute(user ? roleHome(user?.roles ?? user?.role) : "/")}
           aria-label={t("VoyaPro — Accueil")}
           className="lg:hidden"
         >
@@ -769,7 +773,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         ? "/client/profile"
         : canAccessPage(user.role, "/settings")
           ? "/settings"
-          : roleHome(user.role);
+          : roleHome(user?.roles ?? user?.role);
   const accountLabel = user ? "Compte" : "Connexion";
   const sidebarCollapsed = useSyncExternalStore(
     subscribeSidebar,
