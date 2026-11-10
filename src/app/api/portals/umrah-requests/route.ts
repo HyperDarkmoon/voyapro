@@ -220,9 +220,12 @@ export function PATCH(request: Request) {
         { upsert: true },
       );
 
+    // Keep every role the account already had: a client who becomes a pilgrim
+    // must retain access to their client workspace and its Omra requests.
+    const roles = [...new Set([account.role, ...(account.roles ?? []), "pilgrim" as const])];
     await db.collection<UserDocument>("users").updateOne(
       { _id: requestDoc.userId, tenantId: user.tenantId },
-      { $addToSet: { roles: "pilgrim" }, $set: { role: "pilgrim" } },
+      { $set: { role: "pilgrim", roles } },
     );
 
     await requests.updateOne(

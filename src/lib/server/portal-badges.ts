@@ -3,9 +3,8 @@ import { createPrivateKey, createPublicKey, generateKeyPairSync, randomUUID } fr
 import { SignJWT, jwtVerify } from "jose";
 import type { AuthUser } from "@/lib/auth";
 import type { Badge } from "@/lib/portals";
-import { portalContext, PortalError, findAssignment } from "./portal-data";
+import { portalContext, PortalError, findAssignment, accountRoles, listDossiers } from "./portal-data";
 import { getDb } from "./mongo";
-import { readDatabase } from "./repository";
 import { getUserById } from "./auth/users";
 
 const issuer = "voyapro-umrah";
@@ -49,13 +48,10 @@ export async function getBadge(user: AuthUser, pilgrimId: string, reissue = fals
   const assignment = await findAssignment(pilgrimId, user.tenantId, "pilgrim");
   const departure = ctx.visibleDepartures.find(row => row.id === assignment?.departureId);
   if (!assignment || !departure || !pilgrim || pilgrim.tenantId !== user.tenantId ||
-      pilgrim.role !== "pilgrim" || (user.role === "pilgrim" && user.id !== pilgrimId))
+      !accountRoles(pilgrim).has("pilgrim") || (accountRoles(user).has("pilgrim") && user.id !== pilgrimId))
     throw new PortalError("Badge introuvable.", 404);
-  const db = await getDb();
-  const dossier = (await db
-    .collection<{ _id: string; status: string }>("umrah_registrations")
-    .findOne({ _id: assignment.targetId, tenantId: user.tenantId })) as { status?: string } | null;
-  if (!dossier || !["confirmed", "travelling", "completed"].includes(String(dossier.status)) ||
+  const dossier = (await listDossiers(user.tenantId)).find(row => row.id === assignment.targetId);
+  if (!dossier || !["confirmed", "travelling", "completed"].includes(dossier.status) ||
       departure.status === "cancelled")
     throw new PortalError("Le dossier doit être confirmé pour obtenir le badge.", 409);
   const expires = Math.floor(Date.parse(BADGE_EXPIRY) / 1000);
@@ -110,9 +106,8 @@ export async function verifyBadge(user: AuthUser, token: string) {
   if (!badge) throw new PortalError("Badge révoqué ou remplacé.", 409);
   const assignment = await findAssignment(badge._id, user.tenantId, "pilgrim");
   const account = await getUserById(badge._id);
-  const db = await readDatabase(user.tenantId);
-  const dossier = db.umrahRegistrations?.find(row => row.id === badge.dossierId);
-  if (account?.role !== "pilgrim" || assignment?.departureId !== badge.departureId || assignment?.targetId !== badge.dossierId ||
+  const dossier = (await listDossiers(user.tenantId)).find(row => row.id === badge.dossierId);
+  if (!account || !accountRoles(account).has("pilgrim") || assignment?.departureId !== badge.departureId || assignment?.targetId !== badge.dossierId ||
       !dossier || !["confirmed", "travelling", "completed"].includes(dossier.status))
     throw new PortalError("Le dossier associé n’est plus actif.", 409);
   return { valid: true, name: badge.name, reference: badge.reference };

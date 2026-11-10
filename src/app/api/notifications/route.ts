@@ -13,7 +13,11 @@ export function GET() {
       .limit(50)
       .toArray();
     return {
-      notifications: rows.map(({ _id, tenantId, ...rest }) => ({ ...rest, id: _id })),
+      notifications: rows.map((row) => {
+        const id = String(row._id);
+        const rest = Object.fromEntries(Object.entries(row).filter(([key]) => key !== "_id" && key !== "tenantId"));
+        return { ...rest, id };
+      }),
       unread: rows.filter((row) => !row.read).length,
     };
   });

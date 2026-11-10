@@ -1,10 +1,9 @@
 import "server-only";
-import type { AuthRole, AuthUser } from "@/lib/auth";
+import type { AuthUser } from "@/lib/auth";
 import type { ChatMessage, RoomSummary } from "@/lib/portals";
 import { getDb } from "./mongo";
-import { portalContext, PortalError, findAssignment, withoutInternal } from "./portal-data";
+import { portalContext, PortalError, findAssignment, withoutInternal, accountRoles, listDossiers, isDossierActive } from "./portal-data";
 import { getUserById, listWorkspaceUsers } from "./auth/users";
-import { readDatabase } from "./repository";
 
 async function chatCollections() {
   const db = await getDb();
@@ -16,25 +15,31 @@ async function chatCollections() {
 }
 
 export async function rooms(user: AuthUser): Promise<RoomSummary[]> {
-  const isPilgrim = (user.roles ?? [user.role]).includes("pilgrim");
+  const pilgrimage = await findAssignment(user.id, user.tenantId, "pilgrim");
+  const isPilgrim = accountRoles(user).has("pilgrim") || !!pilgrimage;
   const ctx = await portalContext(user, isPilgrim ? "pilgrim" : user.role);
   const departures = ctx.visibleDepartures;
   if (!departures.length) return [];
-  const db = await getDb();
-  const regs = await db.collection<{ id: string; status: string }>("umrah_registrations").find({ tenantId: user.tenantId }).toArray();
-  const dossierIds = new Set(regs.filter(row => row.status !== "cancelled").map(row => row.id));
+  const dossiers = new Map((await listDossiers(user.tenantId)).map(row => [row.id, row]));
   const users = await listWorkspaceUsers(user.tenantId);
-  if (isPilgrim && (!ctx.assignment || !dossierIds.has(ctx.assignment.targetId))) return [];
+  if (isPilgrim && !ctx.assignment) return [];
   const members = await ctx.assignments.find({ tenantId: user.tenantId, kind: "pilgrim", departureId: { $in: departures.map(row => row.id) } }).toArray();
   const visible: Omit<RoomSummary, "unread">[] = [];
+  const seen = new Set<string>();
   for (const departure of departures) {
-    visible.push({ id: departure.id, departureId: departure.id, kind: "group", label: departure.reference });
+    if (!seen.has(departure.id)) {
+      visible.push({ id: departure.id, departureId: departure.id, kind: "group", label: departure.reference });
+      seen.add(departure.id);
+    }
     for (const member of members) {
-      if (member.departureId !== departure.id || !dossierIds.has(member.targetId) ||
+      if (member.departureId !== departure.id || !isDossierActive(dossiers.get(member.targetId)) ||
           (isPilgrim && member.userId !== user.id)) continue;
-      const account = users.find(row => row.id === member.userId && row.role === "pilgrim");
+      const account = users.find(row => row.id === member.userId && accountRoles(row).has("pilgrim"));
       if (!account) continue;
-      visible.push({ id: departure.id + "." + member.userId, departureId: departure.id, kind: "direct", label: isPilgrim ? "Mon accompagnateur" : account.name });
+      const roomId = departure.id + "." + member.userId;
+      if (seen.has(roomId)) continue;
+      visible.push({ id: roomId, departureId: departure.id, kind: "direct", label: isPilgrim ? "Mon accompagnateur" : account.name });
+      seen.add(roomId);
     }
   }
   const { messages, reads } = await chatCollections();
@@ -59,7 +64,8 @@ export async function rooms(user: AuthUser): Promise<RoomSummary[]> {
 }
 
 export async function roomAccess(user: AuthUser, roomId: string, write = false) {
-  const isPilgrim = (user.roles ?? [user.role]).includes("pilgrim");
+  const pilgrimage = await findAssignment(user.id, user.tenantId, "pilgrim");
+  const isPilgrim = accountRoles(user).has("pilgrim") || !!pilgrimage;
   const ctx = await portalContext(user, isPilgrim ? "pilgrim" : user.role);
   const [departureId, pilgrimId, extra] = roomId.split(".");
   const departure = ctx.visibleDepartures.find(row => row.id === departureId);
@@ -70,9 +76,10 @@ export async function roomAccess(user: AuthUser, roomId: string, write = false) 
   const memberId = pilgrimId ?? (isPilgrim ? user.id : undefined);
   if (memberId !== undefined) {
     const member = await findAssignment(memberId, user.tenantId, "pilgrim");
-const db = await getDb();
-    const reg = await db.collection<{ _id: string; id: string; status: string }>("umrah_registrations").findOne({ _id: member?.targetId, tenantId: user.tenantId });
-    if (!member || member.departureId !== departureId || (await getUserById(memberId))?.role !== "pilgrim" || !reg || reg.status === "cancelled")
+    const account = await getUserById(memberId);
+    const dossiers = new Map((await listDossiers(user.tenantId)).map(row => [row.id, row]));
+    if (!member || member.departureId !== departureId || !account || account.tenantId !== user.tenantId ||
+        !accountRoles(account).has("pilgrim") || !isDossierActive(dossiers.get(member.targetId)))
       throw new PortalError("Salon inaccessible.", 403);
   }
   return chatCollections();
