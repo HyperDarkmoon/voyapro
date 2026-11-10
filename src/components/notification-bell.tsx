@@ -30,9 +30,9 @@ export function NotificationBell() {
   }
 
   useEffect(() => {
-    void load();
-    const timer = setInterval(() => void load(), 15000);
-    return () => clearInterval(timer);
+    const timer = setTimeout(() => void load(), 0);
+    const interval = setInterval(() => void load(), 15000);
+    return () => { clearTimeout(timer); clearInterval(interval); };
   }, [user?.id]);
 
   async function markRead(id: string) {

@@ -24,7 +24,7 @@ export async function notify(input: {
 }) {
   try {
     const db = await getDb();
-    await db.collection<{ _id: string }>("notifications").insertOne({
+    await db.collection<{ _id: string; [key: string]: unknown }>("notifications").insertOne({
       _id: input.userId + ":" + randomUUID(),
       id: randomUUID(),
       tenantId: input.tenantId,
