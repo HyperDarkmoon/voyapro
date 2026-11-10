@@ -27,7 +27,9 @@ export const registerSchema = z
 
 export const loginSchema = z
   .object({
-    email,
+    // Temporary: allow the short-lived @test demo addresses requested for the
+    // professor demonstration. Restore the strict `email` schema afterward.
+    email: z.string().trim().min(3).max(254),
     password: z.string().min(1, "Le mot de passe est requis.").max(200),
   })
   .strict();
