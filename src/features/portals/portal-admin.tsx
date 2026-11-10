@@ -3,7 +3,7 @@ import { t } from "@/lib/locale";
 import { useLanguage } from "@/components/language";
 
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { useAuth } from "@/components/auth-provider";
 import { Button, Card, Field, Input, Money, PageHeader, Select, useToast } from "@/components/ui";
 import type { Departure, PortalAssignment } from "@/lib/portals";
@@ -35,7 +35,17 @@ function AdminForms({ user }: { user: NonNullable<ReturnType<typeof useAuth>["us
   const [busy, setBusy] = useState(false);
   const [confirmation, setConfirmation] = useState<{ message: string; action: () => void } | null>(null);
   const toast = useToast();
+  const [requests, setRequests] = useState<{ id: string; userId: string; userName?: string; userEmail?: string; departureId: string; traveller?: { fullName?: string }; status: string; createdAt: string }[]>([]);
   const data = view?.data;
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      void portalRequest<{ requests: typeof requests }>("/api/portals/umrah-requests")
+        .then((result) => setRequests(result.requests))
+        .catch(() => {});
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [revision]);
 
   async function command(path: string, body: unknown) {
     setBusy(true);
@@ -48,6 +58,21 @@ function AdminForms({ user }: { user: NonNullable<ReturnType<typeof useAuth>["us
       toast(error instanceof Error ? error.message : "Enregistrement impossible.", "danger");
       return false;
     } finally { setBusy(false); }
+  }
+
+  async function reviewRequest(id: string, action: "approve" | "reject") {
+    setBusy(true);
+    try {
+      await portalRequest("/api/portals/umrah-requests", "PATCH", { id, action });
+      toast(action === "approve" ? "Demande approuvée." : "Demande refusée.", "success");
+      const result = await portalRequest<{ requests: typeof requests }>("/api/portals/umrah-requests");
+      setRequests(result.requests);
+      setRevision((value) => value + 1);
+    } catch (error) {
+      toast(error instanceof Error ? error.message : "Traitement impossible.", "danger");
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function submitDeparture(event: FormEvent) {
@@ -137,6 +162,20 @@ function AdminForms({ user }: { user: NonNullable<ReturnType<typeof useAuth>["us
           message: "Enregistrer cette commission comme déjà réglée ?",
           action: () => void command("/api/portals", { action: "payout", id: payoutBooking }).then(ok => { if (ok) setPayoutBooking(""); }),
         })}>{t("Enregistrer un règlement")}</Button>
+      </Card>
+      <Card className="space-y-3 p-5">
+        <h2 className="font-semibold">Demandes Omra</h2>
+        {requests.length ? requests.map((request) => (
+          <div key={request.id} className="flex flex-wrap items-center gap-2 border-b border-line pb-2">
+            <span className="mr-auto">
+              {request.userName ?? request.userId} · {request.traveller?.fullName ?? ""} · {request.status}
+            </span>
+            {request.status === "pending" && <>
+              <Button size="sm" disabled={busy} onClick={() => void reviewRequest(request.id, "approve")}>Approuver</Button>
+              <Button variant="ghost" size="sm" disabled={busy} onClick={() => void reviewRequest(request.id, "reject")}>Refuser</Button>
+            </>}
+          </div>
+        )) : <p className="text-sm text-muted">Aucune demande.</p>}
       </Card>
       <BadgeVerifier user={user} departures={data.departures ?? []} />
       <PortalChat user={user} />

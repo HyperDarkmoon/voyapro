@@ -10,7 +10,7 @@ import type { PortalData } from "./portal-client";
 export function ClientUmrah({ data, refresh }: { data?: PortalData; refresh: () => void }) {
   useLanguage();
   const toast = useToast();
-  const [open, setOpen] = useState(true);
+
   const [departureId, setDepartureId] = useState("");
   const [name, setName] = useState("");
   const [passport, setPassport] = useState("");
