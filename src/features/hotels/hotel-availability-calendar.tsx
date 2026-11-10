@@ -1,4 +1,7 @@
 "use client";
+import { t } from "@/lib/locale";
+import { useLanguage } from "@/components/language";
+
 
 import { useState } from "react";
 import { Card, FilterChips, InfoRow, cn } from "@/components/ui";
@@ -54,6 +57,7 @@ export function HotelAvailabilityCalendar({
   days?: number;
   holidays?: PublicHoliday[];
 }) {
+  useLanguage();
   const [roomTypeId, setRoomTypeId] = useState(ALL);
   const today = toISODate(new Date());
   const [selected, setSelected] = useState(today);
@@ -70,22 +74,22 @@ export function HotelAvailabilityCalendar({
   return (
     <Card className="p-4">
       <div className="flex items-center justify-between gap-2">
-        <h2 className="text-[13px] font-semibold text-ink">Disponibilité · {days} jours</h2>
-        <span className="text-[10px] text-muted">Chambres libres par nuit</span>
+        <h2 className="text-[13px] font-semibold text-ink">{t("Disponibilité · ")}{t(days)}{t(" jours")}</h2>
+        <span className="text-[10px] text-muted">{t("Chambres libres par nuit")}</span>
       </div>
-      {hasRoomTypes(hotel) && (
+      {t(hasRoomTypes(hotel) && (
         <FilterChips
           className="mt-2"
           value={filter}
           onChange={setRoomTypeId}
           options={[{ value: ALL, label: "Tout l’hôtel" }, ...types.map((type) => ({ value: type.id, label: type.name }))]}
         />
-      )}
+      ))}
 
       <div className="mt-3 grid min-w-0 grid-cols-7 gap-1 text-center">
         {WEEK_HEADER.map((label, index) => (
           <span key={index} className="text-[9.5px] font-semibold text-muted">
-            {label}
+            {t(label)}
           </span>
         ))}
         {Array.from({ length: offset }, (_, index) => (
@@ -107,10 +111,10 @@ export function HotelAvailabilityCalendar({
                 cell.date === selected && "outline-2 outline-offset-1 outline-ink",
               )}
             >
-              <span className="text-[9px] leading-none opacity-70">{date.getDate() === 1 || cell.date === today ? `${date.getDate()}/${date.getMonth() + 1}` : date.getDate()}</span>
-              <span className="mt-0.5 text-[12px] leading-none font-semibold tabular">{cell.free}</span>
-              {cell.blocked > 0 && <span className="absolute top-1 right-1 size-1.5 rounded-full bg-ink/60" aria-label="Chambres bloquées" />}
-              {holiday && <span className="absolute bottom-1 left-1 size-1.5 rounded-full bg-amber-500" aria-label={`Jour férié : ${holiday.localName}`} />}
+              <span className="text-[9px] leading-none opacity-70">{t(date.getDate() === 1 || cell.date === today ? `${date.getDate()}/${date.getMonth() + 1}` : date.getDate())}</span>
+              <span className="mt-0.5 text-[12px] leading-none font-semibold tabular">{t(cell.free)}</span>
+              {t(cell.blocked > 0 && <span className="absolute top-1 right-1 size-1.5 rounded-full bg-ink/60" aria-label={t("Chambres bloquées")} />)}
+              {t(holiday && <span className="absolute bottom-1 left-1 size-1.5 rounded-full bg-amber-500" aria-label={`Jour férié : ${holiday.localName}`} />)}
             </button>
           );
         })}
@@ -120,57 +124,52 @@ export function HotelAvailabilityCalendar({
         {(Object.keys(OCCUPANCY_LEVELS) as OccupancyLevel[]).map((level) => (
           <span key={level} className="flex items-center gap-1 text-[9.5px] text-muted">
             <span className={cn("size-2.5 rounded-sm ring-1 ring-inset", LEVEL_STYLES[level])} />
-            {OCCUPANCY_LEVELS[level].label}
+            {t(OCCUPANCY_LEVELS[level].label)}
           </span>
         ))}
         <span className="flex items-center gap-1 text-[9.5px] text-muted">
-          <span className="size-1.5 rounded-full bg-ink/60" />
-          Chambres bloquées
-        </span>
+          <span className="size-1.5 rounded-full bg-ink/60" />{t("Chambres bloquées")}</span>
         <span className="flex items-center gap-1 text-[9.5px] text-muted">
-          <span className="size-1.5 rounded-full bg-amber-500" />
-          Jour férié
-        </span>
+          <span className="size-1.5 rounded-full bg-amber-500" />{t("Jour férié")}</span>
       </div>
-      {visibleHolidays.length > 0 && (
+      {t(visibleHolidays.length > 0 && (
         <p className="mt-2 text-[10.5px] leading-relaxed text-muted">
           {visibleHolidays.map((holiday) => `${formatDate(holiday.date)} · ${holiday.localName}`).join(" · ")}
         </p>
-      )}
-      {visibleHolidays.length === 0 && holidays.some((holiday) => holiday.date >= today) && (
-        <p className="mt-2 text-[10.5px] leading-relaxed text-muted">
-          Prochain jour férié : {formatDate(holidays.find((holiday) => holiday.date >= today)?.date ?? today)} ·{" "}
-          {holidays.find((holiday) => holiday.date >= today)?.localName}
+      ))}
+      {t(visibleHolidays.length === 0 && holidays.some((holiday) => holiday.date >= today) && (
+        <p className="mt-2 text-[10.5px] leading-relaxed text-muted">{t("Prochain jour férié :")}{formatDate(holidays.find((holiday) => holiday.date >= today)?.date ?? today)} ·{" "}
+          {t(holidays.find((holiday) => holiday.date >= today)?.localName)}
         </p>
-      )}
+      ))}
 
-      {selectedDay && selectedCell && (
+      {t(selectedDay && selectedCell && (
         <div className="mt-3 rounded-xl bg-canvas px-3 py-1">
           <p className="pt-2 text-[11.5px] font-semibold text-ink capitalize">{formatDate(selectedDay.date, true)}</p>
-          {holidayOn(selectedDay.date) && (
-            <p className="pb-1 text-[11px] font-medium text-amber-800">Jour férié · {holidayOn(selectedDay.date)?.localName}</p>
-          )}
+          {t(holidayOn(selectedDay.date) && (
+            <p className="pb-1 text-[11px] font-medium text-amber-800">{t("Jour férié · ")}{t(holidayOn(selectedDay.date)?.localName)}</p>
+          ))}
           <div className="divide-y divide-line">
-            <InfoRow label="Inventaire" value={selectedCell.capacity} />
-            <InfoRow label="Vendues" value={selectedCell.sold} />
-            <InfoRow label="Bloquées" value={selectedCell.blocked} />
-            <InfoRow label="Libres" value={<span className="font-semibold">{selectedCell.free}</span>} />
+            <InfoRow label={t("Inventaire")} value={selectedCell.capacity} />
+            <InfoRow label={t("Vendues")} value={selectedCell.sold} />
+            <InfoRow label={t("Bloquées")} value={selectedCell.blocked} />
+            <InfoRow label={t("Libres")} value={<span className="font-semibold">{t(selectedCell.free)}</span>} />
           </div>
-          {filter === ALL && hasRoomTypes(hotel) && (
+          {t(filter === ALL && hasRoomTypes(hotel) && (
             <div className="border-t border-line py-2">
               {selectedDay.byType.map((row) => (
                 <p key={row.roomTypeId} className="flex justify-between py-0.5 text-[10.5px] text-ink-soft">
                   <span>{row.name}</span>
                   <span className="tabular">
-                    {row.free} libre{row.free > 1 ? "s" : ""} · {row.sold} vendue{row.sold > 1 ? "s" : ""}
-                    {row.blocked ? ` · ${row.blocked} bloquée${row.blocked > 1 ? "s" : ""}` : ""}
+                    {t(row.free)}{t(" libre")}{t(row.free > 1 ? "s" : "")} · {t(row.sold)}{t(" vendue")}{t(row.sold > 1 ? "s" : "")}
+                    {t(row.blocked ? ` · ${row.blocked} bloquée${row.blocked > 1 ? "s" : ""}` : "")}
                   </span>
                 </p>
               ))}
             </div>
-          )}
+          ))}
         </div>
-      )}
+      ))}
     </Card>
   );
 }

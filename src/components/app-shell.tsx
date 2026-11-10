@@ -1,4 +1,5 @@
 "use client";
+
 import { LanguageSwitcher } from "./language";
 import { NotificationBell } from "./notification-bell";
 import { t } from "@/lib/locale";
@@ -526,7 +527,7 @@ function Sidebar({
 
       {sections.map((section, index) => (
         <div key={section.label}>
-          {collapsed ? (
+          {t(collapsed ? (
             <div className={cn("h-px bg-line/80", index === 0 ? "mt-6" : "mt-5")} />
           ) : (
             <div
@@ -537,7 +538,7 @@ function Sidebar({
             >
               {t(section.label)}
             </div>
-          )}
+          ))}
           <nav className={cn("space-y-0.5", collapsed ? "mt-3" : "mt-2")}>
             {section.items.map((item) => (
               <NavLink
@@ -551,7 +552,7 @@ function Sidebar({
         </div>
       ))}
 
-      {!collapsed && canAccessPage(user?.role, "/assistant") && (
+      {t(!collapsed && canAccessPage(user?.role, "/assistant") && (
         <div className="mt-5 rounded-2xl bg-gradient-to-br from-brand-800 to-brand-950 p-3.5 text-white">
           <div className="flex items-center gap-2">
             <Icon name="sparkles" size={15} className="text-sun" />
@@ -570,7 +571,7 @@ function Sidebar({
             <Icon name="arrow-right" size={11} />
           </Link>
         </div>
-      )}
+      ))}
 
       <div
         className={cn(
@@ -626,14 +627,14 @@ function Sidebar({
           </Link>
           {t(user && <LogoutButton compact />)}
         </div>
-        {!collapsed && (
+        {t(!collapsed && (
           <div className="flex items-center justify-between px-2">
             <SyncChip />
             <span className="text-[9.5px] text-muted">
               {t("v0.3 · comptes")}
             </span>
           </div>
-        )}
+        ))}
       </div>
     </aside>
   );

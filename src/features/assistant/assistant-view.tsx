@@ -1,4 +1,5 @@
 "use client";
+
 import { t } from "@/lib/locale";
 import { useLanguage } from "@/components/language";
 
@@ -352,7 +353,7 @@ export function AssistantView() {
                       </p>
                     ),
                   )}
-                  {message.links && (
+                  {t(message.links && (
                     <div className="mt-3 flex flex-wrap gap-2">
                       {message.links.map((link) => (
                         <Link
@@ -360,11 +361,11 @@ export function AssistantView() {
                           href={asRoute(link.href)}
                           className="rounded-lg border border-brand-200 px-2 py-1 text-[11px] font-semibold text-brand-700 hover:bg-brand-50"
                         >
-                          {link.label}
+                          {t(link.label)}
                         </Link>
                       ))}
                     </div>
-                  )}
+                  ))}
                 </div>
               </div>
             ))}

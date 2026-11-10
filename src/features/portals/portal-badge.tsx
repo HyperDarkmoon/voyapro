@@ -1,5 +1,6 @@
 "use client";
 
+
 import { useEffect, useState, type FormEvent } from "react";
 import Image from "next/image";
 import QRCode from "qrcode";
@@ -96,7 +97,7 @@ export function PortalBadge({
             <Icon name="shield" size={22} />
           </span>
           <p role="status" className="text-[12.5px] leading-relaxed text-muted">
-            {view.error ?? t("Chargement du badge…")}
+            {t(view.error ?? t("Chargement du badge…"))}
           </p>
           <LinkButton
             href={asRoute(user.role === "pilgrim" ? "/pilgrim" : "/guide")}
@@ -136,7 +137,7 @@ export function PortalBadge({
 
         <div className="space-y-4 bg-white p-5">
           <div className="flex items-center justify-center rounded-2xl bg-canvas p-4 ring-1 ring-line">
-            {view.qr ? (
+            {t(view.qr ? (
               <Image
                 src={view.qr}
                 unoptimized
@@ -149,43 +150,43 @@ export function PortalBadge({
               <div className="grid size-[210px] place-items-center text-[11px] text-muted">
                 {t("Chargement…")}
               </div>
-            )}
+            ))}
           </div>
 
           <div className="grid gap-2 text-[11.5px]">
             <div className="flex items-center gap-2 rounded-xl bg-canvas p-2.5">
               <Icon name="map-pin" size={14} className="shrink-0 text-brand-700" />
               <span className="min-w-0 flex-1 truncate text-ink">
-                {badge.makkahHotel || t("La Mecque")}
+                {t(badge.makkahHotel || t("La Mecque"))}
               </span>
               <span className="text-[10px] text-muted">{t("La Mecque")}</span>
             </div>
             <div className="flex items-center gap-2 rounded-xl bg-canvas p-2.5">
               <Icon name="map-pin" size={14} className="shrink-0 text-brand-700" />
               <span className="min-w-0 flex-1 truncate text-ink">
-                {badge.madinahHotel || t("Médine")}
+                {t(badge.madinahHotel || t("Médine"))}
               </span>
               <span className="text-[10px] text-muted">{t("Médine")}</span>
             </div>
-            {badge.emergencyContact && (
+            {t(badge.emergencyContact && (
               <div className="flex items-center gap-2 rounded-xl bg-amber-50 p-2.5 text-amber-800 ring-1 ring-amber-100">
                 <Icon name="phone" size={14} className="shrink-0" />
                 <span className="min-w-0 flex-1 truncate">
-                  {t("Urgence")} · {badge.emergencyContact}
+                  {t("Urgence")} · {t(badge.emergencyContact)}
                 </span>
               </div>
-            )}
+            ))}
           </div>
 
           <p className="text-center text-[10.5px] leading-relaxed text-muted">
             {t("Présentez ce badge à votre accompagnateur.")}
           </p>
 
-          {view.offline && (
+          {t(view.offline && (
             <p className="rounded-xl bg-amber-50 px-3 py-2 text-[10.5px] leading-relaxed text-amber-700 ring-1 ring-amber-200">
               {t("Copie hors ligne. La validité actuelle se vérifie en ligne.")}
             </p>
-          )}
+          ))}
 
           <Button
             className="no-print w-full"
@@ -332,7 +333,7 @@ export function BadgeVerifier({
           </div>
         </div>
 
-        <Field label="Image du code QR" htmlFor="badge-image">
+        <Field label={t("Image du code QR")} htmlFor="badge-image">
           <input
             id="badge-image"
             type="file"
@@ -347,7 +348,7 @@ export function BadgeVerifier({
 
         <form onSubmit={verify} className="space-y-3">
           <Field
-            label="Contenu du code QR"
+            label={t("Contenu du code QR")}
             htmlFor="badge-token"
             hint={t(
               "Scannez le badge avec votre lecteur QR et collez le code obtenu.",
@@ -366,7 +367,7 @@ export function BadgeVerifier({
           </Button>
         </form>
 
-        {message && (
+        {t(message && (
           <p
             role={error ? "alert" : "status"}
             className={
@@ -375,9 +376,9 @@ export function BadgeVerifier({
                 : "rounded-xl bg-emerald-50 px-3 py-2 text-[11.5px] text-emerald-700 ring-1 ring-emerald-200"
             }
           >
-            {message}
+            {t(message)}
           </p>
-        )}
+        ))}
       </Card>
     </div>
   );

@@ -1,4 +1,7 @@
 "use client";
+import { t } from "@/lib/locale";
+import { useLanguage } from "@/components/language";
+
 
 import { useState } from "react";
 import { Badge, Button, Card, ConfirmDialog, Field, Input, Select, Sheet, Switch, cn, useToast } from "@/components/ui";
@@ -32,6 +35,7 @@ function ruleValue(rule: HotelRateRule): string {
 }
 
 function RateRuleForm({ hotel, rule, onDone }: { hotel: Hotel; rule?: HotelRateRule; onDone: () => void }) {
+  useLanguage();
   const toast = useToast();
   const [draft, setDraft] = useState<RateRuleInput>(() => rule ?? emptyRule());
   const [error, setError] = useState<string | null>(null);
@@ -55,19 +59,19 @@ function RateRuleForm({ hotel, rule, onDone }: { hotel: Hotel; rule?: HotelRateR
 
   return (
     <form onSubmit={submit} className="space-y-3">
-      {error && <p className="rounded-xl bg-red-50 px-3 py-2 text-[11.5px] font-medium text-red-700">{error}</p>}
-      <Field label="Nom du plan" required>
-        <Input value={draft.name} onChange={(event) => set({ name: event.target.value })} placeholder="Haute saison été" required />
+      {t(error && <p className="rounded-xl bg-red-50 px-3 py-2 text-[11.5px] font-medium text-red-700">{t(error)}</p>)}
+      <Field label={t("Nom du plan")} required>
+        <Input value={draft.name} onChange={(event) => set({ name: event.target.value })} placeholder={t("Haute saison été")} required />
       </Field>
       <div className="grid grid-cols-2 gap-3">
-        <Field label="Du" required>
+        <Field label={t("Du")} required>
           <Input type="date" value={draft.startDate} onChange={(event) => set({ startDate: event.target.value })} required />
         </Field>
-        <Field label="Au (inclus)" required>
+        <Field label={t("Au (inclus)")} required>
           <Input type="date" value={draft.endDate} onChange={(event) => set({ endDate: event.target.value })} required />
         </Field>
       </div>
-      <Field label="Jours concernés" hint="Aucun = tous les jours">
+      <Field label={t("Jours concernés")} hint={t("Aucun = tous les jours")}>
         <div className="flex flex-wrap gap-1.5">
           {WEEKDAYS.map((day) => (
             <button
@@ -79,16 +83,16 @@ function RateRuleForm({ hotel, rule, onDone }: { hotel: Hotel; rule?: HotelRateR
                 draft.daysOfWeek.includes(day.value) ? "bg-ink text-white ring-ink" : "bg-white text-ink-soft ring-line",
               )}
             >
-              {day.short}
+              {t(day.short)}
             </button>
           ))}
         </div>
       </Field>
       <div className="grid grid-cols-2 gap-3">
-        <Field label="Mode">
+        <Field label={t("Mode")}>
           <Select value={draft.mode} onChange={(event) => set({ mode: event.target.value as HotelRateMode })}>
-            <option value="percentage">Ajustement en %</option>
-            <option value="fixed">Prix fixe / nuit</option>
+            <option value="percentage">{t("Ajustement en %")}</option>
+            <option value="fixed">{t("Prix fixe / nuit")}</option>
           </Select>
         </Field>
         <Field label={draft.mode === "fixed" ? "Prix HT (TND)" : "Ajustement (%)"} hint={draft.mode === "fixed" ? undefined : "−90 à +300"}>
@@ -96,7 +100,7 @@ function RateRuleForm({ hotel, rule, onDone }: { hotel: Hotel; rule?: HotelRateR
         </Field>
       </div>
       <div className="grid grid-cols-2 gap-3">
-        <Field label="Priorité" hint="0–100, la plus haute gagne">
+        <Field label={t("Priorité")} hint={t("0–100, la plus haute gagne")}>
           <Input
             type="number"
             min={0}
@@ -106,7 +110,7 @@ function RateRuleForm({ hotel, rule, onDone }: { hotel: Hotel; rule?: HotelRateR
             onChange={(event) => set({ priority: Number(event.target.value) })}
           />
         </Field>
-        <Field label="Séjour minimum" hint="Nuits, vide = aucun">
+        <Field label={t("Séjour minimum")} hint={t("Nuits, vide = aucun")}>
           <Input
             type="number"
             min={1}
@@ -117,10 +121,10 @@ function RateRuleForm({ hotel, rule, onDone }: { hotel: Hotel; rule?: HotelRateR
           />
         </Field>
       </div>
-      {hasRoomTypes(hotel) && (
-        <Field label="Type de chambre">
+      {t(hasRoomTypes(hotel) && (
+        <Field label={t("Type de chambre")}>
           <Select value={draft.roomTypeId ?? ""} onChange={(event) => set({ roomTypeId: event.target.value || null })}>
-            <option value="">Toutes les catégories</option>
+            <option value="">{t("Toutes les catégories")}</option>
             {getHotelRoomTypes(hotel).map((type) => (
               <option key={type.id} value={type.id}>
                 {type.name}
@@ -128,30 +132,31 @@ function RateRuleForm({ hotel, rule, onDone }: { hotel: Hotel; rule?: HotelRateR
             ))}
           </Select>
         </Field>
-      )}
+      ))}
       <div className="divide-y divide-line rounded-2xl bg-canvas px-3">
         <Switch
           checked={draft.closedToArrival}
           onChange={(value) => set({ closedToArrival: value })}
-          label="Fermé à l’arrivée (CTA)"
-          description="Aucune arrivée possible sur ces dates."
+          label={t("Fermé à l’arrivée (CTA)")}
+          description={t("Aucune arrivée possible sur ces dates.")}
         />
         <Switch
           checked={draft.closedToDeparture}
           onChange={(value) => set({ closedToDeparture: value })}
-          label="Fermé au départ (CTD)"
-          description="Aucun départ possible sur ces dates."
+          label={t("Fermé au départ (CTD)")}
+          description={t("Aucun départ possible sur ces dates.")}
         />
-        <Switch checked={draft.active} onChange={(value) => set({ active: value })} label="Plan actif" />
+        <Switch checked={draft.active} onChange={(value) => set({ active: value })} label={t("Plan actif")} />
       </div>
       <Button type="submit" className="w-full">
-        {rule ? "Enregistrer le plan" : "Créer le plan"}
+        {t(rule ? "Enregistrer le plan" : "Créer le plan")}
       </Button>
     </form>
   );
 }
 
 export function HotelRatePlans({ hotel }: { hotel: Hotel }) {
+  useLanguage();
   const toast = useToast();
   const [editing, setEditing] = useState<HotelRateRule | "new" | null>(null);
   const [deleting, setDeleting] = useState<HotelRateRule | null>(null);
@@ -163,17 +168,12 @@ export function HotelRatePlans({ hotel }: { hotel: Hotel }) {
   return (
     <Card className="p-4">
       <div className="flex items-center justify-between gap-2">
-        <h2 className="text-[13px] font-semibold text-ink">Plans tarifaires & restrictions</h2>
-        <Button size="sm" variant="outline" icon="plus" onClick={() => setEditing("new")}>
-          Ajouter
-        </Button>
+        <h2 className="text-[13px] font-semibold text-ink">{t("Plans tarifaires & restrictions")}</h2>
+        <Button size="sm" variant="outline" icon="plus" onClick={() => setEditing("new")}>{t("Ajouter")}</Button>
       </div>
-      <p className="mt-1 text-[10px] leading-relaxed text-muted">
-        Une seule règle de prix par nuit : priorité la plus haute, puis règle propre au type de chambre, puis période la plus
-        courte. Les séjours minimum et fermetures (CTA/CTD) se cumulent.
-      </p>
+      <p className="mt-1 text-[10px] leading-relaxed text-muted">{t("Une seule règle de prix par nuit : priorité la plus haute, puis règle propre au type de chambre, puis période la plus courte. Les séjours minimum et fermetures (CTA/CTD) se cumulent.")}</p>
       <div className="mt-2 space-y-2">
-        {rules.length === 0 && <p className="rounded-xl bg-canvas px-3 py-3 text-center text-[11px] text-muted">Aucun plan : le tarif de base s’applique toutes les nuits.</p>}
+        {t(rules.length === 0 && <p className="rounded-xl bg-canvas px-3 py-3 text-center text-[11px] text-muted">{t("Aucun plan : le tarif de base s’applique toutes les nuits.")}</p>)}
         {rules.map((rule) => {
           const roomType = findRoomType(hotel, rule.roomTypeId);
           const past = rule.endDate < today;
@@ -184,9 +184,9 @@ export function HotelRatePlans({ hotel }: { hotel: Hotel }) {
                   <p className="truncate text-[12px] font-semibold text-ink">{rule.name}</p>
                   <p className="text-[10.5px] text-muted">
                     {formatDate(rule.startDate)} → {formatDate(rule.endDate)}
-                    {rule.daysOfWeek.length > 0 &&
-                      ` · ${WEEKDAYS.filter((day) => rule.daysOfWeek.includes(day.value)).map((day) => day.short).join(", ")}`}
-                    {roomType ? ` · ${roomType.name}` : ""}
+                    {t(rule.daysOfWeek.length > 0 &&
+                      ` · ${WEEKDAYS.filter((day) => rule.daysOfWeek.includes(day.value)).map((day) => day.short).join(", ")}`)}
+                    {t(roomType ? ` · ${roomType.name}` : "")}
                   </p>
                 </div>
                 <span className={cn("text-[12px] font-semibold", rule.mode === "percentage" && rule.value < 0 ? "text-red-600" : "text-brand-700")}>
@@ -194,12 +194,12 @@ export function HotelRatePlans({ hotel }: { hotel: Hotel }) {
                 </span>
               </div>
               <div className="mt-1.5 flex flex-wrap items-center gap-1">
-                <Badge className="px-2 py-0.5 text-[9.5px]">Priorité {rule.priority}</Badge>
-                {rule.minStay !== null && <Badge tone="info" className="px-2 py-0.5 text-[9.5px]">Min. {rule.minStay} nuits</Badge>}
-                {rule.closedToArrival && <Badge tone="warning" className="px-2 py-0.5 text-[9.5px]">CTA</Badge>}
-                {rule.closedToDeparture && <Badge tone="warning" className="px-2 py-0.5 text-[9.5px]">CTD</Badge>}
-                {!rule.active && <Badge className="px-2 py-0.5 text-[9.5px]">Inactif</Badge>}
-                {past && <Badge className="px-2 py-0.5 text-[9.5px]">Terminé</Badge>}
+                <Badge className="px-2 py-0.5 text-[9.5px]">{t("Priorité ")}{t(rule.priority)}</Badge>
+                {t(rule.minStay !== null && <Badge tone="info" className="px-2 py-0.5 text-[9.5px]">{t("Min. ")}{t(rule.minStay)}{t(" nuits")}</Badge>)}
+                {t(rule.closedToArrival && <Badge tone="warning" className="px-2 py-0.5 text-[9.5px]">{t("CTA")}</Badge>)}
+                {t(rule.closedToDeparture && <Badge tone="warning" className="px-2 py-0.5 text-[9.5px]">{t("CTD")}</Badge>)}
+                {t(!rule.active && <Badge className="px-2 py-0.5 text-[9.5px]">{t("Inactif")}</Badge>)}
+                {t(past && <Badge className="px-2 py-0.5 text-[9.5px]">{t("Terminé")}</Badge>)}
                 <span className="ml-auto flex gap-1">
                   <Button size="icon-sm" variant="ghost" icon="edit" aria-label={`Modifier ${rule.name}`} onClick={() => setEditing(rule)} />
                   <Button
@@ -221,22 +221,22 @@ export function HotelRatePlans({ hotel }: { hotel: Hotel }) {
         open={editing !== null}
         onClose={() => setEditing(null)}
         title={editing === "new" ? "Nouveau plan tarifaire" : "Modifier le plan tarifaire"}
-        description="S’applique aux nouveaux devis. Les réservations existantes gardent leur prix."
+        description={t("S’applique aux nouveaux devis. Les réservations existantes gardent leur prix.")}
       >
-        {editing !== null && (
+        {t(editing !== null && (
           <RateRuleForm
             key={editing === "new" ? "new" : editing.id}
             hotel={hotel}
             rule={editing === "new" ? undefined : editing}
             onDone={() => setEditing(null)}
           />
-        )}
+        ))}
       </Sheet>
       <ConfirmDialog
         open={deleting !== null}
         onClose={() => setDeleting(null)}
         tone="danger"
-        title="Supprimer ce plan ?"
+        title={t("Supprimer ce plan ?")}
         description={`« ${deleting?.name ?? ""} » ne s’appliquera plus aux nouveaux devis. Les réservations existantes ne changent pas.`}
         confirmLabel="Supprimer"
         onConfirm={() => {

@@ -1,5 +1,6 @@
 "use client";
 
+
 import { useRef, useState } from "react";
 import { useAuth } from "@/components/auth-provider";
 import { useLanguage } from "@/components/language";
@@ -133,9 +134,9 @@ export function AvatarUploader({
               }}
             />
             <Icon name="edit" size={13} />
-            {busy ? t("Mise à jour…") : t("Changer la photo")}
+            {t(busy ? t("Mise à jour…") : t("Changer la photo"))}
           </label>
-          {typeof user.avatar === "string" && (
+          {t(typeof user.avatar === "string" && (
             <button
               type="button"
               disabled={busy}
@@ -145,7 +146,7 @@ export function AvatarUploader({
               <Icon name="trash" size={13} />
               {t("Retirer")}
             </button>
-          )}
+          ))}
         </div>
         <p className="text-[10.5px] text-muted">{t("Format JPG, PNG ou WebP, 8 Mo maximum.")}</p>
       </div>

@@ -119,7 +119,7 @@ export function FinanceCharts({
             </span>
           ))}
         </div>
-        {!hasFlows ? (
+        {t(!hasFlows ? (
           <div className="my-5 rounded-xl bg-canvas p-6 text-center text-sm leading-7 text-muted">
             {t(
               "Aucun flux enregistré sur cette période. Essayez une période plus large, par exemple 6 mois.",
@@ -196,7 +196,7 @@ export function FinanceCharts({
                       className="cursor-pointer outline-none focus:stroke-brand-900"
                     >
                       <title>
-                        {`${period(p)}: ${t("Flux net")} ${formatMoney(p.net)}`}
+                        {t("{0}: {1} {2}", [period(p), t("Flux net"), formatMoney(p.net)])}
                       </title>
                       <rect
                         x={x(i) - step * 0.48}
@@ -237,7 +237,7 @@ export function FinanceCharts({
                         r={selected === p ? 5 : 3}
                         fill={colors.net}
                       />
-                      {(i === 0 ||
+                      {t((i === 0 ||
                         i === points.length - 1 ||
                         i % Math.ceil(points.length / 6) === 0) && (
                         <text
@@ -252,13 +252,11 @@ export function FinanceCharts({
                             month: "short",
                           }).format(new Date(p.from + "T12:00:00"))}
                         </text>
-                      )}
+                      ))}
                     </g>
                   );
                 })}
-                <text x="14" y="13" fontSize="10" fill="#63726e">
-                  TND
-                </text>
+                <text x="14" y="13" fontSize="10" fill="#63726e">{t("TND")}</text>
               </svg>
             </div>
             <div
@@ -283,7 +281,7 @@ export function FinanceCharts({
               </div>
             </div>
           </>
-        )}
+        ))}
         <details className="mt-4 text-xs">
           <summary className="cursor-pointer font-semibold text-brand-700">
             {t("Voir les données du graphique")}
@@ -333,7 +331,7 @@ export function FinanceCharts({
             {t("Dépenses réglées de la période, par catégorie.")}{" "}
             <Money value={data.spent} />
           </p>
-          {!categories.length ? (
+          {t(!categories.length ? (
             <p className="mt-5 rounded-xl bg-canvas p-4 text-xs text-muted">
               {t("Aucune dépense enregistrée sur cette période.")}
             </p>
@@ -357,7 +355,7 @@ export function FinanceCharts({
                 </div>
               ))}
             </div>
-          )}
+          ))}
         </Card>
         <Card className="p-4 sm:p-5">
           <h3 className="font-semibold">
@@ -369,7 +367,7 @@ export function FinanceCharts({
             )}{" "}
             <Money value={data.outstanding} />
           </p>
-          {!data.outstanding ? (
+          {t(!data.outstanding ? (
             <p className="mt-5 rounded-xl bg-canvas p-4 text-xs text-muted">
               {t("Aucune facture à recouvrer.")}
             </p>
@@ -379,7 +377,7 @@ export function FinanceCharts({
                 <div key={bucket.label}>
                   <div className="mb-1 flex justify-between gap-3 text-xs">
                     <span>
-                      {t(bucket.label)} · {bucket.count} {t("facture(s)")}
+                      {t(bucket.label)} · {t(bucket.count)} {t("facture(s)")}
                     </span>
                     <Money value={bucket.amount} className="font-semibold" />
                   </div>
@@ -394,7 +392,7 @@ export function FinanceCharts({
                 </div>
               ))}
             </div>
-          )}
+          ))}
           <p className="mt-4 text-xs text-muted">
             {t("En retard : ")}
             <Money value={data.overdue} />

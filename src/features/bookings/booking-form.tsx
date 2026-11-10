@@ -1,4 +1,7 @@
 "use client";
+import { t } from "@/lib/locale";
+import { useLanguage } from "@/components/language";
+
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -31,6 +34,7 @@ import { createBooking, joinWaitlist, updateBooking, useDatabase, useStoreReady 
 import type { Booking } from "@/lib/types";
 
 export function BookingFormView({ booking }: { booking?: Booking }) {
+  useLanguage();
   const db = useDatabase();
   const ready = useStoreReady();
   const router = useRouter();
@@ -122,14 +126,9 @@ export function BookingFormView({ booking }: { booking?: Booking }) {
         <BackHeader href={`/reservations/${booking.id}`} />
         <Card className="p-6 text-center">
           <Icon name="lock" size={26} className="mx-auto text-muted" />
-          <p className="mt-3 text-sm font-semibold text-ink">Modification impossible</p>
-          <p className="mt-1 text-xs text-muted">
-            Une réservation « {booking.status} » ne peut plus être modifiée. Contactez le support pour un ajustement
-            exceptionnel.
-          </p>
-          <LinkButton href={`/reservations/${booking.id}`} className="mt-4" variant="outline">
-            Retour à la réservation
-          </LinkButton>
+          <p className="mt-3 text-sm font-semibold text-ink">{t("Modification impossible")}</p>
+          <p className="mt-1 text-xs text-muted">{t("Une réservation «")}{t(booking.status)}{t("» ne peut plus être modifiée. Contactez le support pour un ajustement exceptionnel.")}</p>
+          <LinkButton href={`/reservations/${booking.id}`} className="mt-4" variant="outline">{t("Retour à la réservation")}</LinkButton>
         </Card>
       </div>
     );
@@ -158,35 +157,31 @@ export function BookingFormView({ booking }: { booking?: Booking }) {
       <BackHeader href={booking ? `/reservations/${booking.id}` : "/reservations"} label={booking ? "Réservation" : "Réservations"} />
 
       <div className="mb-5">
-        <p className="text-[11px] font-semibold tracking-[0.16em] text-muted uppercase">{mode === "edit" ? "Modifier" : "Nouvelle"}</p>
+        <p className="text-[11px] font-semibold tracking-[0.16em] text-muted uppercase">{t(mode === "edit" ? "Modifier" : "Nouvelle")}</p>
         <h1 className="mt-1 text-[26px] leading-tight font-semibold tracking-[-0.03em] text-ink">
-          {booking ? `Modifier ${booking.reference}` : "Créer une réservation"}
+          {t(booking ? `Modifier ${booking.reference}` : "Créer une réservation")}
         </h1>
-        <p className="mt-1 text-[13px] text-muted">
-          Tarif, disponibilité et politiques sont vérifiés automatiquement.
-        </p>
+        <p className="mt-1 text-[13px] text-muted">{t("Tarif, disponibilité et politiques sont vérifiés automatiquement.")}</p>
       </div>
 
-      {error && (
+      {t(error && (
         <div className="mb-4 flex items-start gap-2 rounded-2xl bg-red-50 px-3.5 py-3 text-[12px] font-medium text-red-700 ring-1 ring-red-100">
           <Icon name="alert" size={16} className="mt-0.5 shrink-0" />
-          {error}
+          {t(error)}
         </div>
-      )}
+      ))}
 
       <div className="grid gap-4 lg:grid-cols-[1.4fr_1fr] lg:items-start">
         <div className="space-y-4">
           <Card className="space-y-4 p-4">
             <div className="flex items-center justify-between">
-              <h2 className="text-[13px] font-semibold text-ink">Voyageur</h2>
+              <h2 className="text-[13px] font-semibold text-ink">{t("Voyageur")}</h2>
               <Link href="/clients/new" className="inline-flex items-center gap-1 text-[11px] font-semibold text-brand-700">
-                <Icon name="plus" size={11} />
-                Nouveau client
-              </Link>
+                <Icon name="plus" size={11} />{t("Nouveau client")}</Link>
             </div>
-            <Field label="Client" required>
+            <Field label={t("Client")} required>
               <Select value={clientId} onChange={(event) => setClientId(event.target.value)} required>
-                <option value="">Sélectionner un client…</option>
+                <option value="">{t("Sélectionner un client…")}</option>
                 {db.clients.map((client) => (
                   <option key={client.id} value={client.id}>
                     {client.firstName} {client.lastName} — {client.email}
@@ -195,16 +190,16 @@ export function BookingFormView({ booking }: { booking?: Booking }) {
               </Select>
             </Field>
             <div className="grid grid-cols-2 gap-3">
-              <Field label="Canal" hint="Origine">
+              <Field label={t("Canal")} hint={t("Origine")}>
                 <Select value={channel} onChange={(event) => setChannel(event.target.value as BookingDraft["channel"])}>
-                  <option value="direct">Direct</option>
-                  <option value="agency">Agence</option>
-                  <option value="online">En ligne</option>
+                  <option value="direct">{t("Direct")}</option>
+                  <option value="agency">{t("Agence")}</option>
+                  <option value="online">{t("En ligne")}</option>
                 </Select>
               </Field>
-              <Field label="Agence partenaire" hint="Optionnel">
+              <Field label={t("Agence partenaire")} hint={t("Optionnel")}>
                 <Select value={agencyId} onChange={(event) => setAgencyId(event.target.value)}>
-                  <option value="">Aucune</option>
+                  <option value="">{t("Aucune")}</option>
                   {agencies.map((agency) => (
                     <option key={agency.id} value={agency.id}>
                       {agency.name} ({Math.round(agency.commissionRate * 100)} %)
@@ -216,7 +211,7 @@ export function BookingFormView({ booking }: { booking?: Booking }) {
           </Card>
 
           <Card className="space-y-4 p-4">
-            <h2 className="text-[13px] font-semibold text-ink">Séjour</h2>
+            <h2 className="text-[13px] font-semibold text-ink">{t("Séjour")}</h2>
             <StayRecommendation
               selectedId={hotelId}
               checkIn={checkIn}
@@ -225,21 +220,21 @@ export function BookingFormView({ booking }: { booking?: Booking }) {
               bookingId={booking?.id}
               onPick={pickHotel}
             />
-            <Field label="Hôtel" required>
+            <Field label={t("Hôtel")} required>
               <Select value={hotelId} onChange={(event) => pickHotel(event.target.value)} required>
-                <option value="">Sélectionner un hôtel…</option>
+                <option value="">{t("Sélectionner un hôtel…")}</option>
                 {db.hotels.map((item) => (
                   <option key={item.id} value={item.id} disabled={item.status !== "active"}>
-                    {item.name} · {item.city} · {hasRoomTypes(item) ? "dès " : ""}
+                    {item.name} · {t(item.city)} · {t(hasRoomTypes(item) ? "dès " : "")}
                     {formatMoney(hotelFromPrice(item))} / nuit
-                    {item.status !== "active" ? " (indisponible)" : ""}
+                    {t(item.status !== "active" ? " (indisponible)" : "")}
                   </option>
                 ))}
               </Select>
             </Field>
 
             <div className="grid grid-cols-2 gap-3">
-              <Field label="Arrivée" required>
+              <Field label={t("Arrivée")} required>
                 <Input
                   type="date"
                   value={checkIn}
@@ -253,7 +248,7 @@ export function BookingFormView({ booking }: { booking?: Booking }) {
                   required
                 />
               </Field>
-              <Field label="Départ" required>
+              <Field label={t("Départ")} required>
                 <Input
                   type="date"
                   value={checkOut}
@@ -264,8 +259,8 @@ export function BookingFormView({ booking }: { booking?: Booking }) {
               </Field>
             </div>
 
-            {hotel && typed && (
-              <Field label="Type de chambre" required hint={nights > 0 ? "Prix moyen / nuit HT" : undefined}>
+            {t(hotel && typed && (
+              <Field label={t("Type de chambre")} required hint={nights > 0 ? "Prix moyen / nuit HT" : undefined}>
                 <RoomTypePicker
                   db={db}
                   hotel={hotel}
@@ -279,16 +274,16 @@ export function BookingFormView({ booking }: { booking?: Booking }) {
                   allowUnassigned={historical}
                 />
               </Field>
-            )}
+            ))}
 
             <div className="grid grid-cols-2 gap-3">
-              <Field label="Chambres" hint={`max ${maxGuests} pers./ch.`}>
+              <Field label={t("Chambres")} hint={`max ${maxGuests} pers./ch.`}>
                 <div className="flex items-center gap-2">
                   <Button
                     type="button"
                     variant="outline"
                     size="icon-sm"
-                    aria-label="Retirer une chambre"
+                    aria-label={t("Retirer une chambre")}
                     onClick={() => setRooms((value) => Math.max(1, value - 1))}
                   >
                     −
@@ -305,14 +300,14 @@ export function BookingFormView({ booking }: { booking?: Booking }) {
                     type="button"
                     variant="outline"
                     size="icon-sm"
-                    aria-label="Ajouter une chambre"
+                    aria-label={t("Ajouter une chambre")}
                     onClick={() => setRooms((value) => Math.min(maxRooms, value + 1))}
                   >
                     +
                   </Button>
                 </div>
               </Field>
-              <Field label="Voyageurs">
+              <Field label={t("Voyageurs")}>
                 <Input
                   type="number"
                   min={1}
@@ -323,88 +318,87 @@ export function BookingFormView({ booking }: { booking?: Booking }) {
               </Field>
             </div>
 
-            <Field label="Notes internes" hint="Visible en interne">
+            <Field label={t("Notes internes")} hint={t("Visible en interne")}>
               <Textarea
                 value={notes}
                 onChange={(event) => setNotes(event.target.value)}
-                placeholder="Demandes particulières, heure d’arrivée, allergies…"
+                placeholder={t("Demandes particulières, heure d’arrivée, allergies…")}
                 rows={3}
               />
             </Field>
 
-            {mode === "create" && (
+            {t(mode === "create" && (
               <div className="rounded-xl bg-canvas px-3 py-2.5">
                 <Switch
                   checked={confirmNow}
                   onChange={setConfirmNow}
-                  label="Confirmer immédiatement"
-                  description="Sinon la réservation reste en option, en attente d’acompte."
+                  label={t("Confirmer immédiatement")}
+                  description={t("Sinon la réservation reste en option, en attente d’acompte.")}
                 />
               </div>
-            )}
+            ))}
           </Card>
         </div>
 
         <div className="space-y-3 lg:sticky lg:top-6">
           <Card className="overflow-hidden">
             <div className={cn("p-4 text-white", hotel ? `cover-${hotel.tone}` : "bg-ink")}>
-              <p className="text-[10px] font-semibold tracking-[0.14em] uppercase opacity-70">Aperçu du séjour</p>
-              <p className="mt-1 text-[17px] font-semibold">{hotel?.name ?? "Choisissez un hôtel"}</p>
-              <p className="text-[11px] opacity-75">{hotel ? `${hotel.city}, ${hotel.country}` : "Tarifs et disponibilités"}</p>
-              {hotel && (
+              <p className="text-[10px] font-semibold tracking-[0.14em] uppercase opacity-70">{t("Aperçu du séjour")}</p>
+              <p className="mt-1 text-[17px] font-semibold">{t(hotel?.name ?? "Choisissez un hôtel")}</p>
+              <p className="text-[11px] opacity-75">{t(hotel ? `${hotel.city}, ${hotel.country}` : "Tarifs et disponibilités")}</p>
+              {t(hotel && (
                 <div className="mt-2 flex items-center gap-1 text-[11px]">
                   <Icon name="star" size={11} filled />
-                  {hotel.rating} · {hotel.stars} étoiles
-                  {roomType ? ` · ${roomType.name}` : ""}
+                  {t(hotel.rating)} · {t(hotel.stars)}{t("étoiles")}{t(roomType ? ` · ${roomType.name}` : "")}
                 </div>
-              )}
+              ))}
             </div>
             <div className="space-y-2 p-4">
-              {quote ? (
+              {t(quote ? (
                 <>
                   <div className="flex items-center justify-between text-[12px] text-muted">
                     <span>
-                      {formatMoney(quote.nightlyRate)} × {nights} nuit{nights > 1 ? "s" : ""} × {rooms}
-                      {quote.breakdown.some((night) => night.rate !== quote.breakdown[0]?.rate) ? " (moyenne)" : ""}
+                      {formatMoney(quote.nightlyRate)} × {t(nights)}{t(" nuit")}{t(nights > 1 ? "s" : "")} × {t(rooms)}
+                      {t(quote.breakdown.some((night) => night.rate !== quote.breakdown[0]?.rate) ? " (moyenne)" : "")}
                     </span>
                     <Money value={quote.subtotal} className="text-ink" />
                   </div>
                   <NightlyBreakdown nights={breakdown} rooms={rooms} />
-                  {keepsPrice && (
-                    <p className="text-[10.5px] text-muted">Prix convenu à la réservation conservé (séjour inchangé).</p>
-                  )}
+                  {t(keepsPrice && (
+                    <p className="text-[10.5px] text-muted">{t("Prix convenu à la réservation conservé (séjour inchangé).")}</p>
+                  ))}
                   <div className="flex items-center justify-between text-[12px] text-muted">
-                    <span>TVA (10 %)</span>
+                    <span>{t("TVA (10 %)")}</span>
                     <Money value={quote.taxes} className="text-ink" />
                   </div>
                   <div className="my-2 h-px bg-line" />
                   <div className="flex items-center justify-between">
-                    <span className="text-[13px] font-semibold text-ink">Total</span>
+                    <span className="text-[13px] font-semibold text-ink">{t("Total")}</span>
                     <Money value={quote.total} className="text-[18px] font-semibold text-ink" />
                   </div>
                   <div className="flex items-center justify-between text-[11px] text-muted">
-                    <span>Acompte conseillé (30 %)</span>
+                    <span>{t("Acompte conseillé (30 %)")}</span>
                     <Money value={quote.deposit} />
                   </div>
                 </>
               ) : (
                 <p className="rounded-xl bg-canvas px-3 py-3 text-center text-[11.5px] text-muted">
-                  {needsType ? "Choisissez un type de chambre pour calculer le tarif." : "Renseignez l’hôtel et les dates pour calculer le tarif."}
+                  {t(needsType ? "Choisissez un type de chambre pour calculer le tarif." : "Renseignez l’hôtel et les dates pour calculer le tarif.")}
                 </p>
-              )}
+              ))}
 
-              {!unchangedStay &&
+              {t(!unchangedStay &&
                 restrictions.map((restriction) => (
                   <div
                     key={`${restriction.kind}-${restriction.ruleId}`}
                     className="flex items-start gap-2 rounded-xl bg-amber-50 px-3 py-2 text-[11px] font-medium text-amber-800"
                   >
                     <Icon name="alert" size={14} className="mt-0.5 shrink-0" />
-                    {restriction.message}
+                    {t(restriction.message)}
                   </div>
-                ))}
+                )))}
 
-              {hotel && nights > 0 && !needsType && (
+              {t(hotel && nights > 0 && !needsType && (
                 <div
                   className={cn(
                     "mt-1 flex items-start gap-2 rounded-xl px-3 py-2 text-[11px] font-medium",
@@ -412,13 +406,13 @@ export function BookingFormView({ booking }: { booking?: Booking }) {
                   )}
                 >
                   <Icon name={enoughRooms ? "check-circle" : "alert"} size={14} className="mt-0.5 shrink-0" />
-                  {enoughRooms
+                  {t(enoughRooms
                     ? `${free} chambre${free > 1 ? "s" : ""} libre${free > 1 ? "s" : ""} sur ces dates.`
-                    : `Seulement ${free} chambre${free > 1 ? "s" : ""} libre${free > 1 ? "s" : ""} — réduisez la quantité ou inscrivez le client.`}
+                    : `Seulement ${free} chambre${free > 1 ? "s" : ""} libre${free > 1 ? "s" : ""} — réduisez la quantité ou inscrivez le client.`)}
                 </div>
-              )}
+              ))}
 
-              {mode === "create" && hotel && quote && clientId && !enoughRooms && restrictions.length === 0 && (
+              {t(mode === "create" && hotel && quote && clientId && !enoughRooms && restrictions.length === 0 && (
                 <Button
                   type="button"
                   variant="outline"
@@ -433,34 +427,30 @@ export function BookingFormView({ booking }: { booking?: Booking }) {
                     toast("Client ajouté à la liste d’attente. Le prix de ce devis est figé.");
                     router.push(asRoute(`/hotels/${hotel.id}`));
                   }}
-                >
-                  Mettre en liste d’attente
-                </Button>
-              )}
+                >{t("Mettre en liste d’attente")}</Button>
+              ))}
             </div>
           </Card>
 
           <Button type="submit" size="lg" className="hidden w-full lg:inline-flex" disabled={submitting}>
-            {submitting ? "Enregistrement…" : mode === "edit" ? "Enregistrer les modifications" : "Créer la réservation"}
+            {t(submitting ? "Enregistrement…" : mode === "edit" ? "Enregistrer les modifications" : "Créer la réservation")}
             <Icon name="arrow-right" size={16} />
           </Button>
 
-          <p className="hidden text-center text-[10px] leading-relaxed text-muted lg:block">
-            Les disponibilités sont vérifiées chambre par chambre sur toute la période.
-          </p>
+          <p className="hidden text-center text-[10px] leading-relaxed text-muted lg:block">{t("Les disponibilités sont vérifiées chambre par chambre sur toute la période.")}</p>
         </div>
       </div>
 
       <div className="glass no-print fixed inset-x-0 bottom-[68px] z-20 border-t border-line px-4 py-3 lg:hidden">
         <div className="mx-auto flex max-w-lg items-center gap-3">
           <div className="min-w-0 flex-1">
-            <p className="text-[10px] text-muted">Total estimé</p>
+            <p className="text-[10px] text-muted">{t("Total estimé")}</p>
             <p className="text-[16px] font-semibold text-ink">
-              {quote ? <Money value={quote.total} /> : "—"}
+              {t(quote ? <Money value={quote.total} /> : "—")}
             </p>
           </div>
           <Button type="submit" size="lg" className="flex-1" disabled={submitting}>
-            {submitting ? "…" : mode === "edit" ? "Enregistrer" : "Créer"}
+            {t(submitting ? "…" : mode === "edit" ? "Enregistrer" : "Créer")}
           </Button>
         </div>
       </div>

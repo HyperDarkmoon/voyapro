@@ -1,4 +1,5 @@
 "use client";
+
 import { formatMoney } from "@/lib/format";
 import { t } from "@/lib/locale";
 import { useLanguage } from "@/components/language";
@@ -344,7 +345,7 @@ export function Field({
         </label>
         {t(hint && <span className="text-[11px] text-muted">{t(hint)}</span>)}
       </div>
-      {content}
+      {t(content)}
       {t(
         error && (
           <p className="flex items-center gap-1 text-[11.5px] font-medium text-red-600">
@@ -735,7 +736,7 @@ export function Avatar({
       aria-hidden="true"
       style={portrait ? { backgroundImage: `url(${portrait})` } : undefined}
     >
-      {!portrait && t(initials)}
+      {t(!portrait && t(initials))}
     </span>
   );
 }

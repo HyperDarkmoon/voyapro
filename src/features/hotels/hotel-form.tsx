@@ -1,4 +1,7 @@
 "use client";
+import { t } from "@/lib/locale";
+import { useLanguage } from "@/components/language";
+
 
 import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
@@ -25,11 +28,12 @@ type GeoState = { tone: "info" | "warning" | "danger"; message: string } | null;
 const costField = (value: number | undefined) => (value === undefined ? "" : String(value));
 
 function FormSection({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
+  useLanguage();
   return (
     <section className="space-y-3 border-t border-line pt-4">
       <div>
-        <h3 className="text-[13px] font-semibold text-ink">{title}</h3>
-        {hint && <p className="mt-0.5 text-[11px] leading-snug text-muted">{hint}</p>}
+        <h3 className="text-[13px] font-semibold text-ink">{t(title)}</h3>
+        {t(hint && <p className="mt-0.5 text-[11px] leading-snug text-muted">{t(hint)}</p>)}
       </div>
       {children}
     </section>
@@ -37,6 +41,7 @@ function FormSection({ title, hint, children }: { title: string; hint?: string; 
 }
 
 export function HotelForm({ hotel, onDone }: { hotel?: Hotel; onDone?: (hotel: Hotel) => void }) {
+  useLanguage();
   const router = useRouter();
   const toast = useToast();
   const db = useDatabase();
@@ -178,37 +183,36 @@ export function HotelForm({ hotel, onDone }: { hotel?: Hotel; onDone?: (hotel: H
 
   return (
     <form onSubmit={submit} className="space-y-4">
-      {error && (
+      {t(error && (
         <div className="flex items-start gap-2 rounded-xl bg-red-50 px-3 py-2.5 text-[11.5px] font-medium text-red-700">
           <Icon name="alert" size={14} className="mt-0.5 shrink-0" />
-          {error}
+          {t(error)}
         </div>
-      )}
-      <Field label="Nom de l’hôtel" required>
-        <Input value={name} onChange={(event) => setName(event.target.value)} placeholder="Ex. Azur Palace" required />
+      ))}
+      <Field label={t("Nom de l’hôtel")} required>
+        <Input value={name} onChange={(event) => setName(event.target.value)} placeholder={t("Ex. Azur Palace")} required />
       </Field>
       <div className="grid grid-cols-2 gap-3">
-        <Field label="Ville" required>
-          <Input value={city} onChange={(event) => setCity(event.target.value)} placeholder="Tunis" required />
+        <Field label={t("Ville")} required>
+          <Input value={city} onChange={(event) => setCity(event.target.value)} placeholder={t("Tunis")} required />
         </Field>
-        <Field label="Pays">
+        <Field label={t("Pays")}>
           <Input value={country} onChange={(event) => setCountry(event.target.value)} />
         </Field>
       </div>
-      <Field label="Adresse">
-        <Input value={address} onChange={(event) => setAddress(event.target.value)} placeholder="Rue, quartier…" />
+      <Field label={t("Adresse")}>
+        <Input value={address} onChange={(event) => setAddress(event.target.value)} placeholder={t("Rue, quartier…")} />
       </Field>
       <div className="grid grid-cols-2 gap-3">
-        <Field label="Catégorie" hint="Étoiles">
+        <Field label={t("Catégorie")} hint={t("Étoiles")}>
           <Select value={stars} onChange={(event) => setStars(Number(event.target.value))}>
             {Array.from(new Set([3, 4, 5, stars])).sort((a, b) => a - b).map((value) => (
               <option key={value} value={value}>
-                {value} étoiles
-              </option>
+                {value}{t("étoiles")}</option>
             ))}
           </Select>
         </Field>
-        <Field label="Note client" hint="sur 5">
+        <Field label={t("Note client")} hint={t("sur 5")}>
           <Input
             type="number"
             min={0}
@@ -220,7 +224,7 @@ export function HotelForm({ hotel, onDone }: { hotel?: Hotel; onDone?: (hotel: H
         </Field>
       </div>
       <div className="grid grid-cols-2 gap-3">
-        <Field label={roomTypes.length ? "Tarif de référence" : "Tarif / nuit"} hint="TND, hors taxes" required>
+        <Field label={roomTypes.length ? "Tarif de référence" : "Tarif / nuit"} hint={t("TND, hors taxes")} required>
           <Input
             type="number"
             min={0}
@@ -229,12 +233,12 @@ export function HotelForm({ hotel, onDone }: { hotel?: Hotel; onDone?: (hotel: H
             required
           />
         </Field>
-        {roomTypes.length ? (
-          <Field label="Chambres" hint="Somme des types">
+        {t(roomTypes.length ? (
+          <Field label={t("Chambres")} hint={t("Somme des types")}>
             <Input value={roomTypes.reduce((sum, type) => sum + (Number.isFinite(type.inventory) ? type.inventory : 0), 0)} readOnly disabled />
           </Field>
         ) : (
-          <Field label="Chambres" required>
+          <Field label={t("Chambres")} required>
             <Input
               type="number"
               min={1}
@@ -243,12 +247,12 @@ export function HotelForm({ hotel, onDone }: { hotel?: Hotel; onDone?: (hotel: H
               required
             />
           </Field>
-        )}
+        ))}
       </div>
 
       <FormSection
-        title="Types de chambres"
-        hint="Inventaire, capacité et prix par catégorie. Une réservation porte sur une seule catégorie."
+        title={t("Types de chambres")}
+        hint={t("Inventaire, capacité et prix par catégorie. Une réservation porte sur une seule catégorie.")}
       >
         <RoomTypesEditor
           value={roomTypes}
@@ -259,19 +263,19 @@ export function HotelForm({ hotel, onDone }: { hotel?: Hotel; onDone?: (hotel: H
         />
       </FormSection>
 
-      <FormSection title="Localisation" hint="Facultatif. Sert à la carte et à la météo ; l’hôtel reste utilisable sans coordonnées.">
+      <FormSection title={t("Localisation")} hint={t("Facultatif. Sert à la carte et à la météo ; l’hôtel reste utilisable sans coordonnées.")}>
         <div className="grid grid-cols-2 gap-3">
-          <Field label="Latitude">
+          <Field label={t("Latitude")}>
             <Input inputMode="decimal" value={latitude} onChange={editCoordinate(setLatitude)} placeholder="36.8008" />
           </Field>
-          <Field label="Longitude">
+          <Field label={t("Longitude")}>
             <Input inputMode="decimal" value={longitude} onChange={editCoordinate(setLongitude)} placeholder="10.1800" />
           </Field>
         </div>
         <Button type="button" size="sm" variant="outline" icon="map-pin" onClick={locate} disabled={locating}>
-          {locating ? "Recherche de l’adresse…" : "Localiser automatiquement"}
+          {t(locating ? "Recherche de l’adresse…" : "Localiser automatiquement")}
         </Button>
-        {geoState && (
+        {t(geoState && (
           <p
             className={
               geoState.tone === "danger"
@@ -281,59 +285,59 @@ export function HotelForm({ hotel, onDone }: { hotel?: Hotel; onDone?: (hotel: H
                   : "text-[11px] text-muted"
             }
           >
-            {geoState.message}
+            {t(geoState.message)}
           </p>
-        )}
-        <p className="text-[10px] text-muted">Adresses : © OpenStreetMap contributors, service Nominatim.</p>
+        ))}
+        <p className="text-[10px] text-muted">{t("Adresses : © OpenStreetMap contributors, service Nominatim.")}</p>
       </FormSection>
 
       <FormSection
-        title="Rentabilité (estimation)"
-        hint="Coûts opérationnels moyens en TND, utilisés pour estimer la marge. Laissez vide si inconnus."
+        title={t("Rentabilité (estimation)")}
+        hint={t("Coûts opérationnels moyens en TND, utilisés pour estimer la marge. Laissez vide si inconnus.")}
       >
         <div className="grid grid-cols-3 gap-2">
-          <Field label="Coût / chambre occupée">
+          <Field label={t("Coût / chambre occupée")}>
             <Input type="number" min={0} value={variableCost} onChange={(event) => setVariableCost(event.target.value)} placeholder="0" />
           </Field>
-          <Field label="Ménage / séjour">
+          <Field label={t("Ménage / séjour")}>
             <Input type="number" min={0} value={housekeepingCost} onChange={(event) => setHousekeepingCost(event.target.value)} placeholder="0" />
           </Field>
-          <Field label="Fixes / mois">
+          <Field label={t("Fixes / mois")}>
             <Input type="number" min={0} value={fixedCost} onChange={(event) => setFixedCost(event.target.value)} placeholder="0" />
           </Field>
         </div>
       </FormSection>
 
-      <Field label="Description" hint="Affichée sur la fiche">
+      <Field label={t("Description")} hint={t("Affichée sur la fiche")}>
         <Textarea
           value={description}
           onChange={(event) => setDescription(event.target.value)}
           rows={3}
-          placeholder="Ambiance, points forts, situation…"
+          placeholder={t("Ambiance, points forts, situation…")}
         />
       </Field>
 
-      <Field label="Équipements" hint="Séparés par des virgules">
+      <Field label={t("Équipements")} hint={t("Séparés par des virgules")}>
         <Input
           value={amenities}
           onChange={(event) => setAmenities(event.target.value)}
-          placeholder="Wi-Fi, Spa, Piscine, Parking"
+          placeholder={t("Wi-Fi, Spa, Piscine, Parking")}
         />
       </Field>
 
       <div className="grid grid-cols-2 gap-3">
-        <Field label="Statut">
+        <Field label={t("Statut")}>
           <Select value={status} onChange={(event) => setStatus(event.target.value as HotelStatus)}>
-            <option value="active">Ouvert</option>
-            <option value="draft">Brouillon</option>
-            <option value="archived">Archivé</option>
+            <option value="active">{t("Ouvert")}</option>
+            <option value="draft">{t("Brouillon")}</option>
+            <option value="archived">{t("Archivé")}</option>
           </Select>
         </Field>
-        <Field label="Ambiance visuelle">
+        <Field label={t("Ambiance visuelle")}>
           <Select value={tone} onChange={(event) => setTone(event.target.value as HotelTone)}>
             {TONES.map((item) => (
               <option key={item.value} value={item.value}>
-                {item.label}
+                {t(item.label)}
               </option>
             ))}
           </Select>
@@ -341,7 +345,7 @@ export function HotelForm({ hotel, onDone }: { hotel?: Hotel; onDone?: (hotel: H
       </div>
 
       <Button type="submit" size="lg" className="w-full">
-        {hotel ? "Enregistrer" : "Créer l’hôtel"}
+        {t(hotel ? "Enregistrer" : "Créer l’hôtel")}
         <Icon name="arrow-right" size={16} />
       </Button>
     </form>

@@ -1,4 +1,7 @@
 "use client";
+import { t } from "@/lib/locale";
+import { useLanguage } from "@/components/language";
+
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -42,6 +45,7 @@ import { deleteHotel, saveHotel, useDatabase, useStoreReady } from "@/lib/store"
 import { weatherDemandSignal } from "@/lib/weather";
 
 export function HotelDetailView({ id }: { id: string }) {
+  useLanguage();
   const db = useDatabase();
   const ready = useStoreReady();
   const router = useRouter();
@@ -60,13 +64,13 @@ export function HotelDetailView({ id }: { id: string }) {
   if (!hotel) {
     return (
       <div>
-        <BackHeader href="/hotels" label="Hôtels" />
+        <BackHeader href="/hotels" label={t("Hôtels")} />
         <Card className="p-2">
           <EmptyState
             icon="building"
-            title="Hôtel introuvable"
-            description="Cet établissement n’existe plus sur cet appareil."
-            action={<LinkButton href="/hotels">Retour aux hôtels</LinkButton>}
+            title={t("Hôtel introuvable")}
+            description={t("Cet établissement n’existe plus sur cet appareil.")}
+            action={<LinkButton href="/hotels">{t("Retour aux hôtels")}</LinkButton>}
           />
         </Card>
       </div>
@@ -116,11 +120,9 @@ export function HotelDetailView({ id }: { id: string }) {
     <div className="animate-rise space-y-4 pb-6">
       <BackHeader
         href="/hotels"
-        label="Hôtels"
+        label={t("Hôtels")}
         action={
-          <Button size="sm" variant="outline" icon="edit" onClick={() => setEditOpen(true)}>
-            Modifier
-          </Button>
+          <Button size="sm" variant="outline" icon="edit" onClick={() => setEditOpen(true)}>{t("Modifier")}</Button>
         }
       />
 
@@ -129,11 +131,11 @@ export function HotelDetailView({ id }: { id: string }) {
           <h1 className="text-[23px] leading-tight font-semibold tracking-[-0.03em] text-ink">{hotel.name}</h1>
           <p className="mt-0.5 flex items-center gap-1 text-[11.5px] text-muted">
             <Icon name="map-pin" size={12} />
-            {hotel.address || `${hotel.city}, ${hotel.country}`}
+            {t(hotel.address || `${hotel.city}, ${hotel.country}`)}
           </p>
         </div>
         <Badge tone={hotel.status === "active" ? "success" : hotel.status === "draft" ? "warning" : "neutral"} dot>
-          {hotel.status === "active" ? "Ouvert" : hotel.status === "draft" ? "Brouillon" : "Archivé"}
+          {t(hotel.status === "active" ? "Ouvert" : hotel.status === "draft" ? "Brouillon" : "Archivé")}
         </Badge>
       </div>
 
@@ -145,10 +147,10 @@ export function HotelDetailView({ id }: { id: string }) {
               {Array.from({ length: hotel.stars }).map((_, index) => (
                 <Icon key={index} name="star" size={12} filled className="text-sun" />
               ))}
-              <span className="ml-1.5 text-[10.5px] text-white/70">Note {hotel.rating}/5</span>
+              <span className="ml-1.5 text-[10.5px] text-white/70">{t("Note ")}{t(hotel.rating)}/5</span>
             </div>
             <p className="mt-3 text-[10px] font-semibold tracking-[0.14em] uppercase opacity-65">
-              {typed ? "À partir de" : "Tarif public"}
+              {t(typed ? "À partir de" : "Tarif public")}
             </p>
             <p className="mt-0.5 text-[28px] leading-none font-semibold">
               {formatMoney(typed ? hotelFromPrice(hotel) : hotel.basePrice)}
@@ -156,11 +158,10 @@ export function HotelDetailView({ id }: { id: string }) {
             </p>
           </div>
           <div className="text-right">
-            <p className="text-[10px] uppercase opacity-60">Occupation</p>
+            <p className="text-[10px] uppercase opacity-60">{t("Occupation")}</p>
             <p className="text-[22px] font-semibold">{(tonight.occupancy * 100).toFixed(0)} %</p>
             <p className="text-[10px] opacity-70">
-              {tonight.sold} / {sellableTonight} chambres
-              {tonight.blocked > 0 ? ` · ${tonight.blocked} bloquée${tonight.blocked > 1 ? "s" : ""}` : ""}
+              {t(tonight.sold)} / {t(sellableTonight)}{t("chambres")}{t(tonight.blocked > 0 ? ` · ${tonight.blocked} bloquée${tonight.blocked > 1 ? "s" : ""}` : "")}
             </p>
           </div>
         </div>
@@ -168,17 +169,17 @@ export function HotelDetailView({ id }: { id: string }) {
 
       <div className="grid grid-cols-3 gap-2">
         <Card className="p-3">
-          <p className="text-[10px] text-muted">Revenu cumulé</p>
+          <p className="text-[10px] text-muted">{t("Revenu cumulé")}</p>
           <p className="mt-1 text-[14px] font-semibold text-ink">{formatMoney(stats.revenue)}</p>
         </Card>
         <Card className="p-3">
-          <p className="text-[10px] text-muted">Réservations</p>
-          <p className="mt-1 text-[14px] font-semibold text-ink">{stats.count}</p>
+          <p className="text-[10px] text-muted">{t("Réservations")}</p>
+          <p className="mt-1 text-[14px] font-semibold text-ink">{t(stats.count)}</p>
         </Card>
         <Card className="p-3">
-          <p className="text-[10px] text-muted">Libres ce soir</p>
+          <p className="text-[10px] text-muted">{t("Libres ce soir")}</p>
           <p className={cn("mt-1 text-[14px] font-semibold", stats.freeToday === 0 ? "text-red-600" : "text-ink")}>
-            {stats.freeToday}
+            {t(stats.freeToday)}
           </p>
         </Card>
       </div>
@@ -194,39 +195,37 @@ export function HotelDetailView({ id }: { id: string }) {
           <HotelWaitlist db={db} hotel={hotel} />
 
           <Card className="p-4">
-            <h2 className="text-[13px] font-semibold text-ink">À propos</h2>
+            <h2 className="text-[13px] font-semibold text-ink">{t("À propos")}</h2>
             <p className="mt-1.5 text-[12px] leading-relaxed text-muted">
-              {hotel.description || "Aucune description renseignée pour cet établissement."}
+              {t(hotel.description || "Aucune description renseignée pour cet établissement.")}
             </p>
-            {hotel.amenities.length > 0 && (
+            {t(hotel.amenities.length > 0 && (
               <div className="mt-3 flex flex-wrap gap-1.5">
                 {hotel.amenities.map((amenity) => (
                   <span key={amenity} className="rounded-full bg-canvas px-2.5 py-1 text-[10.5px] font-medium text-ink-soft">
-                    {amenity}
+                    {t(amenity)}
                   </span>
                 ))}
               </div>
-            )}
+            ))}
             <div className="mt-3 border-t border-line pt-2">
-              <InfoRow label="Capacité totale" value={`${hotel.roomsTotal} chambres`} icon="bed" />
-              <InfoRow label="Adresse" value={hotel.address || "—"} icon="map-pin" />
-              <InfoRow label="Pays" value={hotel.country} icon="globe" />
+              <InfoRow label={t("Capacité totale")} value={`${hotel.roomsTotal} chambres`} icon="bed" />
+              <InfoRow label={t("Adresse")} value={hotel.address || "—"} icon="map-pin" />
+              <InfoRow label={t("Pays")} value={hotel.country} icon="globe" />
             </div>
           </Card>
 
           <section>
             <div className="mb-2 flex items-center justify-between">
-              <h2 className="text-[13px] font-semibold text-ink">Séjours à venir</h2>
-              <Link href="/reservations" className="text-[11px] font-semibold text-brand-700">
-                Tout voir
-              </Link>
+              <h2 className="text-[13px] font-semibold text-ink">{t("Séjours à venir")}</h2>
+              <Link href="/reservations" className="text-[11px] font-semibold text-brand-700">{t("Tout voir")}</Link>
             </div>
             <div className="space-y-2">
-              {upcoming.length ? (
+              {t(upcoming.length ? (
                 upcoming.map((booking) => <BookingCard key={booking.id} booking={booking} db={db} compact />)
               ) : (
-                <Card className="p-4 text-center text-[11.5px] text-muted">Aucun séjour planifié.</Card>
-              )}
+                <Card className="p-4 text-center text-[11.5px] text-muted">{t("Aucun séjour planifié.")}</Card>
+              ))}
             </div>
           </section>
         </div>
@@ -238,18 +237,16 @@ export function HotelDetailView({ id }: { id: string }) {
           <HotelProfitability performance={performance} onEdit={() => setEditOpen(true)} />
 
           <Card className="p-4">
-            <h2 className="text-[13px] font-semibold text-ink">Gestion</h2>
+            <h2 className="text-[13px] font-semibold text-ink">{t("Gestion")}</h2>
             <div className="mt-3 space-y-2">
-              <Button variant="outline" icon="edit" className="w-full justify-start" onClick={() => setEditOpen(true)}>
-                Modifier les informations
-              </Button>
+              <Button variant="outline" icon="edit" className="w-full justify-start" onClick={() => setEditOpen(true)}>{t("Modifier les informations")}</Button>
               <Button
                 variant="outline"
                 icon={hotel.status === "active" ? "lock" : "check-circle"}
                 className="w-full justify-start"
                 onClick={toggleStatus}
               >
-                {hotel.status === "active" ? "Archiver l’hôtel" : "Réactiver l’hôtel"}
+                {t(hotel.status === "active" ? "Archiver l’hôtel" : "Réactiver l’hôtel")}
               </Button>
               <Button
                 variant="ghost"
@@ -260,26 +257,19 @@ export function HotelDetailView({ id }: { id: string }) {
                   toast(result.ok ? "Hôtel supprimé." : result.error, result.ok ? "success" : "danger");
                   if (result.ok) router.push("/hotels");
                 }}
-              >
-                Supprimer définitivement
-              </Button>
+              >{t("Supprimer définitivement")}</Button>
             </div>
-            <p className="mt-2 text-[10px] leading-relaxed text-muted">
-              Un hôtel avec des réservations ne peut pas être supprimé : archivez-le pour conserver l’historique.
-            </p>
+            <p className="mt-2 text-[10px] leading-relaxed text-muted">{t("Un hôtel avec des réservations ne peut pas être supprimé : archivez-le pour conserver l’historique.")}</p>
           </Card>
 
           <Card className="p-4">
-            <h2 className="text-[13px] font-semibold text-ink">Réservations liées</h2>
+            <h2 className="text-[13px] font-semibold text-ink">{t("Réservations liées")}</h2>
             <p className="mt-1 text-[11px] text-muted">
-              {stats.count} séjour(s) · {formatMoney(stats.revenue)} de volume
-            </p>
+              {t(stats.count)}{t(" séjour(s) · ")}{formatMoney(stats.revenue)}{t("de volume")}</p>
             <Link
               href={asRoute("/reservations")}
               className="mt-2 flex items-center justify-between rounded-xl bg-canvas px-3 py-2 text-[11.5px] font-semibold text-brand-700"
-            >
-              Ouvrir le registre
-              <Icon name="arrow-right" size={13} />
+            >{t("Ouvrir le registre")}<Icon name="arrow-right" size={13} />
             </Link>
           </Card>
         </div>
@@ -288,8 +278,8 @@ export function HotelDetailView({ id }: { id: string }) {
       <Sheet
         open={editOpen}
         onClose={() => setEditOpen(false)}
-        title="Modifier l’hôtel"
-        description="Les changements s’appliquent immédiatement aux nouvelles réservations."
+        title={t("Modifier l’hôtel")}
+        description={t("Les changements s’appliquent immédiatement aux nouvelles réservations.")}
         size="lg"
       >
         <HotelForm hotel={hotel} onDone={() => setEditOpen(false)} />

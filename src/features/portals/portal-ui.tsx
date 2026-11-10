@@ -176,7 +176,7 @@ export function PortalHero({
             {t(eyebrow)}
           </p>
           <h1 className="mt-1.5 text-[22px] leading-[1.15] font-semibold tracking-[-0.03em] sm:text-[27px]">
-            {title}
+            {t(title)}
           </h1>
           {t(
             subtitle && (
@@ -187,7 +187,7 @@ export function PortalHero({
           )}
           {children}
         </div>
-        {aside}
+        {t(aside)}
       </div>
     </Card>
   );
@@ -214,7 +214,7 @@ export function PortalHeader({
     <header className="flex items-start justify-between gap-3">
       <div className="min-w-0">
         <p className="text-[11px] font-semibold tracking-[0.14em] text-muted uppercase">
-          {eyebrow ? t(eyebrow) : date}
+          {t(eyebrow ? t(eyebrow) : date)}
         </p>
         <h1 className="mt-1 text-[25px] leading-tight font-semibold tracking-[-0.035em] text-ink sm:text-[30px]">
           {t(title)}
@@ -227,7 +227,7 @@ export function PortalHeader({
           ),
         )}
       </div>
-      {action && <div className="hidden shrink-0 sm:block">{action}</div>}
+      {t(action && <div className="hidden shrink-0 sm:block">{action}</div>)}
     </header>
   );
 }
