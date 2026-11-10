@@ -50,7 +50,7 @@ export async function getBadge(user: AuthUser, pilgrimId: string, reissue = fals
   const assignment = await findAssignment(pilgrimId, user.tenantId, "pilgrim");
   const departure = ctx.visibleDepartures.find(row => row.id === assignment?.departureId);
   if (!assignment || !departure || !pilgrim || pilgrim.tenantId !== user.tenantId ||
-      !accountRoles(pilgrim).has("pilgrim") || (accountRoles(user).has("pilgrim") && user.id !== pilgrimId))
+      (isPilgrim && user.id !== pilgrimId))
     throw new PortalError("Badge introuvable.", 404);
   const dossier = (await listDossiers(user.tenantId)).find(row => row.id === assignment.targetId);
   if (!dossier || !["confirmed", "travelling", "completed"].includes(dossier.status) ||
@@ -111,7 +111,7 @@ export async function verifyBadge(user: AuthUser, token: string) {
   const assignment = await findAssignment(badge._id, user.tenantId, "pilgrim");
   const account = await getUserById(badge._id);
   const dossier = (await listDossiers(user.tenantId)).find(row => row.id === badge.dossierId);
-  if (!account || !accountRoles(account).has("pilgrim") || assignment?.departureId !== badge.departureId || assignment?.targetId !== badge.dossierId ||
+  if (!account || assignment?.departureId !== badge.departureId || assignment?.targetId !== badge.dossierId ||
       !dossier || !["confirmed", "travelling", "completed"].includes(dossier.status))
     throw new PortalError("Le dossier associé n’est plus actif.", 409);
   return { valid: true, name: badge.name, reference: badge.reference };

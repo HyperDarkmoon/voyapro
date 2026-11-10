@@ -34,7 +34,7 @@ export async function rooms(user: AuthUser): Promise<RoomSummary[]> {
     for (const member of members) {
       if (member.departureId !== departure.id || !isDossierActive(dossiers.get(member.targetId)) ||
           (isPilgrim && member.userId !== user.id)) continue;
-      const account = users.find(row => row.id === member.userId && accountRoles(row).has("pilgrim"));
+      const account = users.find(row => row.id === member.userId);
       if (!account) continue;
       const roomId = departure.id + "." + member.userId;
       if (seen.has(roomId)) continue;
@@ -79,7 +79,7 @@ export async function roomAccess(user: AuthUser, roomId: string, write = false) 
     const account = await getUserById(memberId);
     const dossiers = new Map((await listDossiers(user.tenantId)).map(row => [row.id, row]));
     if (!member || member.departureId !== departureId || !account || account.tenantId !== user.tenantId ||
-        !accountRoles(account).has("pilgrim") || !isDossierActive(dossiers.get(member.targetId)))
+        !isDossierActive(dossiers.get(member.targetId)))
       throw new PortalError("Salon inaccessible.", 403);
   }
   return chatCollections();
