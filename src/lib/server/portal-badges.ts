@@ -43,7 +43,9 @@ async function records() {
 }
 
 export async function getBadge(user: AuthUser, pilgrimId: string, reissue = false) {
-  const ctx = await portalContext(user);
+  const roles = accountRoles(user);
+  const isPilgrim = roles.has("pilgrim") && !roles.has("admin") && !roles.has("guide");
+  const ctx = await portalContext(user, isPilgrim ? "pilgrim" : user.role);
   const pilgrim = await getUserById(pilgrimId);
   const assignment = await findAssignment(pilgrimId, user.tenantId, "pilgrim");
   const departure = ctx.visibleDepartures.find(row => row.id === assignment?.departureId);
@@ -99,7 +101,9 @@ export async function verifyBadge(user: AuthUser, token: string) {
   const { payload } = await jwtVerify(token, createPublicKey(await privateKey()), { algorithms: ["ES256"], issuer }).catch(() => {
     throw new PortalError("Signature invalide ou badge expiré.");
   });
-  const ctx = await portalContext(user);
+  const roles = accountRoles(user);
+  const isPilgrim = roles.has("pilgrim") && !roles.has("admin") && !roles.has("guide");
+  const ctx = await portalContext(user, isPilgrim ? "pilgrim" : user.role);
   if (payload.tenantId !== user.tenantId || !ctx.visibleDepartures.some(row => row.id === payload.departureId && row.status !== "cancelled"))
     throw new PortalError("Badge hors de vos départs.", 403);
   const badge = await (await records()).findOne({ tenantId: user.tenantId, id: String(payload.badgeId), revoked: { $ne: true } });
