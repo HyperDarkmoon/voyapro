@@ -1,9 +1,14 @@
-import english from "./locales/en.json";
+import baseEnglish from "./locales/en.json";
+import portalEnglish from "./locales/portals.en.json";
 export type Language = "fr" | "en";
 let language: Language = "fr";
 const listeners = new Set<() => void>();
 export const LANGUAGE_KEY = "voyapro.language";
-const patterns = Object.entries(english as Record<string, string>)
+const english: Record<string, string> = {
+  ...(baseEnglish as Record<string, string>),
+  ...(portalEnglish as Record<string, string>),
+};
+const patterns = Object.entries(english)
   .filter(([key]) => /\{\d+\}/.test(key))
   .sort(([a], [b]) => b.length - a.length)
   .map(([key, translation]) => ({
