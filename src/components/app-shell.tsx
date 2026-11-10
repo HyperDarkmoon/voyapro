@@ -198,9 +198,15 @@ const PORTAL_NAV: Record<
       },
       {
         href: asRoute("/client/reserve"),
-        label: "Réserver",
-        icon: "calendar",
-        description: "Hôtel et séjour",
+        label: "Hôtels",
+        icon: "building",
+        description: "Réserver un séjour",
+      },
+      {
+        href: asRoute("/client/umrah"),
+        label: "Omra",
+        icon: "moon",
+        description: "Demander une Omra",
       },
     ],
   },

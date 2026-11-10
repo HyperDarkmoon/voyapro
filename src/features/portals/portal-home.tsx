@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { useAuth } from "@/components/auth-provider";
 import { AvatarUploader } from "@/components/avatar-uploader";
 import { ClientReserve } from "./client-reserve";
+import { ClientUmrah } from "./client-umrah";
 import { useLanguage } from "@/components/language";
 import { t } from "@/lib/locale";
 import {
@@ -1047,13 +1048,6 @@ function ClientHome({
   refresh: () => void;
 }) {
   useLanguage();
-  const [umrahOpen, setUmrahOpen] = useState(false);
-  const [umrahDeparture, setUmrahDeparture] = useState("");
-  const [umrahName, setUmrahName] = useState(user.name);
-  const [umrahPassport, setUmrahPassport] = useState("");
-  const [umrahContact, setUmrahContact] = useState("");
-  const [umrahBusy, setUmrahBusy] = useState(false);
-  const toast = useToast();
   const trips = data?.trips ?? [];
   const due = trips.reduce((sum, row) => sum + Math.max(0, row.total - row.paid), 0);
   const paid = trips.reduce((sum, row) => sum + row.paid, 0);
@@ -1149,71 +1143,14 @@ function ClientHome({
         />
       </div>
 
-      <Card className="space-y-3 p-5">
+      <Card className="p-5">
         <div className="flex items-center justify-between gap-3">
           <div>
             <p className="text-[13px] font-semibold text-ink">{t("Omra")}</p>
-            <p className="mt-0.5 text-[11px] text-muted">
-              {t("Demandez votre inscription à un départ Omra. Une fois approuvée, votre espace pèlerin s’ouvre.")}
-            </p>
+            <p className="mt-0.5 text-[11px] text-muted">{t("Demandez votre inscription à un départ Omra.")}</p>
           </div>
-          <Button size="sm" icon="plus" onClick={() => setUmrahOpen((value) => !value)}>
-            {t("Demander une Omra")}
-          </Button>
+          <LinkButton href="/client/umrah" size="sm" icon="plus">{t("Demander une Omra")}</LinkButton>
         </div>
-        {umrahOpen && (
-          <form
-            className="space-y-3"
-            onSubmit={async (event) => {
-              event.preventDefault();
-              setUmrahBusy(true);
-              try {
-                await portalRequest("/api/portals/umrah-request", "POST", {
-                  departureId: umrahDeparture,
-                  fullName: umrahName,
-                  passportNumber: umrahPassport,
-                  emergencyContact: umrahContact,
-                });
-                toast(t("Demande envoyée."), "success");
-                setUmrahOpen(false);
-                refresh();
-              } catch (error) {
-                toast(error instanceof Error ? error.message : t("Modification impossible."), "danger");
-              } finally {
-                setUmrahBusy(false);
-              }
-            }}
-          >
-            <Field label={t("Départ")} htmlFor="umrah-departure">
-              <select
-                id="umrah-departure"
-                value={umrahDeparture}
-                onChange={(event) => setUmrahDeparture(event.target.value)}
-                className="h-10 w-full rounded-xl border border-line bg-white px-3 text-[13px]"
-                required
-              >
-                <option value="">{t("Choisir un départ")}</option>
-                {(data?.umrahDepartures ?? []).map((departure) => (
-                  <option key={departure.id} value={departure.id}>
-                    {departure.reference} · {departure.packageName} · {formatDate(departure.departureDate)}
-                  </option>
-                ))}
-              </select>
-            </Field>
-            <Field label={t("Nom complet")} htmlFor="umrah-name">
-              <Input id="umrah-name" value={umrahName} onChange={(event) => setUmrahName(event.target.value)} required />
-            </Field>
-            <Field label={t("Passeport")} htmlFor="umrah-passport">
-              <Input id="umrah-passport" value={umrahPassport} onChange={(event) => setUmrahPassport(event.target.value)} required />
-            </Field>
-            <Field label={t("Contact d’urgence")} htmlFor="umrah-contact">
-              <Input id="umrah-contact" value={umrahContact} onChange={(event) => setUmrahContact(event.target.value)} />
-            </Field>
-            <Button type="submit" disabled={umrahBusy} size="sm" icon="check">
-              {umrahBusy ? t("Mise à jour…") : t("Envoyer la demande")}
-            </Button>
-          </form>
-        )}
       </Card>
 
       <Section
@@ -2185,6 +2122,7 @@ function PortalContent({
               refresh={refresh}
             />
           )}
+          {section === "umrah" && <ClientUmrah data={data} refresh={refresh} />}
           {section === "reserve" && <ClientReserve data={data} refresh={refresh} />}
           {section === "trips" && (
             <ClientTrip
