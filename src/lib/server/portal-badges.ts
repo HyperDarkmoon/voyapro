@@ -9,6 +9,8 @@ import { readDatabase } from "./repository";
 import { getUserById } from "./auth/users";
 
 const issuer = "voyapro-umrah";
+/** Pilgrims keep their badge after the trip: it only ends through revocation. */
+const BADGE_EXPIRY = "9999-12-31T23:59:59.000Z";
 async function privateKey() {
   const pem = process.env.UMRAH_BADGE_PRIVATE_KEY?.replace(/\\n/g, "\n");
   if (pem) return createPrivateKey(pem);
@@ -54,8 +56,7 @@ export async function getBadge(user: AuthUser, pilgrimId: string, reissue = fals
   if (!dossier || !["confirmed", "travelling", "completed"].includes(dossier.status) ||
       departure.status === "cancelled")
     throw new PortalError("Le dossier doit être confirmé pour obtenir le badge.", 409);
-  const expires = Math.floor(Date.parse(departure.returnDate + "T23:59:59Z") / 1000) + 86400;
-  if (expires <= Date.now() / 1000) throw new PortalError("Ce départ est terminé.", 409);
+  const expires = Math.floor(Date.parse(BADGE_EXPIRY) / 1000);
   const collection = await records();
   const filter = { _id: pilgrimId, tenantId: user.tenantId };
   const current = await collection.findOne(filter);
