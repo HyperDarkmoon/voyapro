@@ -693,7 +693,7 @@ export function Avatar({
   className,
 }: {
   name: string;
-  photo?: number;
+  photo?: number | string;
   size?: "sm" | "md" | "lg";
   tone?: number;
   className?: string;
@@ -706,7 +706,12 @@ export function Avatar({
     .map((part) => part[0])
     .join("")
     .toUpperCase();
-  const portrait = photo && [1, 2, 3, 4].includes(photo) ? `/images/demo-avatars/${photo}.webp` : undefined;
+  const portrait =
+    typeof photo === "string"
+      ? photo
+      : photo && [1, 2, 3, 4].includes(photo)
+        ? `/images/demo-avatars/${photo}.webp`
+        : undefined;
   const palettes = [
     "bg-brand-100 text-brand-800",
     "bg-amber-100 text-amber-800",

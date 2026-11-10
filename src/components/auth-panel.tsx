@@ -4,9 +4,9 @@ import { useLanguage } from "@/components/language";
 
 import { useState } from "react";
 import { useAuth } from "@/components/auth-provider";
+import { AvatarUploader } from "@/components/avatar-uploader";
 import { Icon } from "@/components/icons";
 import {
-  Avatar,
   Badge,
   Button,
   Card,
@@ -77,7 +77,9 @@ export function AuthPanel() {
         ) : user ? (
           <>
             <div className="mt-3 flex items-center gap-3 rounded-xl bg-canvas p-3">
-              <Avatar name={user.name} tone={0} size="md" />
+              <AvatarUploader user={user} size="md" />
+            </div>
+            <div className="mt-3 rounded-xl bg-canvas p-3">
               <div className="min-w-0 flex-1">
                 <p className="truncate text-[12.5px] font-semibold text-ink">
                   {user.name}

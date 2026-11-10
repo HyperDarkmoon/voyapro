@@ -10,7 +10,7 @@ export interface UserDocument {
   name: string;
   email: string;
   passwordHash: string;
-  avatar?: number;
+  avatar?: number | string;
   role: AuthRole;
   tenantId: string;
   createdAt: string;
@@ -173,11 +173,35 @@ export async function verifyPassword(password: string, stored: string): Promise<
   }
 }
 
+export async function updateUserAvatar(
+  userId: string,
+  tenantId: string,
+  image: string | null,
+): Promise<AuthUser | null> {
+  await ensureUserIndexes();
+  const db = await getDb();
+  const users = db.collection<UserDocument>("users");
+  const update = (image ? { $set: { avatar: image } } : { $unset: { avatar: 1 } }) as unknown as Parameters<typeof users.findOneAndUpdate>[1];
+  const result = await users.findOneAndUpdate(
+    { _id: userId, tenantId },
+    update,
+    { returnDocument: "after" },
+  );
+  return result ? toPublicUser(result) : null;
+}
+
 function toPublicUser(user: UserDocument): AuthUser {
   return {
     id: user._id,
     name: user.name,
-    avatar: user.avatar && [1, 2, 3, 4].includes(user.avatar) ? user.avatar : undefined,
+    avatar:
+      typeof user.avatar === "string"
+        ? (user.avatar.startsWith("data:image/") && user.avatar.length <= 500000
+            ? user.avatar
+            : undefined)
+        : user.avatar && [1, 2, 3, 4].includes(user.avatar)
+          ? user.avatar
+          : undefined,
     email: user.email,
     role: user.role,
     tenantId: user.tenantId ?? DEFAULT_TENANT_ID,
