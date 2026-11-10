@@ -23,69 +23,218 @@ interface NavItem {
   description?: string;
 }
 
-const MAIN_NAV: NavItem[] = [
-  { href: "/", label: "Accueil", icon: "home", description: "Vue d’ensemble" },
+interface NavSection {
+  label: string;
+  items: NavItem[];
+}
+
+const WORKSPACE_NAV: NavSection[] = [
   {
-    href: "/reservations",
-    label: "Réservations",
-    icon: "calendar",
-    description: "Séjours & options",
+    label: "Pilotage",
+    items: [
+      { href: "/", label: "Accueil", icon: "home", description: "Vue d’ensemble" },
+      {
+        href: "/reservations",
+        label: "Réservations",
+        icon: "calendar",
+        description: "Séjours & options",
+      },
+      {
+        href: "/hotels",
+        label: "Hôtels",
+        icon: "building",
+        description: "Tarifs & disponibilités",
+      },
+      {
+        href: "/clients",
+        label: "Clients",
+        icon: "users",
+        description: "Fiches & historique",
+      },
+    ],
   },
   {
-    href: "/hotels",
-    label: "Hôtels",
-    icon: "building",
-    description: "Tarifs & disponibilités",
+    label: "Business",
+    items: [
+      {
+        href: "/agencies",
+        label: "Agences",
+        icon: "compass",
+        description: "Partenaires B2B",
+      },
+      {
+        href: "/finance",
+        label: "Finances",
+        icon: "wallet",
+        description: "Paiements & factures",
+      },
+      {
+        href: "/umrah",
+        label: "Omra",
+        icon: "moon",
+        description: "Préparation & rites",
+      },
+    ],
   },
   {
-    href: "/clients",
-    label: "Clients",
-    icon: "users",
-    description: "Fiches & historique",
-  },
-  {
-    href: "/agencies",
-    label: "Agences",
-    icon: "compass",
-    description: "Partenaires B2B",
-  },
-  {
-    href: "/finance",
-    label: "Finances",
-    icon: "wallet",
-    description: "Paiements & factures",
-  },
-  {
-    href: "/umrah",
-    label: "Omra",
-    icon: "moon",
-    description: "Préparation & rites",
-  },
-  {
-    href: "/assistant",
-    label: "Copilote IA",
-    icon: "sparkles",
-    description: "Analyses & prévisions",
-  },
-  {
-    href: "/settings",
-    label: "Réglages",
-    icon: "settings",
-    description: "PWA & données",
+    label: "Outils",
+    items: [
+      {
+        href: "/assistant",
+        label: "Copilote IA",
+        icon: "sparkles",
+        description: "Analyses & prévisions",
+      },
+      {
+        href: "/settings",
+        label: "Réglages",
+        icon: "settings",
+        description: "PWA & données",
+      },
+    ],
   },
 ];
 
-const PORTAL_NAV: NavItem[] = [
-  { href: asRoute("/guide"), label: "Accompagnateur", icon: "compass" },
-  { href: asRoute("/pilgrim"), label: "Mon Omra", icon: "moon" },
-  { href: asRoute("/client"), label: "Mes voyages", icon: "calendar" },
-  { href: asRoute("/business"), label: "Espace partenaire", icon: "building" },
-  { href: asRoute("/settings/portals"), label: "Départs et affectations", icon: "compass" },
-  { href: asRoute("/settings/accounts"), label: "Comptes et rôles", icon: "users" },
-];
+const ADMIN_NAV: NavSection = {
+  label: "Administration",
+  items: [
+    {
+      href: asRoute("/settings/portals"),
+      label: "Portails & affectations",
+      icon: "compass",
+      description: "Départs et rôles",
+    },
+    {
+      href: asRoute("/settings/accounts"),
+      label: "Comptes & rôles",
+      icon: "users",
+      description: "Accès et permissions",
+    },
+  ],
+};
+
+const PORTAL_NAV: Record<
+  "guide" | "pilgrim" | "client" | "partnerships",
+  NavSection
+> = {
+  guide: {
+    label: "Accompagnement",
+    items: [
+      {
+        href: asRoute("/guide"),
+        label: "Tableau de bord",
+        icon: "home",
+        description: "Vos groupes",
+      },
+      {
+        href: asRoute("/guide/chat"),
+        label: "Messages",
+        icon: "send",
+        description: "Pèlerins et groupe",
+      },
+      {
+        href: asRoute("/guide/verify"),
+        label: "Badges",
+        icon: "shield",
+        description: "Vérifier un QR",
+      },
+    ],
+  },
+  pilgrim: {
+    label: "Mon Omra",
+    items: [
+      {
+        href: asRoute("/pilgrim"),
+        label: "Tableau de bord",
+        icon: "home",
+        description: "Votre voyage",
+      },
+      {
+        href: asRoute("/pilgrim/checklist"),
+        label: "Checklist",
+        icon: "check-circle",
+        description: "Votre préparation",
+      },
+      {
+        href: asRoute("/pilgrim/badge"),
+        label: "Badge",
+        icon: "shield",
+        description: "QR code signé",
+      },
+      {
+        href: asRoute("/pilgrim/guide"),
+        label: "Accompagnateur",
+        icon: "compass",
+        description: "Votre contact",
+      },
+      {
+        href: asRoute("/pilgrim/chat"),
+        label: "Messages",
+        icon: "send",
+        description: "Groupe et guide",
+      },
+      {
+        href: asRoute("/pilgrim/profile"),
+        label: "Profil",
+        icon: "user",
+        description: "Vos informations",
+      },
+    ],
+  },
+  client: {
+    label: "Mes voyages",
+    items: [
+      {
+        href: asRoute("/client"),
+        label: "Tableau de bord",
+        icon: "home",
+        description: "Vos séjours",
+      },
+      {
+        href: asRoute("/client/profile"),
+        label: "Profil",
+        icon: "user",
+        description: "Vos informations",
+      },
+    ],
+  },
+  partnerships: {
+    label: "Espace partenaire",
+    items: [
+      {
+        href: asRoute("/business"),
+        label: "Tableau de bord",
+        icon: "home",
+        description: "Votre agence",
+      },
+      {
+        href: asRoute("/business/commissions"),
+        label: "Commissions",
+        icon: "coins",
+        description: "Relevés et règlements",
+      },
+    ],
+  },
+};
+
+function navSections(role?: AuthRole): NavSection[] {
+  if (
+    role === "guide" ||
+    role === "pilgrim" ||
+    role === "client" ||
+    role === "partnerships"
+  )
+    return [PORTAL_NAV[role]];
+  const sections = WORKSPACE_NAV.map((section) => ({
+    ...section,
+    items: section.items.filter((item) => canAccessPage(role, item.href)),
+  })).filter((section) => section.items.length > 0);
+  if (role === "admin") sections.push(ADMIN_NAV);
+  return sections;
+}
 
 function navForRole(role?: AuthRole) {
-  return [...MAIN_NAV, ...PORTAL_NAV].filter(item => canAccessPage(role, item.href));
+  return navSections(role).flatMap((section) => section.items);
 }
 
 function isActive(pathname: string, href: string): boolean {
@@ -305,7 +454,17 @@ function Sidebar({
   const displayRole = user
     ? AUTH_ROLE_LABELS[user.role]
     : "Mode local · sans compte";
-  const accountHref = user ? (canAccessPage(user.role, "/settings") ? "/settings" : roleHome(user.role)) : "/login";
+  const accountHref = !user
+    ? "/login"
+    : user.role === "pilgrim"
+      ? "/pilgrim/profile"
+      : user.role === "client"
+        ? "/client/profile"
+        : canAccessPage(user.role, "/settings")
+          ? "/settings"
+          : roleHome(user.role);
+  const homeHref = user ? roleHome(user.role) : "/";
+  const sections = navSections(user?.role);
   const toggleLabel = collapsed
     ? "Développer le panneau"
     : "Réduire le panneau";
@@ -324,7 +483,7 @@ function Sidebar({
         )}
       >
         <Link
-          href="/"
+          href={asRoute(homeHref)}
           aria-label={t("VoyaPro — Accueil")}
           className={cn(collapsed && "mx-auto")}
         >
@@ -348,45 +507,32 @@ function Sidebar({
         </button>
       </div>
 
-      {collapsed ? (
-        <div className="mt-6 h-px bg-line/80" />
-      ) : (
-        <div className="mt-7 px-3 text-[10px] font-semibold tracking-[0.16em] text-muted uppercase">
-          {t("Pilotage")}
+      {sections.map((section, index) => (
+        <div key={section.label}>
+          {collapsed ? (
+            <div className={cn("h-px bg-line/80", index === 0 ? "mt-6" : "mt-5")} />
+          ) : (
+            <div
+              className={cn(
+                "px-3 text-[10px] font-semibold tracking-[0.16em] text-muted uppercase",
+                index === 0 ? "mt-7" : "mt-5",
+              )}
+            >
+              {t(section.label)}
+            </div>
+          )}
+          <nav className={cn("space-y-0.5", collapsed ? "mt-3" : "mt-2")}>
+            {section.items.map((item) => (
+              <NavLink
+                key={item.href}
+                item={item}
+                pathname={pathname}
+                collapsed={collapsed}
+              />
+            ))}
+          </nav>
         </div>
-      )}
-      <nav className={cn("space-y-0.5", collapsed ? "mt-3" : "mt-2")}>
-        {navForRole(user?.role).filter((item) =>
-          !["/agencies", "/finance", "/umrah", "/assistant", "/settings"].includes(item.href),
-        ).map((item) => (
-          <NavLink
-            key={item.href}
-            item={item}
-            pathname={pathname}
-            collapsed={collapsed}
-          />
-        ))}
-      </nav>
-
-      {collapsed ? (
-        <div className="mt-5 h-px bg-line/80" />
-      ) : (
-        <div className="mt-5 px-3 text-[10px] font-semibold tracking-[0.16em] text-muted uppercase">
-          {t("Business")}
-        </div>
-      )}
-      <nav className={cn("space-y-0.5", collapsed ? "mt-3" : "mt-2")}>
-        {navForRole(user?.role).filter((item) =>
-          ["/agencies", "/finance", "/umrah"].includes(item.href),
-        ).map((item) => (
-          <NavLink
-            key={item.href}
-            item={item}
-            pathname={pathname}
-            collapsed={collapsed}
-          />
-        ))}
-      </nav>
+      ))}
 
       {!collapsed && canAccessPage(user?.role, "/assistant") && (
         <div className="mt-5 rounded-2xl bg-gradient-to-br from-brand-800 to-brand-950 p-3.5 text-white">
@@ -448,7 +594,13 @@ function Sidebar({
             {t(
               !collapsed && (
                 <Icon
-                  name={user ? "settings" : "logout"}
+                  name={
+                    user
+                      ? user.role === "pilgrim" || user.role === "client"
+                        ? "user"
+                        : "settings"
+                      : "logout"
+                  }
                   size={15}
                   className="text-muted"
                 />
@@ -460,7 +612,6 @@ function Sidebar({
         {!collapsed && (
           <div className="flex items-center justify-between px-2">
             <SyncChip />
-            <LanguageSwitcher />
             <span className="text-[9.5px] text-muted">
               {t("v0.3 · comptes")}
             </span>
@@ -482,7 +633,11 @@ function MobileHeader({
   return (
     <header className="app-header glass no-print safe-top sticky top-0 z-30 border-b border-line/70">
       <div className="flex h-14 items-center justify-between gap-3 px-4">
-        <Link href="/" aria-label={t("VoyaPro — Accueil")} className="lg:hidden">
+        <Link
+          href={asRoute(user ? roleHome(user.role) : "/")}
+          aria-label={t("VoyaPro — Accueil")}
+          className="lg:hidden"
+        >
           <Logo />
         </Link>
         <div className="ml-auto flex items-center gap-2">
@@ -521,13 +676,20 @@ function BottomNav({
 }) {
   useLanguage();
   const moreActive = nav.slice(4).some((item) => isActive(pathname, item.href));
+  const visible = nav.slice(0, 4);
+  const hasMore = nav.length > 4;
   return (
     <nav
       aria-label={t("Navigation principale")}
       className="no-print safe-bottom glass fixed inset-x-0 bottom-0 z-30 border-t border-line/80 lg:hidden"
     >
-      <div className="grid grid-cols-5 gap-0.5 px-2 pt-1.5">
-        {nav.slice(0, 4).map((item) => {
+      <div
+        className="grid gap-0.5 px-2 pt-1.5"
+        style={{
+          gridTemplateColumns: `repeat(${visible.length + (hasMore ? 1 : 0)}, minmax(0, 1fr))`,
+        }}
+      >
+        {visible.map((item) => {
           const active = isActive(pathname, item.href);
           return (
             <Link
@@ -564,6 +726,7 @@ function BottomNav({
           className={cn(
             "flex flex-col items-center gap-0.5 rounded-xl py-1.5 transition",
             moreActive ? "text-brand-700" : "text-muted",
+            !hasMore && "hidden",
           )}
         >
           <span
@@ -598,7 +761,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   );
   const [moreOpen, setMoreOpen] = useState(false);
   const { user, loading: authLoading } = useAuth();
-  const accountHref = user ? (canAccessPage(user.role, "/settings") ? "/settings" : roleHome(user.role)) : "/login";
+  const accountHref = !user
+    ? "/login"
+    : user.role === "pilgrim"
+      ? "/pilgrim/profile"
+      : user.role === "client"
+        ? "/client/profile"
+        : canAccessPage(user.role, "/settings")
+          ? "/settings"
+          : roleHome(user.role);
   const accountLabel = user ? "Compte" : "Connexion";
   const sidebarCollapsed = useSyncExternalStore(
     subscribeSidebar,
@@ -695,7 +866,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             onClick={() => setMoreOpen(false)}
             className="inline-flex h-8 shrink-0 items-center gap-1 rounded-lg bg-white px-2.5 text-[11px] font-semibold text-brand-700 ring-1 ring-line"
           >
-            <Icon name={user ? "settings" : "shield"} size={12} />
+            <Icon
+              name={
+                user
+                  ? user.role === "pilgrim" || user.role === "client"
+                    ? "user"
+                    : "settings"
+                  : "shield"
+              }
+              size={12}
+            />
             {t(accountLabel)}
           </Link>
         </div>

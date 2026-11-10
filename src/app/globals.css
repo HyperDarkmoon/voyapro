@@ -124,6 +124,18 @@
     backdrop-filter: blur(18px) saturate(1.4);
   }
 
+  .chat-canvas {
+    background-color: #f5f7f3;
+    background-image:
+      radial-gradient(circle at 18% 12%, rgb(10 128 108 / 0.06), transparent 32%),
+      radial-gradient(circle at 86% 88%, rgb(242 169 59 / 0.08), transparent 34%),
+      radial-gradient(rgb(11 31 42 / 0.045) 0.7px, transparent 0.7px);
+    background-size:
+      100% 100%,
+      100% 100%,
+      18px 18px;
+  }
+
   .cover-sea {
     background:
       radial-gradient(120% 90% at 85% 10%, #6fd8c1 0%, transparent 55%),

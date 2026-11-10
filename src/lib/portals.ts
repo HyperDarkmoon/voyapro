@@ -37,6 +37,10 @@ export interface RoomSummary {
   label: string;
   kind: "group" | "direct";
   unread: boolean;
+  unreadCount?: number;
+  lastMessage?: string;
+  lastAt?: string;
+  lastAuthor?: string;
 }
 
 export interface ChatMessage {
