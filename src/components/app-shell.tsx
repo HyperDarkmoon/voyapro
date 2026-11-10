@@ -1,5 +1,6 @@
 "use client";
 import { LanguageSwitcher } from "./language";
+import { NotificationBell } from "./notification-bell";
 import { t } from "@/lib/locale";
 import { useLanguage } from "@/components/language";
 
@@ -661,6 +662,7 @@ function MobileHeader({
             <SyncChip />
           </span>
           <LanguageSwitcher />
+          <NotificationBell />
           <button
             type="button"
             onClick={onOpenMore}

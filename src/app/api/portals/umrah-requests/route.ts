@@ -44,6 +44,8 @@ export function PATCH(_request: Request) {
         { _id: input.id, tenantId: user.tenantId },
         { $set: { status: "rejected", rejectionReason: input.reason ?? "", reviewedBy: user.id, reviewedAt: new Date().toISOString() } },
       );
+      const { notify } = await import("@/lib/server/notifications");
+      await notify({ tenantId: user.tenantId, userId: requestDoc.userId, type: "umrah_rejected", title: "Demande Omra refusée", body: input.reason ?? "", link: "/client/umrah" });
       return { ok: true };
     }
 
@@ -90,6 +92,9 @@ export function PATCH(_request: Request) {
       { _id: input.id, tenantId: user.tenantId },
       { $set: { status: "approved", dossierId, reviewedBy: user.id, reviewedAt: new Date().toISOString() } },
     );
+
+    const { notify: notifyApproved } = await import("@/lib/server/notifications");
+    await notifyApproved({ tenantId: user.tenantId, userId: requestDoc.userId, type: "umrah_approved", title: "Demande Omra approuvée", body: "Votre espace pèlerin est ouvert.", link: "/pilgrim" });
 
     return { ok: true, dossierId };
   });

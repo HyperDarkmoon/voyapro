@@ -53,6 +53,11 @@ export function POST(_request: Request) {
       createdAt: new Date().toISOString(),
     };
     await db.collection<{ _id: string; [key: string]: unknown }>("umrah_registration_requests").insertOne({ ...record, _id: record.id });
+
+    const admins = await db.collection<{ _id: string; [key: string]: unknown }>("users").find({ tenantId: user.tenantId, role: { $in: ["admin", "operations"] } }).toArray();
+    const { notify } = await import("@/lib/server/notifications");
+    await Promise.allSettled(admins.map((admin) => notify({ tenantId: user.tenantId, userId: admin._id, type: "umrah_request", title: "Nouvelle demande Omra", body: record.traveller.fullName, link: "/settings/portals" })));
+
     return { request: record };
   });
 }
