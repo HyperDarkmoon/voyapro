@@ -64,14 +64,16 @@ export function AuthForm({ mode }: { mode: Mode }) {
       <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_20%_10%,rgba(10,102,89,0.13),transparent_38%),radial-gradient(circle_at_85%_90%,rgba(244,183,64,0.16),transparent_36%)]" />
 
       <div className="relative w-full max-w-[420px] animate-rise">
-        <Link
-          href="/"
-          className="inline-flex"
-          aria-label={t("VoyaPro — Accueil")}
-        >
-          <Logo />
+        <div className="flex items-center justify-between gap-3">
+          <Link
+            href="/"
+            className="inline-flex"
+            aria-label={t("VoyaPro — Accueil")}
+          >
+            <Logo />
+          </Link>
           <LanguageSwitcher />
-        </Link>
+        </div>
 
         <Card className="mt-6 p-6 shadow-[0_24px_70px_-40px_rgba(10,102,89,0.45)]">
           <Badge tone="brand">
