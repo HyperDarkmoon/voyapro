@@ -13,7 +13,7 @@ export function GET() {
       .limit(50)
       .toArray();
     return {
-      notifications: rows.map(({ _id, tenantId, ...rest }) => rest),
+      notifications: rows.map(({ _id, tenantId, ...rest }) => ({ ...rest, id: _id })),
       unread: rows.filter((row) => !row.read).length,
     };
   });

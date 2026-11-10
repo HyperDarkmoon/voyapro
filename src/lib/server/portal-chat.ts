@@ -1,5 +1,5 @@
 import "server-only";
-import type { AuthUser } from "@/lib/auth";
+import type { AuthRole, AuthUser } from "@/lib/auth";
 import type { ChatMessage, RoomSummary } from "@/lib/portals";
 import { getDb } from "./mongo";
 import { portalContext, PortalError, findAssignment, withoutInternal } from "./portal-data";
@@ -16,23 +16,25 @@ async function chatCollections() {
 }
 
 export async function rooms(user: AuthUser): Promise<RoomSummary[]> {
-  const ctx = await portalContext(user);
+  const isPilgrim = (user.roles ?? [user.role]).includes("pilgrim");
+  const ctx = await portalContext(user, isPilgrim ? "pilgrim" : user.role);
   const departures = ctx.visibleDepartures;
   if (!departures.length) return [];
-  const database = await readDatabase(user.tenantId);
-  const dossierIds = new Set((database.umrahRegistrations ?? []).filter(row => row.status !== "cancelled").map(row => row.id));
+  const db = await getDb();
+  const regs = await db.collection<{ id: string; status: string }>("umrah_registrations").find({ tenantId: user.tenantId }).toArray();
+  const dossierIds = new Set(regs.filter(row => row.status !== "cancelled").map(row => row.id));
   const users = await listWorkspaceUsers(user.tenantId);
-  if (user.role === "pilgrim" && (!ctx.assignment || !dossierIds.has(ctx.assignment.targetId))) return [];
+  if (isPilgrim && (!ctx.assignment || !dossierIds.has(ctx.assignment.targetId))) return [];
   const members = await ctx.assignments.find({ tenantId: user.tenantId, kind: "pilgrim", departureId: { $in: departures.map(row => row.id) } }).toArray();
   const visible: Omit<RoomSummary, "unread">[] = [];
   for (const departure of departures) {
     visible.push({ id: departure.id, departureId: departure.id, kind: "group", label: departure.reference });
     for (const member of members) {
       if (member.departureId !== departure.id || !dossierIds.has(member.targetId) ||
-          (user.role === "pilgrim" && member.userId !== user.id)) continue;
+          (isPilgrim && member.userId !== user.id)) continue;
       const account = users.find(row => row.id === member.userId && row.role === "pilgrim");
       if (!account) continue;
-      visible.push({ id: departure.id + "." + member.userId, departureId: departure.id, kind: "direct", label: user.role === "pilgrim" ? "Mon accompagnateur" : account.name });
+      visible.push({ id: departure.id + "." + member.userId, departureId: departure.id, kind: "direct", label: isPilgrim ? "Mon accompagnateur" : account.name });
     }
   }
   const { messages, reads } = await chatCollections();
@@ -57,18 +59,20 @@ export async function rooms(user: AuthUser): Promise<RoomSummary[]> {
 }
 
 export async function roomAccess(user: AuthUser, roomId: string, write = false) {
-  const ctx = await portalContext(user);
+  const isPilgrim = (user.roles ?? [user.role]).includes("pilgrim");
+  const ctx = await portalContext(user, isPilgrim ? "pilgrim" : user.role);
   const [departureId, pilgrimId, extra] = roomId.split(".");
   const departure = ctx.visibleDepartures.find(row => row.id === departureId);
   if (!departure || extra !== undefined || (write && ["cancelled", "completed"].includes(departure.status)))
     throw new PortalError("Salon inaccessible.", 403);
-  if (user.role === "pilgrim" && (pilgrimId !== undefined && pilgrimId !== user.id))
+  if (isPilgrim && (pilgrimId !== undefined && pilgrimId !== user.id))
     throw new PortalError("Salon inaccessible.", 403);
-  const memberId = pilgrimId ?? (user.role === "pilgrim" ? user.id : undefined);
+  const memberId = pilgrimId ?? (isPilgrim ? user.id : undefined);
   if (memberId !== undefined) {
     const member = await findAssignment(memberId, user.tenantId, "pilgrim");
-    const database = await readDatabase(user.tenantId);
-    if (!member || member.departureId !== departureId || (await getUserById(memberId))?.role !== "pilgrim" || !database.umrahRegistrations?.some(row => row.id === member.targetId && row.status !== "cancelled"))
+const db = await getDb();
+    const reg = await db.collection<{ _id: string; id: string; status: string }>("umrah_registrations").findOne({ _id: member?.targetId, tenantId: user.tenantId });
+    if (!member || member.departureId !== departureId || (await getUserById(memberId))?.role !== "pilgrim" || !reg || reg.status === "cancelled")
       throw new PortalError("Salon inaccessible.", 403);
   }
   return chatCollections();

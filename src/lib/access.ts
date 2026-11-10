@@ -4,13 +4,13 @@ import type { AuthRole } from "./auth";
 export const WORKSPACE_ROLES = ["admin", "operations", "finance"] as const satisfies readonly AuthRole[];
 
 const ROUTES: Record<AuthRole, readonly string[]> = {
-  admin: ["/", "/reservations", "/hotels", "/clients", "/agencies", "/finance", "/umrah", "/assistant", "/settings"],
+  admin: ["/", "/reservations", "/hotels", "/clients", "/agencies", "/finance", "/umrah", "/assistant", "/settings", "/chat"],
   operations: ["/", "/reservations", "/hotels", "/clients", "/agencies", "/finance", "/umrah", "/assistant", "/settings"],
   finance: ["/finance", "/settings"],
   partnerships: ["/business"],
-  guide: ["/guide"],
+  guide: ["/guide", "/chat"],
   client: ["/client"],
-  pilgrim: ["/pilgrim"],
+  pilgrim: ["/pilgrim", "/chat"],
 };
 
 function normalizeRoles(role: AuthRole | AuthRole[] | undefined): AuthRole[] {
