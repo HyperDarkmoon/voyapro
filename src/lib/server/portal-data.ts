@@ -147,6 +147,9 @@ export async function portalData(user: AuthUser) {
   const agency = user.role === "partnerships" ? database.agencies.find(row => row.id === ctx.assignment?.targetId) : undefined;
   const client = user.role === "client" ? database.clients.find(row => row.id === ctx.assignment?.targetId) : undefined;
   const bookings = database.bookings.filter(row => agency ? row.agencyId === agency.id : client ? row.clientId === client.id : false);
+  const umrahDepartures = user.role === "client"
+    ? (await (await portalCollections()).departures.find({ tenantId: user.tenantId, status: { $in: ["confirmed", "travelling"] } }).sort({ departureDate: 1 }).toArray()).map(row => withoutInternal(row, "_id", "tenantId"))
+    : undefined;
   const bookingIds = new Set(bookings.map(row => row.id));
   return {
     agency: agency ? { id: agency.id, name: agency.name, commissionRate: agency.commissionRate } : undefined,
@@ -158,6 +161,9 @@ export async function portalData(user: AuthUser) {
       invoice: database.invoices.filter(invoice => invoice.bookingId === row.id && invoice.status !== "cancelled" && invoice.status !== "draft").map(invoice => ({ number: invoice.number, total: invoice.total, paid: invoice.paid, dueAt: invoice.dueAt, status: invoice.status })),
     })),
     payments: database.payments.filter(row => bookingIds.has(row.bookingId)).map(row => ({ bookingId: row.bookingId, reference: row.reference, amount: row.amount, status: row.status, paidAt: row.paidAt })),
+    umrahDepartures,
+    clientId: client?.id,
+    hotels: database.hotels.map((row) => ({ id: row.id, name: row.name, city: row.city, basePrice: row.basePrice })),
   };
 }
 

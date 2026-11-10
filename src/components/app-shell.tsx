@@ -196,6 +196,12 @@ const PORTAL_NAV: Record<
         icon: "user",
         description: "Vos informations",
       },
+      {
+        href: asRoute("/client/reserve"),
+        label: "Réserver",
+        icon: "calendar",
+        description: "Hôtel et séjour",
+      },
     ],
   },
   partnerships: {
@@ -218,7 +224,7 @@ const PORTAL_NAV: Record<
 };
 
 function navSections(role?: AuthRole | AuthRole[]): NavSection[] {
-  const roles = Array.isArray(role) ? (role.length ? role : ["operations"]) : role ? [role] : ["operations"];
+  const roles = (Array.isArray(role) ? (role.length ? role : (["operations"] as AuthRole[])) : role ? [role] : (["operations"] as AuthRole[])) as AuthRole[];
   const portalRoles = roles.filter((item): item is "guide" | "pilgrim" | "client" | "partnerships" =>
     ["guide", "pilgrim", "client", "partnerships"].includes(item),
   );
@@ -232,7 +238,7 @@ function navSections(role?: AuthRole | AuthRole[]): NavSection[] {
   if (roles.includes("admin")) sections.push(ADMIN_NAV);
   for (const portalRole of portalRoles) {
     const portal = PORTAL_NAV[portalRole];
-    if (portal && !sections.some((section) => section.id === portal.id)) sections.push(portal);
+    if (portal && !sections.some((section) => section.label === portal.label)) sections.push(portal);
   }
   return sections;
 }

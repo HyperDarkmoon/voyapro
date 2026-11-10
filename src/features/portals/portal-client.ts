@@ -16,6 +16,9 @@ export interface PortalData {
   roster?: { userId: string; departureId: string; reference: string; name: string; status: string; visaStatus: string; permitStatus: string; travellers: number; items: Record<string, boolean> }[];
   agency?: { id: string; name: string; commissionRate: number };
   client?: { name: string; email: string };
+  clientId?: string;
+  umrahDepartures?: { id: string; reference: string; packageName: string; departureDate: string; returnDate: string; makkahHotel: string; madinahHotel: string; status: string }[];
+  hotels?: { id: string; name: string; city: string; basePrice: number }[];
   trips?: { id: string; reference: string; checkIn: string; checkOut: string; status: string; total: number; paid: number; hotel: string;
     invoice: { number: string; total: number; paid: number; dueAt: string; status: string }[] }[];
   commissionBookings?: { id: string; reference: string }[];
