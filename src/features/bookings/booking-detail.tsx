@@ -1,4 +1,7 @@
 "use client";
+import { t } from "@/lib/locale";
+import { useLanguage } from "@/components/language";
+
 
 import Link from "next/link";
 import { useState } from "react";
@@ -46,6 +49,7 @@ import { cancellationRisk } from "@/lib/ai";
 import type { Booking } from "@/lib/types";
 
 export function BookingDetailView({ id }: { id: string }) {
+  useLanguage();
   const db = useDatabase();
   const ready = useStoreReady();
   const toast = useToast();
@@ -60,13 +64,13 @@ export function BookingDetailView({ id }: { id: string }) {
   if (!booking) {
     return (
       <div>
-        <BackHeader href="/reservations" label="Réservations" />
+        <BackHeader href="/reservations" label={t("Réservations")} />
         <Card className="p-2">
           <EmptyState
             icon="calendar"
-            title="Réservation introuvable"
-            description="Elle a peut-être été supprimée de cet appareil."
-            action={<LinkButton href="/reservations">Retour à la liste</LinkButton>}
+            title={t("Réservation introuvable")}
+            description={t("Elle a peut-être été supprimée de cet appareil.")}
+            action={<LinkButton href="/reservations">{t("Retour à la liste")}</LinkButton>}
           />
         </Card>
       </div>
@@ -107,12 +111,10 @@ export function BookingDetailView({ id }: { id: string }) {
     <div className="animate-rise space-y-4 pb-6">
       <BackHeader
         href="/reservations"
-        label="Réservations"
+        label={t("Réservations")}
         action={
           editable ? (
-            <LinkButton href={`/reservations/${booking.id}/edit`} variant="outline" size="sm" icon="edit">
-              Modifier
-            </LinkButton>
+            <LinkButton href={`/reservations/${booking.id}/edit`} variant="outline" size="sm" icon="edit">{t("Modifier")}</LinkButton>
           ) : undefined
         }
       />
@@ -125,7 +127,7 @@ export function BookingDetailView({ id }: { id: string }) {
           </h1>
         </div>
         <Badge tone={status.tone} dot className="px-3 py-1.5 text-[12px]">
-          {status.label}
+          {t(status.label)}
         </Badge>
       </div>
 
@@ -137,24 +139,24 @@ export function BookingDetailView({ id }: { id: string }) {
             <div>
               <p className="flex items-center gap-1 text-[10px] font-semibold tracking-[0.14em] uppercase opacity-70">
                 <Icon name="map-pin" size={11} />
-                {hotel?.city}, {hotel?.country}
+                {t(hotel?.city)}, {t(hotel?.country)}
               </p>
-              <p className="mt-1.5 text-[19px] leading-tight font-semibold">{hotel?.name ?? "Hôtel"}</p>
+              <p className="mt-1.5 text-[19px] leading-tight font-semibold">{t(hotel?.name ?? "Hôtel")}</p>
               <div className="mt-1.5 flex items-center gap-1">
                 {Array.from({ length: hotel?.stars ?? 0 }).map((_, index) => (
                   <Icon key={index} name="star" size={10} filled className="text-sun" />
                 ))}
-                <span className="ml-1 text-[10px] text-white/70">Note {hotel?.rating}</span>
+                <span className="ml-1 text-[10px] text-white/70">{t("Note ")}{t(hotel?.rating)}</span>
               </div>
             </div>
             <span className="rounded-full bg-white/15 px-2.5 py-1 text-[10px] font-semibold ring-1 ring-white/20">
-              {BOOKING_STATUS[booking.status].label}
+              {t(BOOKING_STATUS[booking.status].label)}
             </span>
           </div>
 
           <div className="relative mt-4 grid grid-cols-[1fr_auto_1fr] items-center gap-2">
             <div>
-              <p className="text-[9px] tracking-[0.1em] text-white/55 uppercase">Arrivée</p>
+              <p className="text-[9px] tracking-[0.1em] text-white/55 uppercase">{t("Arrivée")}</p>
               <p className="mt-0.5 text-[13px] font-semibold">{formatDate(booking.checkIn, true)}</p>
             </div>
             <div className="flex flex-col items-center px-2">
@@ -168,7 +170,7 @@ export function BookingDetailView({ id }: { id: string }) {
               </span>
             </div>
             <div className="text-right">
-              <p className="text-[9px] tracking-[0.1em] text-white/55 uppercase">Départ</p>
+              <p className="text-[9px] tracking-[0.1em] text-white/55 uppercase">{t("Départ")}</p>
               <p className="mt-0.5 text-[13px] font-semibold">{formatDate(booking.checkOut, true)}</p>
             </div>
           </div>
@@ -176,21 +178,20 @@ export function BookingDetailView({ id }: { id: string }) {
 
         <div className="grid grid-cols-3 divide-x divide-line">
           <div className="px-3 py-3">
-            <p className="text-[10px] text-muted">Voyageurs</p>
+            <p className="text-[10px] text-muted">{t("Voyageurs")}</p>
             <p className="mt-0.5 text-[13px] font-semibold text-ink">
-              {booking.guests} pers.
-            </p>
+              {t(booking.guests)}{t("pers.")}</p>
           </div>
           <div className="px-3 py-3">
-            <p className="text-[10px] text-muted">Chambres</p>
+            <p className="text-[10px] text-muted">{t("Chambres")}</p>
             <p className="mt-0.5 truncate text-[13px] font-semibold text-ink" title={roomTypeName ?? undefined}>
-              {booking.rooms}
-              {roomTypeName ? ` · ${roomTypeName}` : ""}
+              {t(booking.rooms)}
+              {t(roomTypeName ? ` · ${roomTypeName}` : "")}
             </p>
           </div>
           <div className="px-3 py-3">
-            <p className="text-[10px] text-muted">Canal</p>
-            <p className="mt-0.5 truncate text-[13px] font-semibold text-ink capitalize">{booking.channel}</p>
+            <p className="text-[10px] text-muted">{t("Canal")}</p>
+            <p className="mt-0.5 truncate text-[13px] font-semibold text-ink capitalize">{t(booking.channel)}</p>
           </div>
         </div>
       </Card>
@@ -199,14 +200,14 @@ export function BookingDetailView({ id }: { id: string }) {
       <Card className="p-4">
         <div className="flex items-start justify-between gap-3">
           <div>
-            <p className="text-[11px] text-muted">{status.description}</p>
+            <p className="text-[11px] text-muted">{t(status.description)}</p>
             <div className="mt-1.5 flex items-baseline gap-1.5">
               <Money value={remaining} className="text-[19px] font-semibold text-ink" />
-              <span className="text-[11px] text-muted">restant à encaisser</span>
+              <span className="text-[11px] text-muted">{t("restant à encaisser")}</span>
             </div>
           </div>
           <div className="shrink-0 text-right">
-            <p className="text-[10px] text-muted">Total</p>
+            <p className="text-[10px] text-muted">{t("Total")}</p>
             <Money value={booking.total} className="text-[14px] font-semibold text-ink-soft" />
           </div>
         </div>
@@ -217,34 +218,28 @@ export function BookingDetailView({ id }: { id: string }) {
         />
 
         <div className="mt-4 grid grid-cols-2 gap-2">
-          {["pending", "confirmed", "checked_in"].includes(booking.status) && (
+          {t(["pending", "confirmed", "checked_in"].includes(booking.status) && (
             <Button
               size="md"
               icon={booking.status === "pending" ? "check" : booking.status === "confirmed" ? "arrow-right" : "check-circle"}
               onClick={primaryAction}
               className="col-span-2"
             >
-              {booking.status === "pending"
+              {t(booking.status === "pending"
                 ? "Confirmer la réservation"
                 : booking.status === "confirmed"
                   ? "Enregistrer l’arrivée"
-                  : "Clôturer le séjour"}
+                  : "Clôturer le séjour")}
             </Button>
-          )}
-          {booking.status === "checked_out" && remaining > 0 && (
-            <Button size="md" icon="wallet" onClick={() => setPaymentOpen(true)} className="col-span-2">
-              Encaisser le solde
-            </Button>
-          )}
-          {remaining > 0 && ["pending", "confirmed", "checked_in"].includes(booking.status) && (
-            <Button variant="outline" icon="wallet" onClick={() => setPaymentOpen(true)}>
-              Encaisser
-            </Button>
-          )}
-          {invoice ? (
-            <LinkButton href={`/finance/invoices/${invoice.id}`} variant="outline" icon="receipt">
-              Facture
-            </LinkButton>
+          ))}
+          {t(booking.status === "checked_out" && remaining > 0 && (
+            <Button size="md" icon="wallet" onClick={() => setPaymentOpen(true)} className="col-span-2">{t("Encaisser le solde")}</Button>
+          ))}
+          {t(remaining > 0 && ["pending", "confirmed", "checked_in"].includes(booking.status) && (
+            <Button variant="outline" icon="wallet" onClick={() => setPaymentOpen(true)}>{t("Encaisser")}</Button>
+          ))}
+          {t(invoice ? (
+            <LinkButton href={`/finance/invoices/${invoice.id}`} variant="outline" icon="receipt">{t("Facture")}</LinkButton>
           ) : (
             booking.status !== "cancelled" && (
               <Button
@@ -254,50 +249,46 @@ export function BookingDetailView({ id }: { id: string }) {
                   const result = generateInvoice(booking.id);
                   toast(result.ok ? `Facture ${result.data.number} générée.` : result.error, result.ok ? "success" : "danger");
                 }}
-              >
-                Facturer
-              </Button>
+              >{t("Facturer")}</Button>
             )
-          )}
-          {editable && (
-            <Button variant="ghost" icon="close" className="col-span-2 text-red-600" onClick={() => setCancelOpen(true)}>
-              Annuler la réservation
-            </Button>
-          )}
+          ))}
+          {t(editable && (
+            <Button variant="ghost" icon="close" className="col-span-2 text-red-600" onClick={() => setCancelOpen(true)}>{t("Annuler la réservation")}</Button>
+          ))}
         </div>
       </Card>
 
       <div className="grid gap-4 lg:grid-cols-[1.25fr_1fr] lg:items-start">
         <div className="space-y-4">
           <Card className="p-4">
-            <h2 className="mb-1 text-[13px] font-semibold text-ink">Détail du prix</h2>
+            <h2 className="mb-1 text-[13px] font-semibold text-ink">{t("Détail du prix")}</h2>
             <InfoRow
               label={`${formatMoney(booking.nightlyRate)} × ${nights} nuit${nights > 1 ? "s" : ""} × ${booking.rooms} ch.`}
               value={<Money value={booking.subtotal} />}
             />
-            {snapshotNights.length > 0 && <NightlyBreakdown nights={snapshotNights} rooms={booking.rooms} />}
-            <InfoRow label="TVA (10 %)" value={<Money value={booking.taxes} />} />
+            {t(snapshotNights.length > 0 && <NightlyBreakdown nights={snapshotNights} rooms={booking.rooms} />)}
+            <InfoRow label={t("TVA (10 %)")} value={<Money value={booking.taxes} />} />
             <div className="my-1 h-px bg-line" />
-            <InfoRow label="Total séjour" value={<Money value={booking.total} className="font-semibold" />} />
+            <InfoRow label={t("Total séjour")} value={<Money value={booking.total} className="font-semibold" />} />
             <InfoRow
-              label="Encaissé"
+              label={t("Encaissé")}
               value={<Money value={booking.paid} className={booking.paid >= booking.total ? "text-emerald-600" : "text-ink"} />}
             />
             <InfoRow
-              label="Solde"
+              label={t("Solde")}
               value={<Money value={remaining} className={remaining > 0 ? "text-red-600" : "text-emerald-600"} />}
             />
             <div className="mt-2 flex items-center justify-between rounded-xl bg-canvas px-3 py-2 text-[10.5px] text-muted">
-              <span>Acompte conseillé à la confirmation</span>
+              <span>{t("Acompte conseillé à la confirmation")}</span>
               <Money value={Math.round(booking.total * 0.3)} />
             </div>
           </Card>
 
           <Card className="p-4">
-            <h2 className="text-[13px] font-semibold text-ink">Chronologie</h2>
+            <h2 className="text-[13px] font-semibold text-ink">{t("Chronologie")}</h2>
             <div className="mt-3 space-y-0">
               <TimelineItem
-                label="Option créée"
+                label={t("Option créée")}
                 detail={formatDateTime(booking.createdAt)}
                 done
                 tone="brand"
@@ -315,13 +306,13 @@ export function BookingDetailView({ id }: { id: string }) {
                 tone={booking.status === "cancelled" ? "coral" : "brand"}
               />
               <TimelineItem
-                label="Arrivée"
+                label={t("Arrivée")}
                 detail={formatLongDate(booking.checkIn)}
                 done={["checked_in", "checked_out"].includes(booking.status)}
                 tone="brand"
               />
               <TimelineItem
-                label="Départ"
+                label={t("Départ")}
                 detail={formatLongDate(booking.checkOut)}
                 done={booking.status === "checked_out"}
                 tone="brand"
@@ -330,41 +321,41 @@ export function BookingDetailView({ id }: { id: string }) {
             </div>
           </Card>
 
-          {booking.cancellation && (
+          {t(booking.cancellation && (
             <Card className="border-red-100 bg-red-50/60 p-4">
               <div className="flex items-center gap-2">
                 <Icon name="alert" size={15} className="text-red-600" />
-                <h2 className="text-[13px] font-semibold text-red-800">Annulée le {formatDate(booking.cancellation.at)}</h2>
+                <h2 className="text-[13px] font-semibold text-red-800">{t("Annulée le ")}{formatDate(booking.cancellation.at)}</h2>
               </div>
-              <p className="mt-1 text-[11.5px] leading-relaxed text-red-700/80">{booking.cancellation.reason}</p>
+              <p className="mt-1 text-[11.5px] leading-relaxed text-red-700/80">{t(booking.cancellation.reason)}</p>
               <div className="mt-2 flex items-center justify-between text-[11px] text-red-700">
-                <span>Remboursement</span>
+                <span>{t("Remboursement")}</span>
                 <Money value={booking.cancellation.refund} className="font-semibold" />
               </div>
             </Card>
-          )}
+          ))}
 
-          {booking.notes && (
+          {t(booking.notes && (
             <Card className="p-4">
-              <h2 className="text-[13px] font-semibold text-ink">Notes internes</h2>
+              <h2 className="text-[13px] font-semibold text-ink">{t("Notes internes")}</h2>
               <p className="mt-1.5 text-[12px] leading-relaxed text-muted">{booking.notes}</p>
             </Card>
-          )}
+          ))}
         </div>
 
         <div className="space-y-4">
           <Card className="p-4">
-            <h2 className="mb-3 text-[13px] font-semibold text-ink">Client</h2>
+            <h2 className="mb-3 text-[13px] font-semibold text-ink">{t("Client")}</h2>
             <div className="flex items-center gap-3">
               <Avatar name={clientName(client)} tone={booking.id.length} />
               <div className="min-w-0 flex-1">
                 <p className="truncate text-[13px] font-semibold text-ink">{clientName(client)}</p>
                 <p className="truncate text-[11px] text-muted">{client?.email}</p>
               </div>
-              {client?.tier === "gold" && <Badge tone="warning">Gold</Badge>}
+              {t(client?.tier === "gold" && <Badge tone="warning">{t("Gold")}</Badge>)}
             </div>
             <div className="mt-3 space-y-1.5">
-              {client?.phone && (
+              {t(client?.phone && (
                 <a
                   href={`tel:${client.phone}`}
                   className="flex items-center gap-2 rounded-xl bg-canvas px-3 py-2 text-[11.5px] font-medium text-ink-soft"
@@ -372,8 +363,8 @@ export function BookingDetailView({ id }: { id: string }) {
                   <Icon name="phone" size={14} className="text-brand-700" />
                   {client.phone}
                 </a>
-              )}
-              {client?.email && (
+              ))}
+              {t(client?.email && (
                 <a
                   href={`mailto:${client.email}`}
                   className="flex items-center gap-2 rounded-xl bg-canvas px-3 py-2 text-[11.5px] font-medium text-ink-soft"
@@ -381,76 +372,71 @@ export function BookingDetailView({ id }: { id: string }) {
                   <Icon name="mail" size={14} className="text-brand-700" />
                   <span className="truncate">{client.email}</span>
                 </a>
-              )}
+              ))}
             </div>
-            {client && (
+            {t(client && (
               <Link
                 href={asRoute(`/clients/${client.id}`)}
                 className="mt-3 flex items-center justify-between rounded-xl px-1 text-[11.5px] font-semibold text-brand-700"
-              >
-                Voir l’historique du client
-                <Icon name="arrow-right" size={13} />
+              >{t("Voir l’historique du client")}<Icon name="arrow-right" size={13} />
               </Link>
-            )}
+            ))}
           </Card>
 
-          {agency && (
+          {t(agency && (
             <Card className="p-4">
               <div className="flex items-center justify-between">
-                <h2 className="text-[13px] font-semibold text-ink">Agence partenaire</h2>
+                <h2 className="text-[13px] font-semibold text-ink">{t("Agence partenaire")}</h2>
                 <Badge tone={agency.status === "active" ? "success" : agency.status === "pending" ? "warning" : "danger"} dot>
-                  {agency.commissionRate * 100} % comm.
-                </Badge>
+                  {t(agency.commissionRate * 100)}{t("% comm.")}</Badge>
               </div>
               <Link href={asRoute(`/agencies/${agency.id}`)} className="mt-2 block rounded-xl bg-canvas p-3">
                 <p className="text-[12.5px] font-semibold text-ink">{agency.name}</p>
                 <p className="text-[11px] text-muted">
-                  {agency.contactName} · {agency.city}
+                  {t(agency.contactName)} · {t(agency.city)}
                 </p>
               </Link>
               <div className="mt-2 flex items-center justify-between text-[11px]">
-                <span className="text-muted">Commission estimée</span>
+                <span className="text-muted">{t("Commission estimée")}</span>
                 <Money value={Math.round(booking.total * agency.commissionRate)} className="font-semibold text-ink-soft" />
               </div>
             </Card>
-          )}
+          ))}
 
           <Card className="p-4">
             <div className="flex items-center justify-between">
-              <h2 className="text-[13px] font-semibold text-ink">Facture</h2>
-              {invoiceStatus && (
+              <h2 className="text-[13px] font-semibold text-ink">{t("Facture")}</h2>
+              {t(invoiceStatus && (
                 <Badge tone={INVOICE_STATUS[invoiceStatus].tone} dot>
-                  {INVOICE_STATUS[invoiceStatus].label}
+                  {t(INVOICE_STATUS[invoiceStatus].label)}
                 </Badge>
-              )}
+              ))}
             </div>
-            {invoice ? (
+            {t(invoice ? (
               <Link href={asRoute(`/finance/invoices/${invoice.id}`)} className="mt-2 block rounded-xl bg-canvas p-3">
                 <p className="font-mono text-[11px] font-semibold text-ink">{invoice.number}</p>
                 <div className="mt-1 flex items-center justify-between text-[10.5px] text-muted">
-                  <span>Échéance {formatDate(invoice.dueAt)}</span>
+                  <span>{t("Échéance ")}{formatDate(invoice.dueAt)}</span>
                   <Money value={invoice.total} className="font-semibold text-ink-soft" />
                 </div>
               </Link>
             ) : (
-              <p className="mt-1.5 text-[11.5px] leading-relaxed text-muted">
-                Aucune facture émise. Générez-la à la confirmation ou au départ.
-              </p>
-            )}
+              <p className="mt-1.5 text-[11.5px] leading-relaxed text-muted">{t("Aucune facture émise. Générez-la à la confirmation ou au départ.")}</p>
+            ))}
           </Card>
 
-          {risk && (
+          {t(risk && (
             <Card className="border-brand-100 bg-brand-50/50 p-4">
               <div className="flex items-center gap-2">
                 <Icon name="sparkles" size={14} className="text-brand-700" />
-                <h2 className="text-[12.5px] font-semibold text-ink">Risque d’annulation</h2>
+                <h2 className="text-[12.5px] font-semibold text-ink">{t("Risque d’annulation")}</h2>
                 <span
                   className={cn(
                     "ml-auto text-[12px] font-semibold",
                     risk.level === "high" ? "text-red-600" : risk.level === "medium" ? "text-amber-600" : "text-emerald-600",
                   )}
                 >
-                  {risk.score} %
+                  {t(risk.score)} %
                 </span>
               </div>
               <Progress
@@ -459,21 +445,20 @@ export function BookingDetailView({ id }: { id: string }) {
                 className="mt-2"
               />
               <p className="mt-1.5 text-[10.5px] text-muted">
-                {risk.label} · {formatPercent(booking.paid / Math.max(1, booking.total))} déjà payé
-              </p>
+                {t(risk.label)} · {formatPercent(booking.paid / Math.max(1, booking.total))}{t("déjà payé")}</p>
               <ul className="mt-2 space-y-1">
                 {risk.factors.slice(0, 3).map((factor) => (
                   <li key={factor.label} className="flex items-center justify-between text-[10.5px] text-ink-soft">
-                    <span>{factor.label}</span>
+                    <span>{t(factor.label)}</span>
                     <span className={factor.points > 0 ? "font-semibold text-red-500" : "font-semibold text-emerald-600"}>
-                      {factor.points > 0 ? "+" : ""}
-                      {factor.points}
+                      {t(factor.points > 0 ? "+" : "")}
+                      {t(factor.points)}
                     </span>
                   </li>
                 ))}
               </ul>
             </Card>
-          )}
+          ))}
         </div>
       </div>
 
@@ -482,7 +467,7 @@ export function BookingDetailView({ id }: { id: string }) {
       <Sheet
         open={cancelOpen}
         onClose={() => setCancelOpen(false)}
-        title="Annuler la réservation"
+        title={t("Annuler la réservation")}
         description={`${booking.reference} · ${clientName(client)}`}
         footer={
           <div className="space-y-2">
@@ -501,11 +486,8 @@ export function BookingDetailView({ id }: { id: string }) {
                 );
                 if (result.ok) setCancelOpen(false);
               }}
-            >
-              Confirmer l’annulation
-            </Button>
-            <p className="text-center text-[10px] text-muted">
-              Un remboursement de {formatMoney(refundNow)} sera enregistré (paiement déjà encaissé : {formatMoney(booking.paid)}).
+            >{t("Confirmer l’annulation")}</Button>
+            <p className="text-center text-[10px] text-muted">{t("Un remboursement de")}{formatMoney(refundNow)}{t(" sera enregistré (paiement déjà encaissé : ")}{formatMoney(booking.paid)}).
             </p>
           </div>
         }
@@ -513,45 +495,42 @@ export function BookingDetailView({ id }: { id: string }) {
         <div className="space-y-4 pb-2">
           <div className="rounded-2xl bg-amber-50 p-3.5 text-[11.5px] leading-relaxed text-amber-900 ring-1 ring-amber-100">
             <p className="flex items-center gap-1.5 font-semibold">
-              <Icon name="info" size={14} />
-              Politique d’annulation
-            </p>
-            <p className="mt-1">{refund.reason}</p>
+              <Icon name="info" size={14} />{t("Politique d’annulation")}</p>
+            <p className="mt-1">{t(refund.reason)}</p>
             <div className="mt-2 flex items-center justify-between font-semibold">
-              <span>Remboursement estimé</span>
+              <span>{t("Remboursement estimé")}</span>
               <Money value={refundNow} />
             </div>
             <p className="mt-1 text-[10px] opacity-70">
-              {refund.hoursBefore > 0
+              {t(refund.hoursBefore > 0
                 ? `${Math.round(refund.hoursBefore)} h avant l’arrivée`
-                : "Arrivée déjà passée"}
+                : "Arrivée déjà passée")}
               {" · "}
-              {Math.round(refund.rate * 100)} % du montant payé
-            </p>
+              {Math.round(refund.rate * 100)}{t("% du montant payé")}</p>
           </div>
           <div className="rounded-2xl bg-canvas p-3.5 text-[11px] text-muted">
             <p className="flex items-center justify-between">
-              <span>Total séjour</span>
+              <span>{t("Total séjour")}</span>
               <Money value={booking.total} className="font-medium text-ink-soft" />
             </p>
             <p className="mt-1 flex items-center justify-between">
-              <span>Déjà encaissé</span>
+              <span>{t("Déjà encaissé")}</span>
               <Money value={booking.paid} className="font-medium text-ink-soft" />
             </p>
             <p className="mt-1 flex items-center justify-between font-semibold text-ink">
-              <span>Net conservé</span>
+              <span>{t("Net conservé")}</span>
               <Money value={booking.paid - refundNow} />
             </p>
           </div>
           <div>
-            <p className="mb-1.5 text-[12px] font-semibold text-ink-soft">Motif d’annulation</p>
+            <p className="mb-1.5 text-[12px] font-semibold text-ink-soft">{t("Motif d’annulation")}</p>
             <Textarea
               value={reason}
               onChange={(event) => setReason(event.target.value)}
-              placeholder="Ex. vol annulé, changement de programme, demande du client…"
+              placeholder={t("Ex. vol annulé, changement de programme, demande du client…")}
               rows={3}
             />
-            <p className="mt-1 text-[10px] text-muted">Le motif est conservé dans l’historique de la réservation.</p>
+            <p className="mt-1 text-[10px] text-muted">{t("Le motif est conservé dans l’historique de la réservation.")}</p>
           </div>
         </div>
       </Sheet>
@@ -572,6 +551,7 @@ function TimelineItem({
   tone: "brand" | "coral";
   last?: boolean;
 }) {
+  useLanguage();
   return (
     <div className="flex gap-3">
       <div className="flex flex-col items-center">
@@ -587,11 +567,11 @@ function TimelineItem({
         >
           <Icon name={done ? "check" : "clock"} size={10} />
         </span>
-        {!last && <span className={cn("my-0.5 w-px flex-1", done ? "bg-brand-200" : "bg-line")} />}
+        {t(!last && <span className={cn("my-0.5 w-px flex-1", done ? "bg-brand-200" : "bg-line")} />)}
       </div>
       <div className={cn("min-w-0 flex-1", last ? "pb-0" : "pb-3.5")}>
-        <p className={cn("text-[11.5px] font-semibold", done ? "text-ink" : "text-muted")}>{label}</p>
-        <p className="text-[10.5px] text-muted">{detail}</p>
+        <p className={cn("text-[11.5px] font-semibold", done ? "text-ink" : "text-muted")}>{t(label)}</p>
+        <p className="text-[10.5px] text-muted">{t(detail)}</p>
       </div>
     </div>
   );

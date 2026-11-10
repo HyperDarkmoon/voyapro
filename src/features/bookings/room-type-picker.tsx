@@ -1,4 +1,7 @@
 "use client";
+import { t } from "@/lib/locale";
+import { useLanguage } from "@/components/language";
+
 
 import { Icon } from "@/components/icons";
 import { cn } from "@/components/ui";
@@ -32,12 +35,13 @@ export function RoomTypePicker({
   /** Historical booking created before room types: it may stay on the global inventory. */
   allowUnassigned: boolean;
 }) {
+  useLanguage();
   const valid = checkOut > checkIn;
   const types = getHotelRoomTypes(hotel).filter((type) => type.active || type.id === value);
 
   return (
-    <div className="space-y-2" role="radiogroup" aria-label="Type de chambre">
-      {allowUnassigned && (
+    <div className="space-y-2" role="radiogroup" aria-label={t("Type de chambre")}>
+      {t(allowUnassigned && (
         <button
           type="button"
           role="radio"
@@ -49,11 +53,11 @@ export function RoomTypePicker({
           )}
         >
           <span className="min-w-0 flex-1">
-            <span className="block text-[12.5px] font-semibold text-ink">Sans catégorie (historique)</span>
-            <span className="block text-[10.5px] text-muted">Conserve l’affectation d’origine sur l’inventaire global.</span>
+            <span className="block text-[12.5px] font-semibold text-ink">{t("Sans catégorie (historique)")}</span>
+            <span className="block text-[10.5px] text-muted">{t("Conserve l’affectation d’origine sur l’inventaire global.")}</span>
           </span>
         </button>
-      )}
+      ))}
       {types.map((type) => {
         const free = valid ? availableRoomsForRoomType(db, hotel, type.id, checkIn, checkOut, { excludeBookingId: bookingId }) : null;
         const average = valid ? quoteStay(hotel, checkIn, checkOut, 1, type.id).nightlyRate : type.basePrice;
@@ -79,16 +83,15 @@ export function RoomTypePicker({
                 selected ? "bg-brand-700 text-white ring-brand-700" : "ring-line",
               )}
             >
-              {selected && <Icon name="check" size={11} />}
+              {t(selected && <Icon name="check" size={11} />)}
             </span>
             <span className="min-w-0 flex-1">
               <span className="block truncate text-[12.5px] font-semibold text-ink">
                 {type.name}
-                {!type.active && <span className="ml-1 text-[10px] font-medium text-muted">(fermé à la vente)</span>}
+                {t(!type.active && <span className="ml-1 text-[10px] font-medium text-muted">{t("(fermé à la vente)")}</span>)}
               </span>
               <span className={cn("block text-[10.5px]", tooSmall ? "text-amber-700" : "text-muted")}>
-                {type.maxGuests} pers. max / chambre
-                {tooSmall ? " · capacité insuffisante" : ""}
+                {t(type.maxGuests)}{t("pers. max / chambre")}{t(tooSmall ? " · capacité insuffisante" : "")}
               </span>
             </span>
             <span className="shrink-0 text-right">
@@ -99,7 +102,7 @@ export function RoomTypePicker({
                   free === null ? "text-muted" : free === 0 ? "text-red-600" : short ? "text-amber-700" : "text-emerald-700",
                 )}
               >
-                {free === null ? "/ nuit HT" : free === 0 ? "Complet" : `${free} libre${free > 1 ? "s" : ""}`}
+                {t(free === null ? "/ nuit HT" : free === 0 ? "Complet" : `${free} libre${free > 1 ? "s" : ""}`)}
               </span>
             </span>
           </button>

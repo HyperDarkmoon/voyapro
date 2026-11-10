@@ -1,4 +1,7 @@
 "use client";
+import { t } from "@/lib/locale";
+import { useLanguage } from "@/components/language";
+
 
 import { Icon } from "@/components/icons";
 import { Button, Field, Input, cn } from "@/components/ui";
@@ -37,6 +40,7 @@ export function RoomTypesEditor({
   legacyRooms: number;
   basePrice: number;
 }) {
+  useLanguage();
   const codes = value.map((type) => type.code.trim().toUpperCase()).filter(Boolean);
   const duplicates = new Set(codes.filter((code, index) => codes.indexOf(code) !== index));
   const total = value.reduce((sum, type) => sum + (Number.isFinite(type.inventory) ? type.inventory : 0), 0);
@@ -47,10 +51,7 @@ export function RoomTypesEditor({
   if (!value.length) {
     return (
       <div className="rounded-2xl border border-dashed border-line bg-canvas/60 p-3">
-        <p className="text-[11.5px] leading-relaxed text-muted">
-          Catégorie unique « Standard » : {legacyRooms} chambre{legacyRooms > 1 ? "s" : ""}, 4 voyageurs maximum,
-          tarif de référence. Ajoutez des types pour gérer l’inventaire et les prix par catégorie.
-        </p>
+        <p className="text-[11.5px] leading-relaxed text-muted">{t("Catégorie unique « Standard » :")}{t(legacyRooms)}{t(" chambre")}{t(legacyRooms > 1 ? "s" : "")}{t(", 4 voyageurs maximum, tarif de référence. Ajoutez des types pour gérer l’inventaire et les prix par catégorie.")}</p>
         <Button
           type="button"
           size="sm"
@@ -60,9 +61,7 @@ export function RoomTypesEditor({
           onClick={() =>
             onChange([newRoomType(basePrice, { name: "Standard", code: "STD", inventory: Math.max(1, legacyRooms), maxGuests: 4 })])
           }
-        >
-          Définir des types de chambres
-        </Button>
+        >{t("Définir des types de chambres")}</Button>
       </div>
     );
   }
@@ -75,25 +74,25 @@ export function RoomTypesEditor({
         return (
           <div key={type.id} className={cn("rounded-2xl border border-line bg-white p-3", !type.active && "opacity-70")}>
             <div className="grid grid-cols-[1fr_88px] gap-2">
-              <Field label="Nom">
+              <Field label={t("Nom")}>
                 <Input
                   value={type.name}
                   onChange={(event) => update(type.id, { name: event.target.value })}
-                  placeholder="Chambre Deluxe"
+                  placeholder={t("Chambre Deluxe")}
                   required
                 />
               </Field>
-              <Field label="Code" error={duplicates.has(code) ? "Doublon" : undefined}>
+              <Field label={t("Code")} error={duplicates.has(code) ? "Doublon" : undefined}>
                 <Input
                   value={type.code}
                   onChange={(event) => update(type.id, { code: event.target.value.toUpperCase().slice(0, 8) })}
-                  placeholder="DLX"
+                  placeholder={t("DLX")}
                   required
                 />
               </Field>
             </div>
             <div className="mt-2 grid grid-cols-3 gap-2">
-              <Field label="Chambres">
+              <Field label={t("Chambres")}>
                 <Input
                   type="number"
                   min={0}
@@ -102,7 +101,7 @@ export function RoomTypesEditor({
                   onChange={(event) => update(type.id, { inventory: Number(event.target.value) })}
                 />
               </Field>
-              <Field label="Voyageurs max">
+              <Field label={t("Voyageurs max")}>
                 <Input
                   type="number"
                   min={1}
@@ -112,7 +111,7 @@ export function RoomTypesEditor({
                   onChange={(event) => update(type.id, { maxGuests: Number(event.target.value) })}
                 />
               </Field>
-              <Field label="Prix / nuit HT">
+              <Field label={t("Prix / nuit HT")}>
                 <Input
                   type="number"
                   min={0}
@@ -125,7 +124,7 @@ export function RoomTypesEditor({
               className="mt-2"
               value={type.description}
               onChange={(event) => update(type.id, { description: event.target.value })}
-              placeholder="Description courte (vue, lits, superficie…)"
+              placeholder={t("Description courte (vue, lits, superficie…)")}
             />
             <div className="mt-2 flex items-center justify-between gap-2">
               <button
@@ -137,7 +136,7 @@ export function RoomTypesEditor({
                 )}
               >
                 <Icon name={type.active ? "check-circle" : "lock"} size={12} />
-                {type.active ? "En vente" : "Fermé à la vente"}
+                {t(type.active ? "En vente" : "Fermé à la vente")}
               </button>
               <Button
                 type="button"
@@ -148,19 +147,14 @@ export function RoomTypesEditor({
                 title={locked ? "Utilisé par des réservations : fermez-le à la vente plutôt." : undefined}
                 className="text-red-600 hover:bg-red-50"
                 onClick={() => onChange(value.filter((item) => item.id !== type.id))}
-              >
-                Retirer
-              </Button>
+              >{t("Retirer")}</Button>
             </div>
           </div>
         );
       })}
       <div className="flex items-center justify-between gap-2">
-        <Button type="button" size="sm" variant="outline" icon="plus" onClick={() => onChange([...value, newRoomType(basePrice)])}>
-          Ajouter un type
-        </Button>
-        <span className="text-[11px] font-semibold text-ink-soft">
-          Inventaire total : {total} chambre{total > 1 ? "s" : ""}
+        <Button type="button" size="sm" variant="outline" icon="plus" onClick={() => onChange([...value, newRoomType(basePrice)])}>{t("Ajouter un type")}</Button>
+        <span className="text-[11px] font-semibold text-ink-soft">{t("Inventaire total :")}{t(total)}{t(" chambre")}{t(total > 1 ? "s" : "")}
         </span>
       </div>
     </div>

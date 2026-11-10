@@ -1,4 +1,5 @@
 "use client";
+
 import { getLocale } from "@/lib/locale";
 import { t } from "@/lib/locale";
 import { getLanguage } from "@/lib/locale";
@@ -481,14 +482,14 @@ export function UmrahResourcesPanel() {
                 {t(data.verse.arabic)}
               </p>
               <p className="mt-4 text-xs leading-7 text-ink-soft">
-                {getLanguage() === "en"
+                {t(getLanguage() === "en"
                   ? (data.verse.english ?? data.verse.french)
-                  : data.verse.french}
+                  : data.verse.french)}
               </p>
               <p className="mt-4 text-[10px] text-muted">
-                {getLanguage() === "en" && data.verse.english
+                {t(getLanguage() === "en" && data.verse.english
                   ? "Quran · Al-Baqarah 2:201 · Sahih International"
-                  : data.verse.reference}
+                  : data.verse.reference)}
               </p>
             </>
           ) : (

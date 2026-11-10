@@ -1,5 +1,4 @@
 "use client";
-
 import {
   useEffect,
   useRef,
@@ -134,7 +133,7 @@ export function PortalChat({ user }: { user: AuthUser }) {
                 {t("Messages")}
               </p>
               <p className="text-[10.5px] text-muted">
-                {t("Discussions")} · {rooms.length}
+                {t("Discussions")} · {t(rooms.length)}
               </p>
             </div>
             <span className="grid size-8 place-items-center rounded-xl bg-brand-50 text-brand-700">
@@ -167,27 +166,27 @@ export function PortalChat({ user }: { user: AuthUser }) {
                       >
                         {t(item.label)}
                       </span>
-                      {item.lastAt && (
+                      {t(item.lastAt && (
                         <span className="shrink-0 text-[9px] text-muted">
                           {shortDate(item.lastAt)}
                         </span>
-                      )}
+                      ))}
                     </span>
                     <span className="mt-0.5 flex items-center justify-between gap-2">
                       <span className="truncate text-[10.5px] text-muted">
-                        {item.lastMessage ?? t("Nouveau salon")}
+                        {t(item.lastMessage ?? t("Nouveau salon"))}
                       </span>
-                      {(item.unreadCount ?? 0) > 0 && (
+                      {t((item.unreadCount ?? 0) > 0 && (
                         <span className="grid min-w-4 shrink-0 place-items-center rounded-full bg-brand-700 px-1 py-0.5 text-[9px] font-bold text-white">
-                          {item.unreadCount}
+                          {t(item.unreadCount)}
                         </span>
-                      )}
+                      ))}
                     </span>
                   </span>
                 </button>
               );
             })}
-            {!rooms.length && (
+            {t(!rooms.length && (
               <div className="px-3 py-8 text-center">
                 <Icon
                   name="send"
@@ -198,17 +197,17 @@ export function PortalChat({ user }: { user: AuthUser }) {
                   {t("Aucune discussion")}
                 </p>
               </div>
-            )}
+            ))}
           </div>
-          {error && (
+          {t(error && (
             <p role="status" className="border-t border-line px-3 py-2 text-[10.5px] text-amber-700">
               {t(error)}
             </p>
-          )}
+          ))}
         </aside>
 
         <div className="flex min-w-0 flex-1 flex-col">
-          {room ? (
+          {t(room ? (
             <ChatRoom
               key={room.id}
               user={user}
@@ -220,11 +219,11 @@ export function PortalChat({ user }: { user: AuthUser }) {
             <div className="grid h-full place-items-center p-6">
               <EmptyState
                 icon="send"
-                title="Aucune discussion"
-                description="La discussion apparaîtra ici dès que votre dossier sera lié à un départ."
+                title={t("Aucune discussion")}
+                description={t("La discussion apparaîtra ici dès que votre dossier sera lié à un départ.")}
               />
             </div>
-          )}
+          ))}
         </div>
       </div>
     </Card>
@@ -450,7 +449,7 @@ function ChatRoom({
             </Badge>
           </span>
         </div>
-        {rooms.length > 1 && (
+        {t(rooms.length > 1 && (
           <div className="no-scrollbar flex gap-1.5 overflow-x-auto px-3 pb-2 md:hidden">
             {rooms.map((item) => (
               <button
@@ -465,18 +464,18 @@ function ChatRoom({
                 )}
               >
                 {t(item.label)}
-                {(item.unreadCount ?? 0) > 0 && (
+                {t((item.unreadCount ?? 0) > 0 && (
                   <span
                     className={cn(
                       "size-1.5 rounded-full",
                       item.id === room.id ? "bg-sun" : "bg-brand-600",
                     )}
                   />
-                )}
+                ))}
               </button>
             ))}
           </div>
-        )}
+        ))}
       </div>
 
       <div
@@ -489,16 +488,16 @@ function ChatRoom({
         className="chat-canvas flex-1 overflow-y-auto overscroll-contain px-3 py-4 sm:px-5"
         aria-label={t("Historique des messages")}
       >
-        {error && (
+        {t(error && (
           <p
             role="status"
             className="mx-auto mb-3 max-w-md rounded-xl bg-amber-50 px-3 py-2 text-center text-[10.5px] text-amber-700 ring-1 ring-amber-200"
           >
             {t(error)}
           </p>
-        )}
+        ))}
 
-        {recent.more && moreOlder && (
+        {t(recent.more && moreOlder && (
           <div className="mb-3 flex justify-center">
             <button
               type="button"
@@ -508,9 +507,9 @@ function ChatRoom({
               {t("Messages précédents")}
             </button>
           </div>
-        )}
+        ))}
 
-        {!messages.length && !pending.length && (
+        {t(!messages.length && !pending.length && (
           <div className="grid h-full place-items-center">
             <div className="text-center">
               <span className="mx-auto grid size-12 place-items-center rounded-2xl bg-white text-brand-700 ring-1 ring-line">
@@ -524,7 +523,7 @@ function ChatRoom({
               </p>
             </div>
           </div>
-        )}
+        ))}
 
         {groups.map((group) => (
           <div key={group.day} className="mb-4">
@@ -546,25 +545,25 @@ function ChatRoom({
                       own ? "justify-end" : "justify-start",
                     )}
                   >
-                    {!own && (
+                    {t(!own && (
                       <Avatar
                         name={item.authorName}
                         size="sm"
                         tone={item.authorName.length}
                         className="mb-4"
                       />
-                    )}
+                    ))}
                     <div
                       className={cn(
                         "max-w-[82%] sm:max-w-[70%]",
                         own ? "items-end" : "items-start",
                       )}
                     >
-                      {!own && (
+                      {t(!own && (
                         <p className="mb-1 pl-1 text-[10px] font-semibold text-brand-700">
-                          {item.authorName}
+                          {t(item.authorName)}
                         </p>
-                      )}
+                      ))}
                       <div
                         className={cn(
                           "rounded-2xl px-3.5 py-2.5 text-[12.5px] leading-relaxed shadow-sm",
@@ -575,9 +574,9 @@ function ChatRoom({
                         )}
                       >
                         <p className="whitespace-pre-wrap break-words">
-                          {item.deleted
+                          {t(item.deleted
                             ? t("Message retiré")
-                            : item.body}
+                            : item.body)}
                         </p>
                       </div>
                       <div
@@ -587,8 +586,8 @@ function ChatRoom({
                         )}
                       >
                         <span>{timeLabel(item.createdAt)}</span>
-                        {own && <span>{t("Envoyé")}</span>}
-                        {canModerate && !item.deleted && (
+                        {t(own && <span>{t("Envoyé")}</span>)}
+                        {t(canModerate && !item.deleted && (
                           <button
                             type="button"
                             onClick={() => void removeMessage(item)}
@@ -598,7 +597,7 @@ function ChatRoom({
                           >
                             <Icon name="trash" size={11} />
                           </button>
-                        )}
+                        ))}
                       </div>
                     </div>
                   </li>
@@ -612,7 +611,7 @@ function ChatRoom({
           <div key={item.id} className="mb-2 flex justify-end">
             <div className="max-w-[82%] sm:max-w-[70%]">
               <div className="rounded-2xl rounded-br-md border border-dashed border-brand-300 bg-brand-50/70 px-3.5 py-2.5 text-[12.5px] leading-relaxed text-brand-900">
-                <p className="whitespace-pre-wrap break-words">{item.body}</p>
+                <p className="whitespace-pre-wrap break-words">{t(item.body)}</p>
               </div>
               <div className="mt-1 flex items-center justify-end gap-1.5 px-1 text-[9px] text-muted">
                 <Icon name="clock" size={10} />
@@ -672,12 +671,12 @@ function ChatRoom({
                 className="grid size-7 place-items-center rounded-lg text-[14px] transition hover:bg-canvas active:scale-90"
                 aria-label={emoji}
               >
-                {emoji}
+                {t(emoji)}
               </button>
             ))}
           </div>
           <p className="text-[9.5px] text-muted">
-            {draft.length}/1000 · {t("Entrée pour envoyer")}
+            {t(draft.length)}/1000 · {t("Entrée pour envoyer")}
           </p>
         </div>
       </form>

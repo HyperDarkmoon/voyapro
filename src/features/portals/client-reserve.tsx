@@ -1,5 +1,6 @@
 "use client";
 
+
 import { useState } from "react";
 import { useLanguage } from "@/components/language";
 import { t } from "@/lib/locale";
@@ -40,8 +41,7 @@ export function ClientReserve({ data, refresh }: { data?: PortalData; refresh: (
               <option value="">{t("Choisir un hôtel")}</option>
               {(data?.hotels ?? []).map((hotel) => (
                 <option key={hotel.id} value={hotel.id}>
-                  {hotel.name} · {hotel.city} · {hotel.basePrice} TND/nuit
-                </option>
+                  {hotel.name} · {t(hotel.city)} · {t(hotel.basePrice)}{t("TND/nuit")}</option>
               ))}
             </select>
           </Field>
@@ -54,7 +54,7 @@ export function ClientReserve({ data, refresh }: { data?: PortalData; refresh: (
             </Field>
           </div>
           <Button type="submit" disabled={busy} size="sm" icon="check">
-            {busy ? t("Mise à jour…") : t("Envoyer la demande")}
+            {t(busy ? t("Mise à jour…") : t("Envoyer la demande"))}
           </Button>
         </form>
       </Card>
