@@ -38,8 +38,21 @@ export async function rooms(user: AuthUser): Promise<RoomSummary[]> {
   const { messages, reads } = await chatCollections();
   return Promise.all(visible.map(async room => {
     const read = await reads.findOne({ _id: user.id + ":" + room.id, tenantId: user.tenantId });
-    const unread = await messages.findOne({ roomId: room.id, tenantId: user.tenantId, authorId: { $ne: user.id }, createdAt: { $gt: read?.seenAt ?? "" }, deleted: { $ne: true } }, { projection: { _id: 1 } });
-    return { ...room, unread: !!unread };
+    const [unreadCount, last] = await Promise.all([
+      messages.countDocuments({ roomId: room.id, tenantId: user.tenantId, authorId: { $ne: user.id }, createdAt: { $gt: read?.seenAt ?? "" }, deleted: { $ne: true } }),
+      messages.findOne(
+        { roomId: room.id, tenantId: user.tenantId, deleted: { $ne: true } },
+        { sort: { createdAt: -1, id: -1 }, projection: { _id: 0, body: 1, createdAt: 1, authorName: 1 } },
+      ),
+    ]);
+    return {
+      ...room,
+      unread: unreadCount > 0,
+      unreadCount,
+      lastMessage: last?.body,
+      lastAt: last?.createdAt,
+      lastAuthor: last?.authorName,
+    };
   }));
 }
 
