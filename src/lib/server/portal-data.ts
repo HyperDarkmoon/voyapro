@@ -135,9 +135,13 @@ export async function saveAssignment(user: AuthUser, input: PortalAssignment) {
   if (!account || !accountRoles(account).has(input.kind))
     throw new PortalError("Le compte et le rôle sélectionnés ne correspondent pas.");
   const database = await readDatabase(user.tenantId);
+  const registrations = await (await portalCollections()).departures.db
+    .collection<{ _id: string; id: string; reference: string; packageName: string; status: string; departureId?: string }>("umrah_registrations")
+    .find({ tenantId: user.tenantId })
+    .toArray();
   const { assignments, departures } = await portalCollections();
   if (input.kind === "pilgrim") {
-    if (!database.umrahRegistrations?.some(row => row.id === input.targetId) ||
+    if (!registrations.some(row => row.id === input.targetId || row._id === input.targetId) ||
       !input.departureId || !await departures.findOne({ _id: input.departureId, tenantId: user.tenantId }))
       throw new PortalError("Sélectionnez un dossier et un départ de cet espace.");
   } else {
@@ -171,14 +175,18 @@ export async function saveAssignment(user: AuthUser, input: PortalAssignment) {
 export async function portalData(user: AuthUser, role: AuthRole = user.role) {
   const ctx = await portalContext(user, role);
   const database = await readDatabase(user.tenantId);
-  const hasDossier = role !== "pilgrim" || database.umrahRegistrations?.some(row =>
-    row.id === ctx.assignment?.targetId && row.status !== "cancelled",
+  const registrations = await (await portalCollections()).departures.db
+    .collection<{ _id: string; id: string; reference: string; packageName: string; status: string; departureId?: string; targetId?: string; visaStatus?: string; permitStatus?: string; travellers?: number }>("umrah_registrations")
+    .find({ tenantId: user.tenantId })
+    .toArray();
+  const hasDossier = role !== "pilgrim" || registrations.some(row =>
+    (row.id ?? row._id) === ctx.assignment?.targetId && row.status !== "cancelled",
   );
   const departures = (hasDossier ? ctx.visibleDepartures : []).map(row => withoutInternal(row, "_id", "tenantId"));
   if (role === "admin") {
     return { departures, users: await listWorkspaceUsers(user.tenantId),
       assignments: (await ctx.assignments.find({ tenantId: user.tenantId }).toArray()).map(row => withoutInternal(row, "_id", "tenantId")),
-      dossiers: (database.umrahRegistrations ?? []).map(row => ({ id: row.id, reference: row.reference, packageName: row.packageName, departureId: (row as { departureId?: string }).departureId })),
+      dossiers: registrations.map(row => ({ id: row.id ?? row._id, reference: row.reference, packageName: row.packageName, departureId: row.departureId })),
       clients: database.clients.map(row => ({ id: row.id, name: row.firstName + " " + row.lastName })),
       agencies: database.agencies.map(row => ({ id: row.id, name: row.name })),
       commissionBookings: database.bookings.filter(row => row.agencyId && !["cancelled", "no_show"].includes(row.status)).map(row => ({ id: row.id, reference: row.reference })),
@@ -192,7 +200,7 @@ export async function portalData(user: AuthUser, role: AuthRole = user.role) {
       : ctx.assignment ? [ctx.assignment] : [];
     const users = await listWorkspaceUsers(user.tenantId);
     const roster = await Promise.all(members.filter(member => users.some(row => row.id === member.userId && row.role === "pilgrim")).flatMap(member => {
-      const dossier = database.umrahRegistrations?.find(row => row.id === member.targetId);
+      const dossier = registrations.find(row => (row.id ?? row._id) === member.targetId);
       if (!dossier || !ids.includes(member.departureId ?? "")) return [];
       const traveller = users.find(row => row.id === member.userId);
       return [ctx.checklists.findOne({ _id: member.userId, tenantId: user.tenantId, departureId: member.departureId }).then(progress => ({
